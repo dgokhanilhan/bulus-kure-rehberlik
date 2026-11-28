@@ -24,6 +24,7 @@ import { useNotes, usePeople, useRefresh, useStudents, useTasks, useParentLinks 
 import { aiPayload, genVeli, raporOzet, reportData, type OgretmenBody, type VeliBody } from '@/lib/rapor'
 import { RaporOzetKagidi, type OzetMod } from './RaporOzet'
 import { tekTamamlama } from '@/lib/baslik'
+import { veliPdfDosyaAdi, veliPdfVerisi, whatsappPaylas } from '@/lib/raporPdfVeri'
 import { fold, todayISO, trD, trDY } from '@/lib/format'
 import type { Student } from '@/lib/types'
 import { Icon } from './Icon'
@@ -167,6 +168,7 @@ function ReportView({
   const [rec, setRec] = useState({ veli: true, ogrenci: false, users: [] as string[] })
   // İlk sayfa: veliye "Bir Bakışta", öğrenciye "Öğrenci Sürümü"; öğretmen ikisini de önizleyebilir
   const [ozGor, setOzGor] = useState<OzetMod>('veli')
+  const [waHazir, setWaHazir] = useState<Blob | null>(null)
   const ozMod: OzetMod = role === 'ogrenci' ? 'ogrenci' : role === 'veli' ? 'veli' : ozGor
   // Yayınevi PDF'inde yarım kesilen başlıklar: resmî listede bu başlangıçla tek bir başlık varsa o kullanılır (uydurma yok)
   const eksikDersler = [...new Set((R?.lastWrong ?? []).filter((w) => w.eksik).map((w) => w.subject))].sort()
@@ -358,8 +360,7 @@ function ReportView({
   const myTasks = tasks.data ?? []
   const today = todayISO()
 
-  async function downloadPdf() {
-    toast('PDF hazırlanıyor…', 'doc')
+  async function pdfOlustur(): Promise<Blob> {
     const { reportPdfBlob } = await import('@/lib/pdf')
     const common = {
       baslik: V ? ayar.text('rapor.veli_baslik') : ayar.text('rapor.ogretmen_baslik'),
@@ -392,20 +393,7 @@ function ReportView({
       })),
     }
     const data: PdfVeli | PdfOgretmen = V
-      ? {
-          ...common,
-          kind: 'veli',
-          genel: vb.genel,
-          guclu: vb.guclu,
-          gelisim: vb.gelisim,
-          oneriler: vb.oneriler
-            .split('\n')
-            .map((o) => o.trim())
-            .filter(Boolean),
-          mentor: vb.mentor,
-          rehber: vb.rehber ?? '',
-          ozet: { ...raporOzet(R!, vb), mod: ozMod },
-        }
+      ? veliPdfVerisi({ R: R!, student: s, exam, body: vb, ayar, mod: ozMod, lastWrong })
       : {
           ...common,
           kind: 'ogretmen',
@@ -438,15 +426,34 @@ function ReportView({
           })),
           toplanti: ob.toplanti,
         }
+    return reportPdfBlob(data)
+  }
+
+  async function downloadPdf() {
+    toast('PDF hazırlanıyor…', 'doc')
     try {
-      const blob = await reportPdfBlob(data)
+      const blob = await pdfOlustur()
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `${V ? 'Veli-Raporu' : 'Ogretmen-Raporu'}_${fold(s.full_name).replace(/\s+/g, '-')}_${exam.name.replace(/[^\p{L}\d-]+/gu, '-')}.pdf`
+      a.download = V ? veliPdfDosyaAdi(s.full_name, exam.name) : `Ogretmen-Raporu_${fold(s.full_name).replace(/\s+/g, '-')}_${exam.name.replace(/[^\p{L}\d-]+/gu, '-')}.pdf`
       document.body.appendChild(a)
       a.click()
       a.remove()
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+    } catch {
+      toast('PDF oluşturulamadı', 'warn')
+    }
+  }
+
+  // WhatsApp: PDF telefonda paylaşım menüsüyle (kişi orada seçilir); desteklenmezse indirilir ve WhatsApp açılır.
+  // Tarayıcı dokunuşu zaman aşımına uğrarsa hazır PDF ikinci dokunuşla paylaşılır.
+  async function whatsapp(hazir?: Blob) {
+    try {
+      const blob = hazir ?? (await pdfOlustur())
+      const r = await whatsappPaylas(blob, veliPdfDosyaAdi(s.full_name, exam.name), `Buluş Küre Koleji · ${exam.name} gelişim raporu`)
+      setWaHazir(r === 'izin' ? blob : null)
+      if (r === 'izin') toast('PDF hazır; paylaşmak için "WhatsApp"a yeniden bas.', 'doc')
+      if (r === 'indirildi') toast('PDF indirildi; WhatsApp’ta kişiyi seçip dosyayı ekle.', 'doc')
     } catch {
       toast('PDF oluşturulamadı', 'warn')
     }
@@ -505,6 +512,12 @@ function ReportView({
           <Icon name="up" size={16} />
           PDF indir
         </button>
+        {E && V && (
+          <button className="btn sm" onClick={() => whatsapp(waHazir ?? undefined)} aria-label="WhatsApp ile PDF paylaş">
+            <Icon name="chat" size={16} />
+            WhatsApp
+          </button>
+        )}
         {E && (
           <button className="btn sm pri" onClick={() => setSendOpen(!sendOpen)} aria-expanded={sendOpen}>
             <Icon name="right" size={16} />
