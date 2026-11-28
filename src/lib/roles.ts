@@ -50,7 +50,7 @@ export type PageId =
 export interface NavItem {
   id: PageId
   label: string
-  icon: 'sun' | 'users' | 'doc' | 'grid' | 'shield' | 'home' | 'task' | 'cal' | 'pen' | 'chat' | 'book' | 'spark' | 'mega' | 'image' | 'search' | 'flag' | 'cup' | 'target'
+  icon: 'sun' | 'users' | 'doc' | 'grid' | 'shield' | 'home' | 'task' | 'cal' | 'pen' | 'chat' | 'book' | 'spark' | 'mega' | 'image' | 'search' | 'flag' | 'cup' | 'target' | 'rapor'
 }
 
 const STAFF: NavItem[] = [
@@ -61,6 +61,8 @@ const STAFF: NavItem[] = [
   { id: 'denemeler', label: 'Denemeler', icon: 'doc' },
   { id: 'siniflar', label: 'Sınıflar', icon: 'grid' },
 ]
+/** Raporlar (öğretmen tarafı): yönetici / rehber hazırlar ve gönderir; branş öğretmeni gönderilmiş raporları yalnız okur (0106). */
+const RAPORLAR: NavItem = { id: 'raporlar', label: 'Raporlar', icon: 'rapor' }
 /** Cumartesi etütleri (0051): rehber/yönetici planlar, öğretmen talep eder ve yoklama alır, veli/öğrenci kendi etüdünü görür. */
 const ETUT: NavItem = { id: 'etut', label: 'Etüt', icon: 'flag' }
 // Duyurular ve iletişim (mesajlaşma) ayrı sayfalar; eski /iletisim?sekme=duyurular bağlantıları /duyurular'a yönlenir.
@@ -89,11 +91,11 @@ const ODA: NavItem = { id: 'ogretmenler-odasi', label: 'Öğretmenler Odası', i
 
 /** Rol bazlı menü — prototipteki navItems() ile aynı. Yetki ayrıca veritabanında (RLS) zorlanır. */
 function navFor(r: Role): NavItem[] {
-  const staff = [...STAFF.slice(0, 2), ODA, ...STAFF.slice(2)]
+  const staff = [...STAFF.slice(0, 2), ODA, ...STAFF.slice(2, 5), RAPORLAR, ...STAFF.slice(5)]
   if (r === 'admin') return [...staff, ETUT, DUYURULAR, ILETISIM, { id: 'yonetim', label: 'Yönetim', icon: 'pen' }, GOZETMEN, { id: 'onaylar', label: 'Onaylar', icon: 'shield' }]
   if (r === 'rehber') return [...staff, ETUT, DUYURULAR, ILETISIM]
   // Branş öğretmeni Sınıflar'da yalnız derse girdiği şubeleri ve kendi dersini görür (SiniflarPage; öğrenci verisi RLS 0023)
-  if (r === 'brans') return [PANEL, STAFF[1]!, ODA, STAFF[2]!, STAFF[3]!, STAFF[5]!, ETUT, DUYURULAR, ILETISIM]
+  if (r === 'brans') return [PANEL, STAFF[1]!, ODA, STAFF[2]!, STAFF[3]!, RAPORLAR, STAFF[5]!, ETUT, DUYURULAR, ILETISIM]
   const fam = [...FAMILY.slice(0, 5), ETUT, ...FAMILY.slice(5)] // Ödevler ve Hedefim'den sonra
   if (r === 'ogrenci') return fam.filter((n) => n.id !== 'iletisim') // öğrenci mesajlaşmaz; duyuruları görür
   return fam

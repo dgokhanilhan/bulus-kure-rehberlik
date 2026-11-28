@@ -42,6 +42,8 @@ Kayıt → `status='pending'`, adminlere bildirim. Admin onayda veli/öğrenci i
 
 **Veli / Öğrenci menüsü:** Özet · Görevler · Raporlar · Görüşmeler.
 
+**Raporlar (öğretmen tarafı, menüde Denemeler'in altında):** yönetici ve rehber için rapor merkezi — son denemenin rapor durumu (gönderildi / taslak / hazırlanmadı), denemeye göre kartlar (toplu rapor merkezi: PDF, WhatsApp, seçilenleri toplu gönder), bütün raporlar listesi (arama, tür, durum, şube, deneme; aç, PDF) ve gelişim dosyası. Branş öğretmeni aynı sayfada derse girdiği öğrencilere **gönderilmiş** veli raporlarını ve kendisine gönderilen öğretmen raporlarını yalnız okur ve PDF indirir; düzenleme ve gönderme yoktur (veritabanında 0106). Denemeler → Raporlar ve öğrenci dosyası → Raporlar yolları aynen durur.
+
 ## İş kuralları
 
 - **Net** = D − Y/3. **Puan** okunan PDF'teki resmî puan kullanılır; yoksa gösterilmez (prototipteki formül yalnız örnek içindir).
