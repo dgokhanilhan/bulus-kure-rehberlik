@@ -83,6 +83,8 @@ export interface ReportData {
     title: string
     rawTitle?: string
     code: string
+    /** Katalog anahtarı (Outcome.code): görev penceresinde konu seçimi için; `code` gösterim kodudur. */
+    key?: string
     source?: 'official' | 'pdf'
     outcomeType?: 'KAZANIM' | 'OGRENME_CIKTISI'
     /** Başlık kaynakta (yayınevi PDF'i) yarım kesilmiş; tamamlanamadıysa veliye tek tek yazılmaz. */
@@ -117,6 +119,7 @@ export function reportData(ds: Dataset, sid: string, eid: string): ReportData | 
       subject: o.subject,
       title: o.fullTitle ?? o.title,
       rawTitle: o.rawTitle,
+      key: o.code,
       eksik: o.source === 'pdf' && !o.isTopic && yarim.has(o.title),
       code: outcomeCode(o),
       source: o.source,
@@ -460,6 +463,110 @@ export interface OzetKart {
   baslik: string
   metin: string
 }
+/**
+ * Bildirim özeti: veliye/öğrenciye giden "rapor geldi" bildirimine eklenen kısa, sayıya dayalı metin (en çok iki cümle).
+ * Ad, sıralama ve etiketleyici ifade içermez; düşüşte sayı yazılmaz, güçlü yön söylenir. Rapor kaydedilirken gövdeye yazılır.
+ */
+export function bildirimOzeti(R: ReportData): string {
+  const A = analyse(R)
+  const p: string[] = []
+  if (A.rekor) p.push(`Son ${A.n5} denemenin en yüksek neti: ${fmt(A.net, 2)}.`)
+  else if (R.prev && A.kind === 'up') p.push(`Toplam net ${fmt(A.dn, 2)} arttı.`)
+  else if (R.prev && A.kind === 'flat') p.push('Toplam net önceki denemeye yakın.')
+  const g = A.strong.slice().sort((a, b) => b.r - a.r)[0] ?? A.upTrend[0]
+  if (g) p.push(`Öne çıkan ders: ${g.s.ad}.`)
+  return p.join(' ')
+}
+
+/** Rapordaki önerinin göreve dönüşmüş hâli: Görev ata penceresi bunlarla dolu açılır (öğretmen değiştirip kaydeder). */
+export interface OneriGorev {
+  metin: string
+  subject: Subject
+  /** Seçilecek konular (katalog anahtarı); boşsa `konu` yazılı konu olarak gelir */
+  codes: string[]
+  konu?: string
+  adet: number
+  not: string
+}
+
+/**
+ * Varsayılan metindeki somut önerilerin görev karşılıkları (genVeli ile aynı seçim kuralları; uydurma konu yok).
+ * Konu bilgisi güvenilir değilse konu önerilmez; yalnız ders düzeyinde öneriler kalır.
+ */
+export function oneriGorevleri(R: ReportData): OneriGorev[] {
+  const A = analyse(R)
+  const sd = (code: Subject) => R.subjects.find((x) => x.code === code) ?? { code, ad: code, short: code, q: 0 }
+  const out: OneriGorev[] = []
+  const var_ = (subject: Subject, code: string) => out.some((o) => o.subject === subject && o.codes.includes(code))
+  for (const r of A.relRep.slice(0, 2)) {
+    const ad = adi(r.outcome).replace(/\.$/, '')
+    out.push({
+      metin: `${sd(r.outcome.subject).ad} · ${ad}: yanlışlar yeniden çözülsün, ardından 15 soruluk tarama`,
+      subject: r.outcome.subject,
+      codes: [r.outcome.code],
+      adet: 15,
+      not: 'Önce eski yanlışları yeniden çöz, sonra 15 soruluk tarama.',
+    })
+  }
+  if (!R.kzMissing) {
+    const yanlis = R.lastWrong.filter((w) => !w.eksik && w.key)
+    for (const s of R.subjects) {
+      const ws = yanlis.filter((w) => w.subject === s.code && !var_(s.code, w.key!))
+      const tek = [...new Map(ws.map((w) => [w.key!, w])).values()]
+      if (tek.length < 2) continue
+      const ilk = tek.slice(0, 3)
+      out.push({
+        metin: `${s.ad} · ${cap(kj(ilk.map((w) => ka(w.title))))} konularından 10’ar soru`,
+        subject: s.code,
+        codes: ilk.map((w) => w.key!),
+        adet: 10,
+        not: 'İkinci kez yanlış çıkan konu öne alınır.',
+      })
+      break
+    }
+  }
+  for (const q of A.blanks.slice(0, 1))
+    out.push({
+      metin: `${q.s.ad} · Süre tutarak ${q.s.code === 'TUR' ? '20 paragraf sorusu' : '15–20 soru'} (haftada 3 gün)`,
+      subject: q.s.code,
+      codes: [],
+      konu: q.s.code === 'TUR' ? 'Paragraf (süre tutarak)' : 'Süre tutarak soru çözümü',
+      adet: 20,
+      not: 'Boş bırakma nedenini anlamak için süre tutarak çöz.',
+    })
+  const odak = A.downTrend[0]
+  if (odak && !out.some((o) => o.subject === odak.s.code))
+    out.push({
+      metin: `${odak.s.ad} · Kısa tekrar ve 15 soruluk küçük test (haftada 3 gün)`,
+      subject: odak.s.code,
+      codes: [],
+      konu: `${odak.s.ad} genel tekrar`,
+      adet: 15,
+      not: 'Haftada üç gün, 20–30 dakikalık tekrar ve ardından küçük test.',
+    })
+  return out.slice(0, 5)
+}
+
+/** Son denemeden bu yana (önceki deneme tarihinden bu denemeye kadar) verilen görevlerin tamamlanma durumu. */
+export function gorevDurumu(R: ReportData, tasks: { created_at: string; completed_at: string | null }[]) {
+  const bas = R.exams.at(-2)?.date
+  const son = R.exams.at(-1)!.date
+  if (!bas) return null
+  const ilgili = tasks.filter((t) => t.created_at.slice(0, 10) >= bas && t.created_at.slice(0, 10) <= son)
+  if (!ilgili.length) return null
+  const biten = ilgili.filter((t) => t.completed_at).length
+  return {
+    toplam: ilgili.length,
+    biten,
+    cumle:
+      biten === ilgili.length
+        ? `Önceki denemeden bu yana verilen ${ilgili.length} görevin hepsi tamamlandı.`
+        : biten
+          ? `Önceki denemeden bu yana verilen ${ilgili.length} görevden ${biten} tanesi tamamlandı.`
+          : `Önceki denemeden bu yana verilen ${ilgili.length} görev henüz tamamlanmadı.`,
+  }
+}
+
 export interface RaporOzet {
   toplamNet: string
   /** Önceki denemeye göre toplam net farkı (ilk denemede null) */

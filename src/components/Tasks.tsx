@@ -208,7 +208,8 @@ export function TaskModal({
   repeats: Repeat[]
   openTasks: Task[]
   edit?: Task
-  preset?: { subject: Subject; code?: string; konuOther?: string; note?: string }
+  /** codes: birden çok konu (rapordaki öneriden); adet: soru sayısı */
+  preset?: { subject: Subject; code?: string; codes?: string[]; konuOther?: string; note?: string; adet?: number }
   /** Yeni görev kaydedilince (görüşme kararını göreve bağlamak için) */
   onSaved?: (id: string) => void
   onClose: () => void
@@ -239,7 +240,16 @@ export function TaskModal({
     const top = repeats[0]
     const subject = preset?.subject ?? top?.outcome.subject ?? (subjects.find((x) => x.code === 'MAT') ?? subjects[0])?.code ?? 'MAT'
     const konu = preset ? (preset.code ?? null) : (top?.outcome.code ?? null)
-    return { subject, konular: konu ? [konu] : [], konuOther: preset?.konuOther ?? '', adet: '20', due: nextDow(5), weekly: false, veli: true, note: preset?.note ?? '' }
+    return {
+      subject,
+      konular: preset?.codes ?? (konu ? [konu] : []),
+      konuOther: preset?.konuOther ?? '',
+      adet: String(preset?.adet ?? 20),
+      due: nextDow(5),
+      weekly: false,
+      veli: true,
+      note: preset?.note ?? '',
+    }
   }
   const [m, setM] = useState<TaskForm>(init)
   const [err, setErr] = useState<string | null>(null)
