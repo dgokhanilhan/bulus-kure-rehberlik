@@ -1654,3 +1654,10 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
   .toplu-satir .ts-btn { grid-column: 1 / -1; justify-content: flex-start; }
   .toplu-satir .ts-durum { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Rapor ekranı: önerilerden görev (yalnız öğretmen; PDF'e girmez) */
+.oneri-gorev{margin-top:10px;padding:12px 14px;border:1px dashed #9aa3b5;border-radius:12px;background:#f4f2ec;color:#1d2a30;display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.oneri-gorev .og-not{font-size:12px;color:#56636a}
+.oneri-gorev .og-satir{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.oneri-gorev .og-satir>span{flex:1;min-width:180px}
+.oneri-gorev .btn{min-height:44px}

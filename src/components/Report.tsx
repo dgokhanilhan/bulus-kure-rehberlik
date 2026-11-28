@@ -21,7 +21,8 @@ import { isFullAccess, isTeacherP, ROLE_TR, roleOf } from '@/lib/roles'
 import { SUBJECTS, fmt, outcomeCode, totalNet, type Dataset } from '@/lib/analiz'
 import { useDatasetForExam } from '@/lib/sinavBaglami'
 import { useNotes, usePeople, useRefresh, useStudents, useTasks, useParentLinks } from '@/lib/data'
-import { aiPayload, genVeli, raporOzet, reportData, type OgretmenBody, type VeliBody } from '@/lib/rapor'
+import { aiPayload, bildirimOzeti, genVeli, gorevDurumu, oneriGorevleri, raporOzet, reportData, type OgretmenBody, type OneriGorev, type VeliBody } from '@/lib/rapor'
+import { TaskModal } from './Tasks'
 import { RaporOzetKagidi, type OzetMod } from './RaporOzet'
 import { tekTamamlama } from '@/lib/baslik'
 import { veliPdfDosyaAdi, veliPdfVerisi, whatsappPaylas } from '@/lib/raporPdfVeri'
@@ -81,7 +82,9 @@ function ReportLoader({ target, onClose }: { target: Target; onClose: () => void
   // Denemenin veri seti: LGS ya da 5–7 / 9–12 genel bağlam (aynı rapor mantığı, ders listesi veri setinden)
   const ds = useDatasetForExam(eid0, students.data?.find((x) => x.id === sid0)?.grade)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Üstte başka bir pencere (ör. görev ata) açıksa Esc onu kapatır, raporu değil
+    const k = (e: KeyboardEvent) =>
+      e.key === 'Escape' && [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].at(-1)?.classList.contains('rwrap') !== false && onClose()
     document.addEventListener('keydown', k)
     document.body.style.overflow = 'hidden'
     return () => {
@@ -169,6 +172,10 @@ function ReportView({
   // İlk sayfa: veliye "Bir Bakışta", öğrenciye "Öğrenci Sürümü"; öğretmen ikisini de önizleyebilir
   const [ozGor, setOzGor] = useState<OzetMod>('veli')
   const [waHazir, setWaHazir] = useState<Blob | null>(null)
+  // Öneriden görev (yalnız düzenleyebilen öğretmen): pencere öneriyle dolu açılır, öğretmen değiştirip kaydeder
+  const [gorevOneri, setGorevOneri] = useState<OneriGorev | null>(null)
+  const oneriG = useMemo(() => (E && V && R ? oneriGorevleri(R) : []), [E, V, R])
+  const gDurum = E && V && R && tasks.data ? gorevDurumu(R, tasks.data.filter((t) => t.student_id === s.id)) : null
   const ozMod: OzetMod = role === 'ogrenci' ? 'ogrenci' : role === 'veli' ? 'veli' : ozGor
   // Yayınevi PDF'inde yarım kesilen başlıklar: resmî listede bu başlangıçla tek bir başlık varsa o kullanılır (uydurma yok)
   const eksikDersler = [...new Set((R?.lastWrong ?? []).filter((w) => w.eksik).map((w) => w.subject))].sort()
@@ -210,7 +217,8 @@ function ReportView({
   async function save(quiet = false): Promise<string | null> {
     setBusy(true)
     const payload = V
-      ? { genel: vb.genel, guclu: vb.guclu, gelisim: vb.gelisim, oneriler: vb.oneriler, mentor: vb.mentor, rehber: vb.rehber }
+      ? // bildirim: gönderimde veliye/öğrenciye giden bildirime eklenen kısa özet (0105)
+        { genel: vb.genel, guclu: vb.guclu, gelisim: vb.gelisim, oneriler: vb.oneriler, mentor: vb.mentor, rehber: vb.rehber, bildirim: R ? bildirimOzeti(R) : '' }
       : { toplanti: ob.toplanti }
     // Upsert kullanılmaz: çakışmada güncellenen satırda rehber yorumu (gövdeden ayrılıp şifrelenen alan, 0005) yazılmıyordu.
     // Önce var olan rapor güncellenir, yoksa eklenir; ikisinde de tetikleyici gövdedeki rehber yorumunu şifreleyip saklar.
@@ -799,6 +807,35 @@ function ReportView({
                     onChange={(e) => set('oneriler', e.target.value)}
                   />
                   <span style={{ fontSize: 11.5, color: '#56636a' }}>Her satır bir öneri olarak yazdırılır.</span>
+                  {(oneriG.length > 0 || gDurum) && (
+                    <div className="oneri-gorev" data-testid="oneri-gorev">
+                      <b>Önerilerden görev</b>
+                      <span className="og-not">Yalnız sen görürsün; görev penceresi öneriyle dolu açılır, istersen değiştirip kaydedersin.</span>
+                      {oneriG.map((o, i) => (
+                        <div className="og-satir" key={i}>
+                          <span>{o.metin}</span>
+                          <button className="btn sm soft" type="button" onClick={() => setGorevOneri(o)} aria-label={`Görev yap: ${o.metin}`}>
+                            <Icon name="plus" size={14} />
+                            Görev yap
+                          </button>
+                        </div>
+                      ))}
+                      {gDurum && (
+                        <div className="og-satir">
+                          <span data-testid="gorev-durumu">{gDurum.cumle}</span>
+                          {!vb.mentor.includes(gDurum.cumle) && (
+                            <button
+                              className="btn sm ghost"
+                              type="button"
+                              onClick={() => set('mentor', `${vb.mentor.trim()}${vb.mentor.trim() ? ' ' : ''}${gDurum.cumle}`)}
+                            >
+                              Mentör yorumuna ekle
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               ) : (
                 <ol style={{ margin: 0, paddingLeft: 20 }}>
@@ -952,6 +989,17 @@ function ReportView({
           </>
         )}
       </article>
+      {gorevOneri && R && (
+        <TaskModal
+          student={s}
+          subjects={ds.subjects}
+          outcomes={ds.outcomes}
+          repeats={R.rep}
+          openTasks={(tasks.data ?? []).filter((t) => t.student_id === s.id && !t.completed_at)}
+          preset={{ subject: gorevOneri.subject, codes: gorevOneri.codes, konuOther: gorevOneri.konu, note: gorevOneri.not, adet: gorevOneri.adet }}
+          onClose={() => setGorevOneri(null)}
+        />
+      )}
     </>
   )
 }
