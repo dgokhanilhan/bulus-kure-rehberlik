@@ -5,7 +5,7 @@ import logo from '@/assets/okul-logo.jpg?url'
 import sansRegular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff?url'
 import sansSemi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
 import monoMedium from '@ibm/plex-mono/fonts/complete/woff/IBMPlexMono-Medium.woff?url'
-import type { RaporOzet } from './rapor'
+import type { RaporOzet, YolHaritasi } from './rapor'
 
 Font.register({ family: 'Plex', fonts: [{ src: sansRegular }, { src: sansSemi, fontWeight: 600 }] })
 Font.register({ family: 'PlexMono', src: monoMedium })
@@ -469,6 +469,135 @@ function Report(d: PdfVeli | PdfOgretmen) {
 
 export async function reportPdfBlob(d: PdfVeli | PdfOgretmen): Promise<Blob> {
   return pdf(<Report {...d} />).toBlob()
+}
+
+// ---------- Konu yol haritası (Şablon C): tek sayfa, veli raporundan ayrı indirilir ----------
+export interface PdfYol {
+  logo?: boolean
+  student: string
+  className: string
+  exam: string
+  date: string
+  reportDate: string
+  altBilgi?: string
+  yol: YolHaritasi
+}
+const ONC = ['', 'Önce', 'Sonra', 'Takip'] as const
+function YolDoc(d: PdfYol) {
+  const y = d.yol
+  const n2 = (v: number | null) => (v == null ? '—' : v.toFixed(2).replace('.', ','))
+  const w = ['10%', '16%', '29%', '16%', '20%', '9%']
+  const sik = { lineHeight: 1.3 }
+  const tr = [s.tr, { paddingVertical: 2 }]
+  return (
+    <Document title={`Konu yol haritası · ${d.student} · ${d.exam}`} author="Buluş Küre Koleji" language="tr">
+      <Page size="A4" style={s.page}>
+        <View style={s.head}>
+          <View style={s.brandRow}>
+            {d.logo !== false && <Image src={logo} style={s.logo} />}
+            <View>
+              <Text style={s.brand}>Buluş Küre Koleji</Text>
+              <Text style={s.sub}>Rehberlik & Mentörlük · Konu yol haritası</Text>
+            </View>
+          </View>
+          <View>
+            <Text style={[s.sub, { textAlign: 'right' }]}>Hazırlanma</Text>
+            <Text style={{ fontSize: 10, fontWeight: 600, textAlign: 'right' }}>{d.reportDate}</Text>
+          </View>
+        </View>
+        <Serit />
+        <Text style={{ fontSize: 15, fontWeight: 600, marginBottom: 2 }}>{`${d.student} · ${d.className}`}</Text>
+        <Text style={[s.sub, { marginBottom: 8 }]}>{`${d.exam} · ${d.date} · önümüzdeki iki hafta için çalışma sırası`}</Text>
+        <View style={s.info}>
+          {(
+            [
+              ['ÇALIŞILACAK KONU', String(y.ozet.konu)],
+              ['TEKRAR EDEN', String(y.ozet.tekrar)],
+              ['DERS', String(y.ozet.ders)],
+            ] as const
+          ).map(([k, v]) => (
+            <View style={s.infoCell} key={k}>
+              <View style={s.infoBox}>
+                <Text style={s.infoK}>{k}</Text>
+                <Text style={s.infoV}>{v}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+        <H>Öncelik sırasına göre konular</H>
+        {y.kzMissing ? (
+          <Text style={s.p}>Bu denemede konu bilgisi net okunamadı; yanlış sorular öğretmenle birlikte tek tek incelenecek.</Text>
+        ) : !y.satirlar.length ? (
+          <Text style={s.p}>Bu denemede çalışılması gereken belirli bir konu çıkmadı.</Text>
+        ) : (
+          <View>
+            <View style={s.trHead}>
+              {['Sıra', 'Ders', 'Konu', 'Neden', 'Ne yapılacak', 'Ne zaman'].map((h, i) => (
+                <Text key={h} style={[s.th, { width: w[i] }]}>
+                  {h}
+                </Text>
+              ))}
+            </View>
+            {y.satirlar.map((r, i) => (
+              <View style={i % 2 ? [...tr, s.zebra] : tr} key={i} wrap={false}>
+                <Text style={{ ...sik, width: w[0], fontSize: 9, fontWeight: 600, color: r.oncelik === 1 ? C.signal : r.oncelik === 2 ? C.hl : C.muted }}>
+                  {`${r.oncelik} · ${ONC[r.oncelik]}`}
+                </Text>
+                <Text style={{ ...sik, width: w[1], fontSize: 9 }}>{r.ders}</Text>
+                <Text style={{ ...sik, width: w[2], fontSize: 9, paddingRight: 4 }}>{r.konu}</Text>
+                <Text style={{ ...sik, width: w[3], fontSize: 8.5, color: C.muted, paddingRight: 4 }}>{r.neden}</Text>
+                <Text style={{ ...sik, width: w[4], fontSize: 8.5 }}>{r.ne}</Text>
+                <Text style={{ ...sik, width: w[5], fontSize: 8.5, color: C.muted }}>{r.zaman}</Text>
+              </View>
+            ))}
+            {y.kalan > 0 && <Text style={[s.sub, { marginTop: 3 }]}>{`${y.kalan} konu daha veli raporundaki hedef tablosunda yer alıyor.`}</Text>}
+          </View>
+        )}
+        {y.denemeler.length >= 2 && (
+          <View wrap={false}>
+            <H>{`Ders netleri · son ${y.denemeler.length} deneme`}</H>
+            <View style={s.trHead}>
+              <Text style={[s.th, { width: '30%' }]}>Ders</Text>
+              {y.denemeler.map((e) => (
+                <Text key={e} style={[s.th, { width: `${70 / y.denemeler.length}%`, textAlign: 'right' }]}>
+                  {e}
+                </Text>
+              ))}
+            </View>
+            {y.egilim.map((r, i) => (
+              <View style={i % 2 ? [...tr, s.zebra] : tr} key={r.ad}>
+                <Text style={{ ...sik, width: '30%', fontSize: 9 }}>{r.ad}</Text>
+                {r.nets.map((v, j) => (
+                  <Text key={j} style={[s.num, sik, { width: `${70 / y.denemeler.length}%`, fontSize: 9 }]}>
+                    {n2(v)}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
+        {y.kontrol.length > 0 && (
+          <View wrap={false}>
+            <H>Bir sonraki denemede bakacaklarımız</H>
+            {y.kontrol.map((k, i) => (
+              <View style={[s.li, { marginBottom: 1 }]} key={i}>
+                <View style={{ width: 8, height: 8, borderWidth: 0.8, borderColor: C.ink, borderRadius: 1.5, marginTop: 3, marginRight: 7 }} />
+                <Text style={{ flex: 1 }}>{k}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        <Text style={[s.sub, { marginTop: 8 }]}>Öncelik: birden çok denemede yanlış çıkan konular → aynı derste birden çok yanlış ya da gerileyen dersteki konular → tek seferlik yanlışlar.</Text>
+        <View style={s.foot} fixed>
+          <Text>{d.altBilgi || 'Bu plan öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır.'}</Text>
+          <Text render={sayfaNo} />
+        </View>
+      </Page>
+    </Document>
+  )
+}
+export async function yolHaritasiPdfBlob(d: PdfYol): Promise<Blob> {
+  return pdf(<YolDoc {...d} />).toBlob()
 }
 
 // ---------- Devamsızlık raporu (Faz E) ----------

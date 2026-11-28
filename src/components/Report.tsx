@@ -21,7 +21,7 @@ import { isFullAccess, isTeacherP, ROLE_TR, roleOf } from '@/lib/roles'
 import { SUBJECTS, fmt, outcomeCode, totalNet, type Dataset } from '@/lib/analiz'
 import { useDatasetForExam } from '@/lib/sinavBaglami'
 import { useNotes, usePeople, useRefresh, useStudents, useTasks, useParentLinks } from '@/lib/data'
-import { aiPayload, bildirimOzeti, genVeli, gorevDurumu, oneriGorevleri, raporOzet, reportData, type OgretmenBody, type OneriGorev, type VeliBody } from '@/lib/rapor'
+import { aiPayload, bildirimOzeti, genVeli, gorevDurumu, oneriGorevleri, raporOzet, reportData, yolHaritasi, type OgretmenBody, type OneriGorev, type VeliBody } from '@/lib/rapor'
 import { TaskModal } from './Tasks'
 import { RaporOzetKagidi, type OzetMod } from './RaporOzet'
 import { tekTamamlama } from '@/lib/baslik'
@@ -453,6 +453,33 @@ function ReportView({
     }
   }
 
+  // Konu yol haritası (Şablon C): ayrı, tek sayfalık PDF; ekrandaki tamamlanmış başlıklarla
+  async function yolPdf() {
+    toast('Yol haritası hazırlanıyor…', 'doc')
+    try {
+      const { yolHaritasiPdfBlob } = await import('@/lib/pdf')
+      const blob = await yolHaritasiPdfBlob({
+        logo: ayar.bool('rapor.logo'),
+        student: s.full_name,
+        className: s.class_name,
+        exam: info[2]![1],
+        date: info[3]![1],
+        reportDate: new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }),
+        altBilgi: ayar.text('rapor.veli_alt_bilgi'),
+        yol: yolHaritasi({ ...R!, lastWrong }),
+      })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = veliPdfDosyaAdi(s.full_name, exam.name).replace(/^Veli-Raporu_/, 'Yol-Haritasi_')
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+    } catch {
+      toast('PDF oluşturulamadı', 'warn')
+    }
+  }
+
   // WhatsApp: PDF telefonda paylaşım menüsüyle (kişi orada seçilir); desteklenmezse indirilir ve WhatsApp açılır.
   // Tarayıcı dokunuşu zaman aşımına uğrarsa hazır PDF ikinci dokunuşla paylaşılır.
   async function whatsapp(hazir?: Blob) {
@@ -520,6 +547,12 @@ function ReportView({
           <Icon name="up" size={16} />
           PDF indir
         </button>
+        {V && (
+          <button className="btn sm" onClick={yolPdf} aria-label="Konu yol haritası PDF indir" title="Önümüzdeki iki hafta için konu çalışma sırası (tek sayfa)">
+            <Icon name="flag" size={16} />
+            Yol haritası
+          </button>
+        )}
         {E && V && (
           <button className="btn sm" onClick={() => whatsapp(waHazir ?? undefined)} aria-label="WhatsApp ile PDF paylaş">
             <Icon name="chat" size={16} />
