@@ -35,6 +35,7 @@ const PATHS = {
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/>',
   play: '<path d="M8 5v14l11-7z"/>',
   cup: '<path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 010 5H17M8 3c0 1.2-1 1.6-1 3M12 3c0 1.2-1 1.6-1 3"/>',
+  rapor: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9.5 17v-3M12.5 17v-6M15.5 17v-4.5"/>',
 } as const
 
 export type IconName = keyof typeof PATHS

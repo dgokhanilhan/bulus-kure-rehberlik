@@ -99,7 +99,7 @@ function ReportLoader({ target, onClose }: { target: Target; onClose: () => void
   const s = students.data?.find((x) => x.id === sid)
   const ready = !q.isLoading && ds.data && s && type && eid
   return createPortal(
-    <div className="rwrap" role="dialog" aria-modal="true" aria-label="Rapor" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="rwrap" role="dialog" aria-modal="true" aria-label="Rapor" onMouseDown={(e) => e.target === e.currentTarget && e.clientX < e.currentTarget.clientWidth && onClose()}>
       {!ready ? (
         <div className="rbar">
           <b>{q.isLoading || ds.isLoading || students.isLoading ? 'Rapor yükleniyor…' : 'Rapor bulunamadı.'}</b>
@@ -515,14 +515,22 @@ function ReportView({
   return (
     <>
       <div className="rbar">
-        <b>
-          {V ? 'Veli raporu' : 'Öğretmen raporu'} · {s.full_name} · {exam.name}
-          {row?.status === 'sent' && E && (
-            <span className="chip up" style={{ marginLeft: 8 }}>
-              Gönderildi
+        <div className="rbar-ust">
+          <div className="rbar-baslik">
+            <span className="rbar-tur">
+              {V ? 'Veli raporu' : 'Öğretmen raporu'}
+              {row?.status === 'sent' && E && <span className="chip up">Gönderildi</span>}
             </span>
-          )}
-        </b>
+            <b title={`${s.full_name} · ${exam.name}`}>{s.full_name}</b>
+            <span className="rbar-deneme" title={exam.name}>
+              {exam.name}
+            </span>
+          </div>
+          <button className="btn sm rbar-x" onClick={onClose} aria-label="Kapat">
+            <Icon name="x" size={18} stroke={2.4} />
+          </button>
+        </div>
+        <div className="rbar-eylem" role="toolbar" aria-label="Rapor işlemleri">
         {E && V && ayar.bool('rapor.ai') && (
           <button className={`btn sm ${ai === 'run' ? '' : 'gold'}`} onClick={writeAi} disabled={ai === 'run'}>
             {ai === 'run' ? (
@@ -532,7 +540,7 @@ function ReportView({
             ) : (
               <>
                 <Icon name="spark" size={16} />
-                Yapay zekâ ile yaz
+                <span>Yapay zekâ<span className="rbar-uzun"> ile yaz</span></span>
               </>
             )}
           </button>
@@ -565,9 +573,7 @@ function ReportView({
             Gönder
           </button>
         )}
-        <button className="btn sm" onClick={onClose} aria-label="Kapat">
-          <Icon name="x" size={16} stroke={2.4} />
-        </button>
+        </div>
 
       {/* Alıcı seçimi üst çubuğa bağlı açılır: sayfanın neresinde olunursa olunsun "Gönder"in hemen altında görünür. */}
       {sendOpen && (
@@ -1064,7 +1070,7 @@ function AutoText(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea ref={ref} {...props} />
 }
 
-function Check({ on, onClick, label, hint, bold, disabled }: { on: boolean; onClick: () => void; label: string; hint?: string; bold?: boolean; disabled?: boolean }) {
+export function Check({ on, onClick, label, hint, bold, disabled }: { on: boolean; onClick: () => void; label: string; hint?: string; bold?: boolean; disabled?: boolean }) {
   return (
     <button type="button" className="check" role="checkbox" aria-checked={on} onClick={onClick} disabled={disabled}>
       <span className={`box ${on ? 'on' : ''}`}>{on && <Icon name="check" size={13} stroke={3} />}</span>

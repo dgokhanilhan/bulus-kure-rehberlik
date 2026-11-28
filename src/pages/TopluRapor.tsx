@@ -1,17 +1,20 @@
 // Toplu rapor merkezi (Denemeler → bir denemenin "Raporlar" düğmesi): yönetici ve rehber öğretmen bir denemedeki bütün
 // öğrencilerin veli raporunu tek listede görür; her satırdan raporu açar, PDF indirir ya da PDF'i WhatsApp'ta paylaşır.
-// Kayıtlı rapor varsa onun metni, yoksa kural tabanlı varsayılan metin (genVeli) kullanılır. Hiçbir veri yazılmaz.
+// Kayıtlı rapor varsa onun metni, yoksa kural tabanlı varsayılan metin (genVeli) kullanılır. PDF / WhatsApp veri yazmaz.
+// Toplu gönderim: seçilen öğrencilerin raporu (yoksa otomatik metinle kaydedilerek) send_report ile veliye / öğrenciye
+// gönderilir; öğretmen göndermeden önce alıcıları ve kaç raporun otomatik metinle gideceğini görür ve onaylar.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/auth/AuthProvider'
 import { fmt, totalNet } from '@/lib/analiz'
 import { useDatasetForExam } from '@/lib/sinavBaglami'
-import { useReports, useStudents } from '@/lib/data'
-import { genVeli, reportData, type VeliBody } from '@/lib/rapor'
+import { useRefresh, useReports, useStudents } from '@/lib/data'
+import { bildirimOzeti, genVeli, reportData, type VeliBody } from '@/lib/rapor'
 import { veliPdfDosyaAdi, veliPdfVerisi, whatsappPaylas } from '@/lib/raporPdfVeri'
 import { useAyar } from '@/lib/ayarlar'
 import { trD } from '@/lib/format'
 import { Icon } from '@/components/Icon'
-import { useOpenReport } from '@/components/Report'
+import { Check, useOpenReport } from '@/components/Report'
 import { useToast } from '@/components/Toast'
 
 export interface TopluExam {
@@ -31,6 +34,8 @@ export default function TopluRapor({ exam, onClose }: { exam: TopluExam; onClose
   const ayar = useAyar()
   const toast = useToast()
   const openReport = useOpenReport()
+  const { profile } = useAuth()
+  const refresh = useRefresh()
   const kutu = useRef<HTMLElement>(null)
   useEffect(() => {
     const az = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -40,6 +45,11 @@ export default function TopluRapor({ exam, onClose }: { exam: TopluExam; onClose
   const [mesgul, setMesgul] = useState<string | null>(null)
   // Telefonda paylaşım menüsü kullanıcı dokunuşu ister; PDF hazırlanırken süre dolarsa ikinci dokunuşta hazır PDF paylaşılır.
   const [hazir, setHazir] = useState<{ sid: string; blob: Blob } | null>(null)
+  // Toplu gönderim: seçilen öğrenciler, onay kutusu, alıcılar ve ilerleme
+  const [secili, setSecili] = useState<Set<string>>(new Set())
+  const [onay, setOnay] = useState(false)
+  const [alici, setAlici] = useState({ veli: true, ogrenci: false })
+  const [ilerleme, setIlerleme] = useState<{ i: number; n: number } | null>(null)
 
   const rows = useMemo(() => {
     if (!ds.data || !students.data) return []
@@ -62,6 +72,64 @@ export default function TopluRapor({ exam, onClose }: { exam: TopluExam; onClose
   const subeler = [...new Set(rows.map((r) => r.s.class_name))].sort(cmp)
   const liste = sube ? rows.filter((r) => r.s.class_name === sube) : rows
   const gonderilen = liste.filter((r) => r.rap?.status === 'sent').length
+  const secilebilir = liste.filter((r) => r.R)
+  const gonderilmemis = secilebilir.filter((r) => r.rap?.status !== 'sent')
+  const seciliSatir = secilebilir.filter((r) => secili.has(r.s.id))
+  const otomatik = seciliSatir.filter((r) => !r.rap).length
+  const tekrar = seciliSatir.filter((r) => r.rap?.status === 'sent').length
+  const hepsiSecili = gonderilmemis.length > 0 && gonderilmemis.every((r) => secili.has(r.s.id))
+  const sec = (sid: string) =>
+    setSecili((x) => {
+      const y = new Set(x)
+      if (y.has(sid)) y.delete(sid)
+      else y.add(sid)
+      return y
+    })
+
+  async function topluGonder() {
+    if (!alici.veli && !alici.ogrenci) return toast('En az bir alıcı seç.', 'warn')
+    const hedef = seciliSatir
+    setIlerleme({ i: 0, n: hedef.length })
+    let tamam = 0
+    let kisi = 0
+    const hatali: string[] = []
+    for (const [i, r] of hedef.entries()) {
+      setIlerleme({ i: i + 1, n: hedef.length })
+      try {
+        let id = r.rap?.id
+        if (!id) {
+          // Raporu olmayan öğrenci: rapor ekranındaki "Kaydet" ile aynı biçimde, kural tabanlı metinle kaydedilir
+          const b = genVeli(r.R!, r.s.full_name, r.s.id + exam.id)
+          const ins = await supabase
+            .from('reports')
+            .insert({
+              type: 'veli',
+              student_id: r.s.id,
+              exam_id: exam.id,
+              created_by: profile!.id,
+              ai_generated: false,
+              body: { genel: b.genel, guclu: b.guclu, gelisim: b.gelisim, oneriler: b.oneriler, mentor: b.mentor, rehber: b.rehber ?? '', bildirim: bildirimOzeti(r.R!) },
+            })
+            .select('id')
+            .single()
+          if (ins.error) throw ins.error
+          id = ins.data.id as string
+        }
+        const { data, error } = await supabase.rpc('send_report', { p_report: id, p_parent: alici.veli, p_student: alici.ogrenci })
+        if (error) throw error
+        tamam++
+        kisi += Number(data ?? 0)
+      } catch {
+        hatali.push(r.s.full_name)
+      }
+    }
+    setIlerleme(null)
+    setOnay(false)
+    setSecili(new Set())
+    refresh('reports', 'report')
+    if (tamam) toast(`${tamam} rapor gönderildi · ${kisi} kişiye bildirim gitti`)
+    if (hatali.length) toast(`Gönderilemedi: ${hatali.slice(0, 3).join(', ')}${hatali.length > 3 ? ` ve ${hatali.length - 3} öğrenci daha` : ''}. Tekrar deneyebilirsin.`, 'warn')
+  }
 
   async function pdfOlustur(r: (typeof rows)[number]): Promise<Blob> {
     let body: VeliBody
@@ -137,6 +205,65 @@ export default function TopluRapor({ exam, onClose }: { exam: TopluExam; onClose
         Kayıtlı raporu olan öğrencide o metin, olmayanlarda otomatik hazırlanan metin kullanılır. WhatsApp telefonda PDF'i paylaşım menüsüyle açar; bilgisayarda PDF
         indirilir ve WhatsApp açılır, dosyayı sohbete eklersin.
       </span>
+      {!yukleniyor && secilebilir.length > 0 && (
+        <div className="toplu-arac" data-testid="toplu-arac">
+          <button
+            type="button"
+            className="check toplu-hepsi"
+            role="checkbox"
+            aria-checked={hepsiSecili}
+            disabled={!gonderilmemis.length || !!ilerleme}
+            onClick={() => setSecili(hepsiSecili ? new Set() : new Set(gonderilmemis.map((r) => r.s.id)))}
+          >
+            <span className={`box ${hepsiSecili ? 'on' : ''}`}>{hepsiSecili && <Icon name="check" size={13} stroke={3} />}</span>
+            <span>
+              Gönderilmemişlerin hepsini seç <span className="m">({gonderilmemis.length})</span>
+            </span>
+          </button>
+          <button className="btn pri" disabled={!seciliSatir.length || !!ilerleme} onClick={() => setOnay(true)} aria-expanded={onay}>
+            <Icon name="right" size={16} />
+            Seçilenleri gönder{seciliSatir.length ? ` (${seciliSatir.length})` : ''}
+          </button>
+        </div>
+      )}
+      {onay && seciliSatir.length > 0 && (
+        <div className="toplu-onay" role="group" aria-label="Toplu gönderim onayı" data-testid="toplu-onay">
+          <b>{seciliSatir.length} öğrencinin raporu gönderilecek</b>
+          <ul>
+            {otomatik > 0 && (
+              <li>
+                {otomatik} öğrencinin kayıtlı raporu yok; otomatik hazırlanan metinle kaydedilip gönderilecek. İstersen önce “Aç” ile bakabilirsin.
+              </li>
+            )}
+            {seciliSatir.length - otomatik > 0 && <li>{seciliSatir.length - otomatik} öğrencinin kayıtlı metni gönderilecek.</li>}
+            {tekrar > 0 && <li>{tekrar} rapor daha önce gönderilmişti; seçilen alıcılara yeniden bildirim gider.</li>}
+          </ul>
+          <div className="toplu-alici">
+            <Check on={alici.veli} onClick={() => setAlici({ ...alici, veli: !alici.veli })} label="Veli" />
+            <Check on={alici.ogrenci} onClick={() => setAlici({ ...alici, ogrenci: !alici.ogrenci })} label="Öğrenci" />
+          </div>
+          <span className="m" style={{ fontSize: 12.5 }}>
+            Onaylı hesabı olanların uygulamasına bildirim gider; raporu uygulamada ve PDF olarak görürler.
+          </span>
+          <div className="btns">
+            <button className="btn pri" onClick={topluGonder} disabled={!!ilerleme || (!alici.veli && !alici.ogrenci)}>
+              {ilerleme ? (
+                <>
+                  <span className="spinner" aria-hidden="true" /> Gönderiliyor… {ilerleme.i}/{ilerleme.n}
+                </>
+              ) : (
+                <>
+                  <Icon name="right" size={16} />
+                  {seciliSatir.length} raporu gönder
+                </>
+              )}
+            </button>
+            <button className="btn" onClick={() => setOnay(false)} disabled={!!ilerleme}>
+              Vazgeç
+            </button>
+          </div>
+        </div>
+      )}
       {yukleniyor ? (
         <div className="m">Yükleniyor…</div>
       ) : !liste.length ? (
@@ -146,7 +273,18 @@ export default function TopluRapor({ exam, onClose }: { exam: TopluExam; onClose
           {liste.map((r) => {
             const ad = r.s.full_name
             return (
-              <div className="toplu-satir" key={r.s.id} role="listitem" data-testid="toplu-satir">
+              <div className={`toplu-satir${secili.has(r.s.id) ? ' secili' : ''}`} key={r.s.id} role="listitem" data-testid="toplu-satir">
+                <button
+                  type="button"
+                  className="ts-sec"
+                  role="checkbox"
+                  aria-checked={secili.has(r.s.id)}
+                  aria-label={`${ad} seç`}
+                  disabled={!r.R || !!ilerleme}
+                  onClick={() => sec(r.s.id)}
+                >
+                  <span className={`box ${secili.has(r.s.id) ? 'on' : ''}`}>{secili.has(r.s.id) && <Icon name="check" size={13} stroke={3} />}</span>
+                </button>
                 <div className="ts-ad">
                   <b>{ad}</b>
                   <span className="m">{r.s.class_name}</span>

@@ -299,29 +299,33 @@ function OzetSayfa({ d }: { d: PdfVeli }) {
             </View>
           </View>
           <H>Kısaca</H>
-          <Text style={s.p}>{o.kisaca}</Text>
+          <View style={[OZ.kart, { backgroundColor: '#eef4f7', borderLeftWidth: 3, borderLeftColor: '#3d7590' }]} wrap={false}>
+            <Text style={{ fontSize: 9.8, lineHeight: 1.5 }}>{o.kisaca}</Text>
+          </View>
           {o.oncelikler.length > 0 && (
             <>
               <H>{o.oncelikler.length === 3 ? 'Önümüzdeki 2 haftanın 3 önceliği' : 'Önümüzdeki 2 haftanın öncelikleri'}</H>
               {o.oncelikler.map((x, i) => (
-                <View key={i} style={[OZ.kart, OZ.kartSol, { flexDirection: 'row' }]} wrap={false}>
-                  <Text style={{ width: 16, fontWeight: 600, color: C.hl }}>{i + 1}</Text>
+                <View key={i} style={[OZ.kart, { flexDirection: 'row', backgroundColor: '#edf5f1', borderLeftWidth: 3, borderLeftColor: C.primary }]} wrap={false}>
+                  <Text style={{ width: 16, fontWeight: 600, color: C.primary }}>{i + 1}</Text>
                   <Text style={{ flex: 1, fontSize: 9.5 }}>{x}</Text>
                 </View>
               ))}
             </>
           )}
           <H>Evde yapabilecekleriniz</H>
-          {o.evde.map((x, i) => (
-            <View style={s.li} key={i} wrap={false}>
-              <Text style={{ width: 12 }}>•</Text>
-              <Text style={{ flex: 1 }}>{x}</Text>
-            </View>
-          ))}
+          <View style={[OZ.kart, { backgroundColor: '#f4f0fa', borderLeftWidth: 3, borderLeftColor: '#7a5aa6' }]} wrap={false}>
+            {o.evde.map((x, i) => (
+              <View style={[s.li, { marginBottom: i === o.evde.length - 1 ? 0 : 2 }]} key={i}>
+                <Text style={{ width: 12, color: '#7a5aa6' }}>•</Text>
+                <Text style={{ flex: 1 }}>{x}</Text>
+              </View>
+            ))}
+          </View>
           {d.mentor.trim() ? (
             <>
               <H>Mentör öğretmenimizden</H>
-              <View style={[s.kutu, { borderLeftWidth: 3, borderLeftColor: C.hl }]}>
+              <View style={[s.kutu, { borderLeftWidth: 3, borderLeftColor: C.hl, backgroundColor: '#fbf8f1', borderColor: '#efe4cc' }]}>
                 <Text style={{ fontSize: 10 }}>{d.mentor}</Text>
               </View>
             </>
@@ -415,7 +419,7 @@ function Report(d: PdfVeli | PdfOgretmen) {
             <View style={s.kutu}>
               <Text style={{ fontSize: 10 }}>{d.mentor || '—'}</Text>
             </View>
-            {d.rehber.trim() && (
+            {!!d.rehber.trim() && (
               <>
                 <H>Rehber Öğretmen Yorumu</H>
                 <View style={s.kutu}>

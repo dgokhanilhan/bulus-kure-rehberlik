@@ -47,7 +47,13 @@ const OzetPage = lazy(() => fam().then((m) => ({ default: m.OzetPage })))
 const OkulPage = lazy(() => fam().then((m) => ({ default: m.OkulPage })))
 const GorevlerPage = lazy(() => fam().then((m) => ({ default: m.GorevlerPage })))
 const GorusmelerPage = lazy(() => fam().then((m) => ({ default: m.GorusmelerPage })))
-const RaporlarPage = lazy(() => fam().then((m) => ({ default: m.RaporlarPage })))
+const AileRaporlar = lazy(() => fam().then((m) => ({ default: m.RaporlarPage })))
+const RaporMerkezi = lazy(() => import('@/pages/RaporMerkezi'))
+/** Raporlar: veli / öğrenci kendi raporlarını, öğretmenler rapor merkezini görür (aynı adres, rol göre sayfa). */
+function RaporlarPage() {
+  const { role } = useAuth()
+  return role === 'veli' || role === 'ogrenci' ? <AileRaporlar /> : <RaporMerkezi />
+}
 const HedefimPage = lazy(() => fam().then((m) => ({ default: m.HedefimPage })))
 const Wait = () => (
   <p className="m" style={{ padding: 20 }}>
@@ -81,8 +87,8 @@ const PAGES: Record<PageId, JSX.Element> = {
   hedefim: <HedefimPage />,
 }
 
-// Oturum süresi: genel 12 saat (supabase/config.toml [auth.sessions]); yönetici için 2 saat (burada).
-const ADMIN_MAX_MS = 2 * 3600_000
+// Oturum süresi: genel 12 saat (supabase/config.toml [auth.sessions]); yönetici için 8 saat (burada).
+const ADMIN_MAX_MS = 8 * 3600_000
 
 export default function App() {
   const auth = useAuth()
@@ -95,7 +101,7 @@ export default function App() {
       const t = Date.parse(auth.session!.user.last_sign_in_at ?? '')
       if (t && Date.now() - t > ADMIN_MAX_MS) {
         supabase.auth.signOut()
-        toast('Güvenlik için yönetici oturumu 2 saatte kapanır. Yeniden giriş yap.', 'lock')
+        toast('Güvenlik için yönetici oturumu 8 saatte kapanır. Yeniden giriş yap.', 'lock')
       }
     }
     check()

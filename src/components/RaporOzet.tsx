@@ -47,11 +47,11 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
             </div>
           ))}
         </div>
-        <section>
+        <section className="oz-kutu oz-k-kisa">
           <h3>Senin çizgin</h3>
           <Dersler o={o} />
         </section>
-        <section>
+        <section className="oz-kutu oz-k-oncelik">
           <h3>Sıradaki hedeflerin</h3>
           <div className="oz-hedef">
             {o.hedefler.map((h, i) => (
@@ -87,12 +87,12 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
           <Dersler o={o} />
         </section>
       </div>
-      <section>
+      <section className="oz-kutu oz-k-kisa">
         <h3>Kısaca</h3>
         <p>{o.kisaca}</p>
       </section>
       {o.oncelikler.length > 0 && (
-        <section>
+        <section className="oz-kutu oz-k-oncelik">
           <h3>Önümüzdeki 2 haftanın {o.oncelikler.length === 3 ? '3 önceliği' : 'öncelikleri'}</h3>
           <ol className="oz-oncelik">
             {o.oncelikler.map((x, i) => (
@@ -101,7 +101,7 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
           </ol>
         </section>
       )}
-      <section>
+      <section className="oz-kutu oz-k-evde">
         <h3>Evde yapabilecekleriniz</h3>
         <ul className="oz-evde">
           {o.evde.map((x, i) => (
@@ -110,7 +110,7 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
         </ul>
       </section>
       {mentor.trim() && (
-        <section className="oz-mentor">
+        <section className="oz-kutu oz-mentor">
           <h3>Mentör öğretmenimizden</h3>
           <p>{mentor}</p>
         </section>
