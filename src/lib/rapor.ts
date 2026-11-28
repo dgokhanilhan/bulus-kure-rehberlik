@@ -505,7 +505,11 @@ export function yolHaritasi(R: ReportData, enCok = 12): YolHaritasi {
     const ad = adi(r.outcome)
     if (!(yanlisAd.has(ad) || r.count >= 3) || yazildi.has(r.outcome.subject + ad)) continue
     yazildi.add(r.outcome.subject + ad)
-    satirlar.push({ oncelik: 1, ders: sd(r.outcome.subject).ad, konu: ad, neden: `${r.count} denemede yanlış`, ne: 'Yanlışları çöz + 15 soru', zaman: '1. hafta' })
+    // Son sorulduğu denemede doğru çözüldüyse öncelik düşer (gelişim dosyasındaki "düzelen" ile aynı ölçüt)
+    const sonSorulan = r.hist.filter((h) => h === 'y' || h === 'd' || h === 'b').at(-1)
+    if (sonSorulan === 'd')
+      satirlar.push({ oncelik: 3, ders: sd(r.outcome.subject).ad, konu: ad, neden: 'Son sorulduğunda doğru', ne: 'Kısa tekrar', zaman: 'Takip' })
+    else satirlar.push({ oncelik: 1, ders: sd(r.outcome.subject).ad, konu: ad, neden: `${r.count} denemede yanlış`, ne: 'Yanlışları çöz + 15 soru', zaman: '1. hafta' })
   }
   const geri = new Set([...A.falling, ...A.downTrend].map((q) => q.s.code))
   const kalanY = yanlis.filter((w) => !yazildi.has(w.subject + w.title))
