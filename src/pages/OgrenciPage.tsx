@@ -45,6 +45,7 @@ import type { Karar } from '@/lib/haftalik'
 import { KvkkDosyasi } from '@/components/Kvkk'
 import { ogrenciGoruntulendi } from '@/lib/kvkkData'
 import { ExamModal } from '@/components/ExamModal'
+import { GelisimDosyasiKart } from '@/components/GelisimDosyasiKart'
 import { useToast } from '@/components/Toast'
 import { useOpenReport } from '@/components/Report'
 import { ConfirmDelete } from '@/components/ConfirmDelete'
@@ -587,7 +588,12 @@ export default function OgrenciPage() {
         />
       )}
       {tab === 'kvkk' && role === 'admin' && <KvkkDosyasi sid={s.id} />}
-      {tab === 'raporlar' && <ReportsTab sid={s.id} examName={(eid) => ds.exams.find((e) => e.id === eid)?.name ?? ''} />}
+      {tab === 'raporlar' && (
+        <>
+          {F && <GelisimDosyasiKart ds={ds} s={s} />}
+          <ReportsTab sid={s.id} examName={(eid) => ds.exams.find((e) => e.id === eid)?.name ?? ''} />
+        </>
+      )}
 
       {modal?.t === 'task' && (
         <TaskModal
