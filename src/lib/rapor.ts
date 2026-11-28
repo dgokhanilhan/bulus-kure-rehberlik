@@ -478,6 +478,78 @@ export function bildirimOzeti(R: ReportData): string {
   return p.join(' ')
 }
 
+/** Konu yol haritası (Şablon C): bütün eksik konular öncelik sırasıyla, ne yapılacağı ve ne zaman; iki haftalık plan. */
+export interface YolHaritasi {
+  satirlar: { oncelik: 1 | 2 | 3; ders: string; konu: string; neden: string; ne: string; zaman: string }[]
+  /** Sayfaya sığmayan konu sayısı (raporun hedef tablosunda yer alır) */
+  kalan: number
+  ozet: { konu: number; tekrar: number; ders: number }
+  kontrol: string[]
+  egilim: { ad: string; nets: (number | null)[] }[]
+  denemeler: string[]
+  kzMissing: boolean
+}
+
+/**
+ * Öncelik: birden çok denemede yanlış çıkan konular → aynı derste birden çok yanlış ya da gerileyen dersteki konular →
+ * tek seferlik yanlışlar. Yarım başlıklı (eksik) konular yazılmaz; konu bilgisi güvenilir değilse konu listesi boş kalır.
+ */
+export function yolHaritasi(R: ReportData, enCok = 12): YolHaritasi {
+  const A = analyse(R)
+  const sd = (code: Subject) => R.subjects.find((x) => x.code === code) ?? { code, ad: code, short: code, q: 0 }
+  const yanlis = R.kzMissing ? [] : R.lastWrong.filter((w) => !w.eksik)
+  const yanlisAd = new Set(yanlis.map((w) => w.title))
+  const satirlar: YolHaritasi['satirlar'] = []
+  const yazildi = new Set<string>()
+  for (const r of A.relRep) {
+    const ad = adi(r.outcome)
+    if (!(yanlisAd.has(ad) || r.count >= 3) || yazildi.has(r.outcome.subject + ad)) continue
+    yazildi.add(r.outcome.subject + ad)
+    // Son sorulduğu denemede doğru çözüldüyse öncelik düşer (gelişim dosyasındaki "düzelen" ile aynı ölçüt)
+    const sonSorulan = r.hist.filter((h) => h === 'y' || h === 'd' || h === 'b').at(-1)
+    if (sonSorulan === 'd')
+      satirlar.push({ oncelik: 3, ders: sd(r.outcome.subject).ad, konu: ad, neden: 'Son sorulduğunda doğru', ne: 'Kısa tekrar', zaman: 'Takip' })
+    else satirlar.push({ oncelik: 1, ders: sd(r.outcome.subject).ad, konu: ad, neden: `${r.count} denemede yanlış`, ne: 'Yanlışları çöz + 15 soru', zaman: '1. hafta' })
+  }
+  const geri = new Set([...A.falling, ...A.downTrend].map((q) => q.s.code))
+  const kalanY = yanlis.filter((w) => !yazildi.has(w.subject + w.title))
+  for (const w of kalanY) {
+    if (yazildi.has(w.subject + w.title)) continue
+    yazildi.add(w.subject + w.title)
+    const ayni = new Set(kalanY.filter((x) => x.subject === w.subject).map((x) => x.title)).size
+    const p: 2 | 3 = ayni >= 2 || geri.has(w.subject) ? 2 : 3
+    satirlar.push({
+      oncelik: p,
+      ders: sd(w.subject).ad,
+      konu: w.title,
+      neden: p === 3 ? 'Tek denemede yanlış' : geri.has(w.subject) ? 'Ders geriliyor' : `Aynı derste ${ayni} konu`,
+      ne: p === 2 ? 'Konu özeti + 10 soru' : 'Kısa tekrar',
+      zaman: p === 2 ? '2. hafta' : 'Takip',
+    })
+  }
+  satirlar.sort((a, b) => a.oncelik - b.oncelik)
+  const kontrol: string[] = []
+  for (const r of satirlar.filter((x) => x.oncelik === 1).slice(0, 2)) kontrol.push(`${r.konu.replace(/\.$/, '')}: yanlış kaldı mı?`)
+  if (A.downTrend[0]) kontrol.push(`${A.downTrend[0].s.ad}: netteki düşüş durdu mu?`)
+  for (const q of A.blanks.slice(0, 1)) kontrol.push(`${q.s.ad}: boş soru sayısı azaldı mı?`)
+  const g = A.strong.slice().sort((a, b) => b.r - a.r)[0]
+  if (g) kontrol.push(`${g.s.ad}: seviye korundu mu?`)
+  const son5 = R.exams.slice(-5)
+  return {
+    satirlar: satirlar.slice(0, enCok),
+    kalan: Math.max(0, satirlar.length - enCok),
+    ozet: {
+      konu: satirlar.length,
+      tekrar: satirlar.filter((x) => x.oncelik === 1).length,
+      ders: new Set(satirlar.map((x) => x.ders)).size,
+    },
+    kontrol: kontrol.slice(0, 4),
+    egilim: A.dd.map((q) => ({ ad: q.s.ad, nets: son5.map((e) => e.result.subjects[q.s.code]?.net ?? null) })),
+    denemeler: son5.map((e) => e.name),
+    kzMissing: R.kzMissing,
+  }
+}
+
 /** Rapordaki önerinin göreve dönüşmüş hâli: Görev ata penceresi bunlarla dolu açılır (öğretmen değiştirip kaydeder). */
 export interface OneriGorev {
   metin: string

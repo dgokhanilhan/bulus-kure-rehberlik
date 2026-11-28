@@ -2,7 +2,7 @@
 // konu uydurulmaz (yalnız katalogdaki konular), sayılar rapordan, yasaklı / teknik ifade ve sıralama yok.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ELIF, loadDataset, notesOf, REHBER_ID, service, signIn, snap } from './helpers'
-import { bildirimOzeti, findForbidden, gorevDurumu, oneriGorevleri, reportData } from '../src/lib/rapor'
+import { bildirimOzeti, findForbidden, gorevDurumu, oneriGorevleri, reportData, yolHaritasi } from '../src/lib/rapor'
 import { indexResults, studentExams, totalNet, type Dataset } from '../src/lib/analiz'
 
 let ds: Dataset
@@ -99,6 +99,24 @@ describe('bildirim özeti gönderimde (0105)', () => {
       expect(await notesOf(veli, before)).toContainEqual(`${ad} gelişim raporu geldi: Elif Yıldız`)
     } finally {
       await temizle()
+    }
+  })
+})
+
+describe('konu yol haritası', () => {
+  it('öncelik sırası korunur, yarım başlık ve uydurma konu yok, en çok 12 satır', () => {
+    for (const R of herOgrenci()) {
+      const y = yolHaritasi(R)
+      expect(y.satirlar.length).toBeLessThanOrEqual(12)
+      expect(y.ozet.konu).toBe(y.satirlar.length + y.kalan)
+      const o = y.satirlar.map((x) => x.oncelik)
+      expect(o).toEqual([...o].sort((a, b) => a - b))
+      if (R.kzMissing) expect(y.satirlar).toEqual([])
+      const izinli = new Set([...R.lastWrong.filter((w) => !w.eksik).map((w) => w.title), ...R.rep.map((r) => r.outcome.fullTitle ?? r.outcome.title)])
+      for (const x of y.satirlar) expect(izinli.has(x.konu), x.konu).toBe(true)
+      expect(new Set(y.satirlar.map((x) => x.ders + x.konu)).size).toBe(y.satirlar.length)
+      for (const k of y.kontrol) expect(findForbidden(k)).toEqual([])
+      expect(y.kontrol.length).toBeLessThanOrEqual(4)
     }
   })
 })

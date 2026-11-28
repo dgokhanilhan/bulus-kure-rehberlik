@@ -5,7 +5,8 @@ import logo from '@/assets/okul-logo.jpg?url'
 import sansRegular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff?url'
 import sansSemi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
 import monoMedium from '@ibm/plex-mono/fonts/complete/woff/IBMPlexMono-Medium.woff?url'
-import type { RaporOzet } from './rapor'
+import type { RaporOzet, YolHaritasi } from './rapor'
+import type { GelisimDosyasi } from './gelisimDosyasi'
 
 Font.register({ family: 'Plex', fonts: [{ src: sansRegular }, { src: sansSemi, fontWeight: 600 }] })
 Font.register({ family: 'PlexMono', src: monoMedium })
@@ -469,6 +470,286 @@ function Report(d: PdfVeli | PdfOgretmen) {
 
 export async function reportPdfBlob(d: PdfVeli | PdfOgretmen): Promise<Blob> {
   return pdf(<Report {...d} />).toBlob()
+}
+
+// ---------- Konu yol haritası (Şablon C): tek sayfa, veli raporundan ayrı indirilir ----------
+export interface PdfYol {
+  logo?: boolean
+  student: string
+  className: string
+  exam: string
+  date: string
+  reportDate: string
+  altBilgi?: string
+  yol: YolHaritasi
+}
+const ONC = ['', 'Önce', 'Sonra', 'Takip'] as const
+function YolDoc(d: PdfYol) {
+  const y = d.yol
+  const n2 = (v: number | null) => (v == null ? '—' : v.toFixed(2).replace('.', ','))
+  const w = ['10%', '16%', '29%', '16%', '20%', '9%']
+  const sik = { lineHeight: 1.3 }
+  const tr = [s.tr, { paddingVertical: 2 }]
+  return (
+    <Document title={`Konu yol haritası · ${d.student} · ${d.exam}`} author="Buluş Küre Koleji" language="tr">
+      <Page size="A4" style={s.page}>
+        <View style={s.head}>
+          <View style={s.brandRow}>
+            {d.logo !== false && <Image src={logo} style={s.logo} />}
+            <View>
+              <Text style={s.brand}>Buluş Küre Koleji</Text>
+              <Text style={s.sub}>Rehberlik & Mentörlük · Konu yol haritası</Text>
+            </View>
+          </View>
+          <View>
+            <Text style={[s.sub, { textAlign: 'right' }]}>Hazırlanma</Text>
+            <Text style={{ fontSize: 10, fontWeight: 600, textAlign: 'right' }}>{d.reportDate}</Text>
+          </View>
+        </View>
+        <Serit />
+        <Text style={{ fontSize: 15, fontWeight: 600, marginBottom: 2 }}>{`${d.student} · ${d.className}`}</Text>
+        <Text style={[s.sub, { marginBottom: 8 }]}>{`${d.exam} · ${d.date} · önümüzdeki iki hafta için çalışma sırası`}</Text>
+        <View style={s.info}>
+          {(
+            [
+              ['ÇALIŞILACAK KONU', String(y.ozet.konu)],
+              ['TEKRAR EDEN', String(y.ozet.tekrar)],
+              ['DERS', String(y.ozet.ders)],
+            ] as const
+          ).map(([k, v]) => (
+            <View style={s.infoCell} key={k}>
+              <View style={s.infoBox}>
+                <Text style={s.infoK}>{k}</Text>
+                <Text style={s.infoV}>{v}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+        <H>Öncelik sırasına göre konular</H>
+        {y.kzMissing ? (
+          <Text style={s.p}>Bu denemede konu bilgisi net okunamadı; yanlış sorular öğretmenle birlikte tek tek incelenecek.</Text>
+        ) : !y.satirlar.length ? (
+          <Text style={s.p}>Bu denemede çalışılması gereken belirli bir konu çıkmadı.</Text>
+        ) : (
+          <View>
+            <View style={s.trHead}>
+              {['Sıra', 'Ders', 'Konu', 'Neden', 'Ne yapılacak', 'Ne zaman'].map((h, i) => (
+                <Text key={h} style={[s.th, { width: w[i] }]}>
+                  {h}
+                </Text>
+              ))}
+            </View>
+            {y.satirlar.map((r, i) => (
+              <View style={i % 2 ? [...tr, s.zebra] : tr} key={i} wrap={false}>
+                <Text style={{ ...sik, width: w[0], fontSize: 9, fontWeight: 600, color: r.oncelik === 1 ? C.signal : r.oncelik === 2 ? C.hl : C.muted }}>
+                  {`${r.oncelik} · ${ONC[r.oncelik]}`}
+                </Text>
+                <Text style={{ ...sik, width: w[1], fontSize: 9 }}>{r.ders}</Text>
+                <Text style={{ ...sik, width: w[2], fontSize: 9, paddingRight: 4 }}>{r.konu}</Text>
+                <Text style={{ ...sik, width: w[3], fontSize: 8.5, color: C.muted, paddingRight: 4 }}>{r.neden}</Text>
+                <Text style={{ ...sik, width: w[4], fontSize: 8.5 }}>{r.ne}</Text>
+                <Text style={{ ...sik, width: w[5], fontSize: 8.5, color: C.muted }}>{r.zaman}</Text>
+              </View>
+            ))}
+            {y.kalan > 0 && <Text style={[s.sub, { marginTop: 3 }]}>{`${y.kalan} konu daha veli raporundaki hedef tablosunda yer alıyor.`}</Text>}
+          </View>
+        )}
+        {y.denemeler.length >= 2 && (
+          <View wrap={false}>
+            <H>{`Ders netleri · son ${y.denemeler.length} deneme`}</H>
+            <View style={s.trHead}>
+              <Text style={[s.th, { width: '30%' }]}>Ders</Text>
+              {y.denemeler.map((e) => (
+                <Text key={e} style={[s.th, { width: `${70 / y.denemeler.length}%`, textAlign: 'right' }]}>
+                  {e}
+                </Text>
+              ))}
+            </View>
+            {y.egilim.map((r, i) => (
+              <View style={i % 2 ? [...tr, s.zebra] : tr} key={r.ad}>
+                <Text style={{ ...sik, width: '30%', fontSize: 9 }}>{r.ad}</Text>
+                {r.nets.map((v, j) => (
+                  <Text key={j} style={[s.num, sik, { width: `${70 / y.denemeler.length}%`, fontSize: 9 }]}>
+                    {n2(v)}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
+        {y.kontrol.length > 0 && (
+          <View wrap={false}>
+            <H>Bir sonraki denemede bakacaklarımız</H>
+            {y.kontrol.map((k, i) => (
+              <View style={[s.li, { marginBottom: 1 }]} key={i}>
+                <View style={{ width: 8, height: 8, borderWidth: 0.8, borderColor: C.ink, borderRadius: 1.5, marginTop: 3, marginRight: 7 }} />
+                <Text style={{ flex: 1 }}>{k}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        <Text style={[s.sub, { marginTop: 8 }]}>Öncelik: birden çok denemede yanlış çıkan konular → aynı derste birden çok yanlış ya da gerileyen dersteki konular → tek seferlik yanlışlar.</Text>
+        <View style={s.foot} fixed>
+          <Text>{d.altBilgi || 'Bu plan öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır.'}</Text>
+          <Text render={sayfaNo} />
+        </View>
+      </Page>
+    </Document>
+  )
+}
+export async function yolHaritasiPdfBlob(d: PdfYol): Promise<Blob> {
+  return pdf(<YolDoc {...d} />).toBlob()
+}
+
+// ---------- Gelişim dosyası (Ö8): son N denemeyi birlikte anlatan dönem raporu ----------
+export interface PdfGelisim {
+  logo?: boolean
+  student: string
+  className: string
+  reportDate: string
+  altBilgi?: string
+  imza?: string
+  g: GelisimDosyasi
+}
+function GelisimDoc(d: PdfGelisim) {
+  const g = d.g
+  const n2 = (v: number | null) => (v == null ? '—' : v.toFixed(2).replace('.', ','))
+  const ilk = g.denemeler[0]!
+  const son = g.denemeler.at(-1)!
+  const tarih = (t: string) => new Date(t + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+  const maxNet = Math.max(...g.denemeler.map((x) => x.net), 1)
+  const kol = `${62 / g.denemeler.length}%`
+  const sik = { lineHeight: 1.3 }
+  const tr = [s.tr, { paddingVertical: 2 }]
+  const Liste = ({ baslik, rows, kalan, bos, renk }: { baslik: string; rows: GelisimDosyasi['duzelen']; kalan: number; bos: string; renk: string }) => (
+    <View style={{ width: '48.5%' }}>
+      <Text style={[s.h3, { marginTop: 4 }]}>{baslik.toLocaleUpperCase('tr')}</Text>
+      {rows.length ? (
+        rows.map((r, i) => (
+          <View key={i} style={[s.li, { marginBottom: 2 }]} wrap={false}>
+            <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: renk, marginTop: 4.5, marginRight: 6 }} />
+            <Text style={{ flex: 1, fontSize: 9, ...sik }}>
+              {r.konu}
+              <Text style={{ color: C.muted }}>{` · ${r.ders} · ${r.kez} denemede yanlış`}</Text>
+            </Text>
+          </View>
+        ))
+      ) : (
+        <Text style={[s.p, { color: C.muted, fontSize: 9 }]}>{bos}</Text>
+      )}
+      {kalan > 0 && <Text style={[s.sub, { marginTop: 1 }]}>{`+ ${kalan} konu daha`}</Text>}
+    </View>
+  )
+  return (
+    <Document title={`Gelişim dosyası · ${d.student}`} author="Buluş Küre Koleji" language="tr">
+      <Page size="A4" style={s.page}>
+        <View style={s.head}>
+          <View style={s.brandRow}>
+            {d.logo !== false && <Image src={logo} style={s.logo} />}
+            <View>
+              <Text style={s.brand}>Buluş Küre Koleji</Text>
+              <Text style={s.sub}>Rehberlik & Mentörlük · Gelişim dosyası</Text>
+            </View>
+          </View>
+          <View>
+            <Text style={[s.sub, { textAlign: 'right' }]}>Hazırlanma</Text>
+            <Text style={{ fontSize: 10, fontWeight: 600, textAlign: 'right' }}>{d.reportDate}</Text>
+          </View>
+        </View>
+        <Serit />
+        <Text style={{ fontSize: 15, fontWeight: 600, marginBottom: 2 }}>{`${d.student} · ${d.className}`}</Text>
+        <Text style={[s.sub, { marginBottom: 8 }]}>{`${ilk.ad} – ${son.ad} · ${tarih(ilk.tarih)} – ${tarih(son.tarih)} · ${g.denemeler.length} deneme`}</Text>
+        <View style={s.info}>
+          {(
+            [
+              ['TOPLAM NET', `${n2(g.ilkNet)} → ${n2(g.sonNet)}`],
+              ['DEĞİŞİM', Math.abs(g.fark) < 0.005 ? 'Aynı' : `${g.fark > 0 ? '↑' : '↓'} ${n2(Math.abs(g.fark))} net`],
+              ['DÖNEMİN EN YÜKSEĞİ', n2(g.enYuksek)],
+            ] as const
+          ).map(([k, v]) => (
+            <View style={s.infoCell} key={k}>
+              <View style={s.infoBox}>
+                <Text style={s.infoK}>{k}</Text>
+                <Text style={s.infoV}>{v}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+        <H>Dönem değerlendirmesi</H>
+        {g.metin.map((t, i) => (
+          <Text key={i} style={s.p}>
+            {t}
+          </Text>
+        ))}
+        <View wrap={false}>
+          <H>Toplam net</H>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 80, marginBottom: 2 }}>
+            {g.denemeler.map((x, i) => {
+              const sonMu = i === g.denemeler.length - 1
+              return (
+                <View key={x.ad} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                  <Text style={[s.num, { textAlign: 'center', fontSize: 8.5, marginBottom: 2 }]}>{n2(x.net)}</Text>
+                  <View style={{ width: '46%', height: Math.max(3, (x.net / maxNet) * 56), backgroundColor: sonMu ? C.primary : '#b9cfcc', borderRadius: 2 }} />
+                </View>
+              )
+            })}
+          </View>
+          <View style={{ flexDirection: 'row', borderTopWidth: 0.6, borderTopColor: C.ink, paddingTop: 2 }}>
+            {g.denemeler.map((x) => (
+              <Text key={x.ad} style={{ flex: 1, textAlign: 'center', fontSize: 8, color: C.muted }}>
+                {x.ad}
+              </Text>
+            ))}
+          </View>
+        </View>
+        <View wrap={false}>
+          <H>Ders netleri</H>
+          <View style={s.trHead}>
+            <Text style={[s.th, { width: '24%' }]}>Ders</Text>
+            {g.denemeler.map((e) => (
+              <Text key={e.ad} style={[s.th, { width: kol, textAlign: 'right' }]}>
+                {e.ad}
+              </Text>
+            ))}
+            <Text style={[s.th, { width: '14%', textAlign: 'right' }]}>Değişim</Text>
+          </View>
+          {g.dersler.map((r, i) => (
+            <View style={i % 2 ? [...tr, s.zebra] : tr} key={r.ad}>
+              <Text style={{ width: '24%', fontSize: 9, ...sik }}>{r.ad}</Text>
+              {r.nets.map((v, j) => (
+                <Text key={j} style={[s.num, sik, { width: kol, fontSize: 9 }]}>
+                  {n2(v)}
+                </Text>
+              ))}
+              <Text style={[s.num, sik, { width: '14%', fontSize: 9, color: r.yon === 'up' ? C.primary : r.yon === 'down' ? C.signal : C.ink }]}>
+                {r.fark == null ? '—' : `${r.yon === 'up' ? '↑ ' : r.yon === 'down' ? '↓ ' : ''}${r.fark > 0 ? '+' : r.fark < 0 ? '−' : ''}${n2(Math.abs(r.fark))}`}
+              </Text>
+            </View>
+          ))}
+          <Text style={[s.sub, { marginTop: 3 }]}>↑ / ↓: en az üç denemede aynı yönde ve en az 2 net değişim.</Text>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+          <Liste baslik="Düzelen konular" rows={g.duzelen} kalan={g.duzelenKalan} bos="Bu dönemde düzelen konu kaydı yok." renk={C.primary} />
+          <Liste baslik="Hâlâ tekrar eden konular" rows={g.suren} kalan={g.surenKalan} bos="Birden çok denemede yanlış çıkmaya devam eden konu yok." renk={C.signal} />
+        </View>
+        <Text style={[s.sub, { marginTop: 4, fontSize: 8, lineHeight: 1.3 }]}>
+          Düzelen: bu dönemde yanlış çıkmış, son sorulduğu denemede doğru çözülmüş konu. Konu bilgisi okunamayan denemeler konu durumunda sayılmaz.
+        </Text>
+        {d.imza ? (
+          <View wrap={false} style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 16 }}>
+            <Text style={{ width: 180, textAlign: 'center', borderTopWidth: 0.5, borderTopColor: C.ink, paddingTop: 4 }}>{d.imza}</Text>
+          </View>
+        ) : null}
+        <View style={s.foot} fixed>
+          <Text>{d.altBilgi || 'Bu rapor öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır.'}</Text>
+          <Text render={sayfaNo} />
+        </View>
+      </Page>
+    </Document>
+  )
+}
+export async function gelisimPdfBlob(d: PdfGelisim): Promise<Blob> {
+  return pdf(<GelisimDoc {...d} />).toBlob()
 }
 
 // ---------- Devamsızlık raporu (Faz E) ----------

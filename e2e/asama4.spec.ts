@@ -85,7 +85,7 @@ test.describe.serial('§6 Raporlar', () => {
     await page.getByRole('navigation', { name: 'Ana menü' }).getByText('Raporlar').click()
     await page.getByTestId('report-row').first().click()
     const dl = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'PDF indir' }).click()
+    await page.getByRole('button', { name: 'PDF indir', exact: true }).click()
     const file = await dl
     expect(file.suggestedFilename()).toMatch(/^Veli-Raporu_elif-yildiz_TG-5\.pdf$/)
     const path = 'e2e-artifacts/veli-raporu.pdf'
