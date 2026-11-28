@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type DragEvent } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -19,6 +19,8 @@ import { useToast } from '@/components/Toast'
 import { ConfirmDelete } from '@/components/ConfirmDelete'
 import { adBenzerligi, yaklasanOner, type Plan } from '@/lib/yaklasan'
 import { useYaklasanlar, useYaklasanPlan, YaklasanListesi, type YaklasanRow } from './Yaklasan'
+
+const TopluRapor = lazy(() => import('./TopluRapor'))
 
 type Step = 'drop' | 'read' | 'review' | 'done' | 'genel'
 interface ExamRow {
@@ -176,6 +178,8 @@ export default function DenemelerPage() {
   }
 
   const [del, setDel] = useState<ExamRow | null>(null)
+  // Toplu rapor merkezi: seçilen denemenin bütün veli raporları (PDF / WhatsApp)
+  const [toplu, setToplu] = useState<ExamRow | null>(null)
   async function removeExam(e: ExamRow): Promise<string | null> {
     const { error } = await supabase.rpc('delete_exam', { p_exam: e.id })
     if (error) return error.message || 'Silinemedi.'
@@ -329,6 +333,11 @@ export default function DenemelerPage() {
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
           />
+          {toplu && (
+            <Suspense fallback={null}>
+              <TopluRapor key={toplu.id} exam={toplu} onClose={() => setToplu(null)} />
+            </Suspense>
+          )}
           <Dropdown title="Yüklenen denemeler" sub={`${exams.data?.exams.length ?? 0} deneme`} icon={<Icon name="doc" size={22} />} delay={3}>
             <div className="tbl">
               <table>
@@ -356,6 +365,16 @@ export default function DenemelerPage() {
                         <td className="m">{trD(e.exam_date)}</td>
                         <td className="num">{exams.data?.count.get(e.id) ?? 0} öğrenci</td>
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          {e.status !== 'taslak' && (exams.data?.count.get(e.id) ?? 0) > 0 && (
+                            <button
+                              className="btn sm"
+                              onClick={() => setToplu(e)}
+                              aria-label={`${e.name} denemesinin veli raporları`}
+                            >
+                              <Icon name="doc" size={14} />
+                              Raporlar
+                            </button>
+                          )}
                           {e.status === 'taslak' && (
                             <button className="btn sm" onClick={() => setStatus(e, 'yayinda')} aria-label={`${e.name} denemesini yayınla`}>
                               Yayınla

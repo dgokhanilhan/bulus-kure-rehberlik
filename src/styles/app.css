@@ -1639,3 +1639,18 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
 /* Görev ata: çoklu konu (birden çok seçilen konu ayrı görev olur) */
 .konu-ipucu{text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink-muted)}
 .konu-ozet{margin:0;font-size:14px;color:var(--primary);font-weight:600}
+
+/* Toplu rapor merkezi (Denemeler → Raporlar): masaüstünde tek satır, telefonda butonlar ad/netin altına iner */
+.toplu-liste { display: flex; flex-direction: column; }
+.toplu-satir { display: grid; grid-template-columns: minmax(0, 1fr) 150px 120px auto; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); }
+.toplu-satir .ts-ad, .toplu-satir .ts-net { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.toplu-satir .ts-ad .m, .toplu-satir .ts-net { font-size: 13px; }
+.toplu-satir .ts-durum { justify-self: start; }
+.toplu-satir .ts-btn { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.toplu-satir .ts-btn .btn { min-height: 44px; }
+@media (max-width: 720px) {
+  .toplu-satir { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .toplu-satir .ts-net { align-items: flex-end; }
+  .toplu-satir .ts-btn { grid-column: 1 / -1; justify-content: flex-start; }
+  .toplu-satir .ts-durum { grid-column: 1 / -1; grid-row: 2; }
+}
