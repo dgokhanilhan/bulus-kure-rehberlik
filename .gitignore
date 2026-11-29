@@ -49,3 +49,8 @@ tahta/src-tauri/target/
 tahta/src-tauri/gen/
 
 tahta/src-tauri/icons/
+
+# Tanıtım kitapçıkları (scripts/tanitim): ayrı yerel Supabase, ekran görüntüleri ve PDF çıktıları repoya girmez
+tanitim/.yerel/
+tanitim/ekranlar/
+tanitim/cikti/
