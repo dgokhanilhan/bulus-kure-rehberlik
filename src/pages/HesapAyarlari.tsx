@@ -9,8 +9,9 @@ import MfaPage from './MfaPage'
 import { Modal } from '@/components/Modal'
 import { KvkkBasvuruFormu } from '@/components/Kvkk'
 import { TahtaPinKarti } from '@/components/AkilliTahta'
+import { GUVEN_GUN, guvenKaydet, guvenOku, guvenSil } from '@/lib/guvenilirCihaz'
 export default function HesapAyarlari() {
-  const { session, roles, aal, role } = useAuth(),
+  const { session, roles, aal, role, mfaAt, signOut } = useAuth(),
     qc = useQueryClient()
   const uid = session!.user.id
   const [theme, setTheme] = useState(() => readPreference(uid,'theme') || 'school')
@@ -27,6 +28,8 @@ export default function HesapAyarlari() {
     [nonce, setNonce] = useState(''),
     [accountMessage, setAccountMessage] = useState('')
   const admin = roles.includes('admin')
+  const [guven, setGuven] = useState(() => guvenOku(uid))
+  const [herYerden, setHerYerden] = useState(false)
   // Veliye "siz" diye hitap edilir (öğretmen/öğrenci "sen")
   const h = (sen: string, siz: string) => (role === 'veli' ? siz : sen)
   async function changePassword() {
@@ -168,6 +171,54 @@ export default function HesapAyarlari() {
           </p>
         )}
       </section>
+      {enabled && aal === 'aal2' && (
+        <section className="card stack" style={{ padding: 20 }} aria-labelledby="guvenBaslik">
+          <h2 id="guvenBaslik">Bu cihaz</h2>
+          {guven ? (
+            <>
+              <p data-testid="guven-durum">
+                Bu cihaz <b>{new Date(guven.until).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</b> tarihine kadar güvenilir.
+                {h(' Bu tarihe kadar açtığında oturumun açık olur, kod sorulmaz.', ' Bu tarihe kadar açtığınızda oturumunuz açık olur, kod sorulmaz.')}
+              </p>
+              <button className="btn" onClick={() => (guvenSil(), setGuven(null))}>
+                Bu cihazın güvenini kaldır
+              </button>
+            </>
+          ) : (
+            <>
+              <p data-testid="guven-durum">
+                {h(
+                  `Bu cihaz güvenilir olarak işaretli değil.${admin ? ' Yönetici oturumu 8 saat sonra kapanır.' : ''} Kendi telefonun ya da bilgisayarınsa ${GUVEN_GUN} gün güvenebilirsin; süre son kod girişinden sayılır.`,
+                  `Bu cihaz güvenilir olarak işaretli değil. Kendi telefonunuz ya da bilgisayarınızsa ${GUVEN_GUN} gün güvenebilirsiniz; süre son kod girişinden sayılır.`,
+                )}
+              </p>
+              <button className="btn pri" onClick={() => (guvenKaydet(uid, mfaAt), setGuven(guvenOku(uid)))}>
+                Bu cihaza {GUVEN_GUN} gün güven
+              </button>
+            </>
+          )}
+          <p className="m">
+            {h(
+              'Telefonunu kaybettiysen ya da ortak bir bilgisayarda oturumu açık unuttuysan tüm cihazlardan çıkış yap: bütün oturumlar kapanır, güvenler biter.',
+              'Telefonunuzu kaybettiyseniz ya da ortak bir bilgisayarda oturumu açık unuttuysanız tüm cihazlardan çıkış yapın: bütün oturumlar kapanır, güvenler biter.',
+            )}
+          </p>
+          {herYerden ? (
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn warn" onClick={() => void signOut('global')}>
+                Evet, tüm cihazlardan çık
+              </button>
+              <button className="btn ghost" onClick={() => setHerYerden(false)}>
+                Vazgeç
+              </button>
+            </div>
+          ) : (
+            <button className="btn" onClick={() => setHerYerden(true)}>
+              Tüm cihazlardan çıkış yap
+            </button>
+          )}
+        </section>
+      )}
       {(roles.includes('ogretmen') || admin) && <TahtaPinKarti />}
       <section className="card stack" style={{ padding: 20 }}>
         <h2>Şifre değiştir</h2>
