@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, stat } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
 import { DEMO, login, loginAdmin, menu, resetAdminMfa, service, shot } from './helpers'
 
@@ -101,6 +101,16 @@ test('bir sınıfın oturumu iki öğretmene paylaştırılır; saatler çizelge
 
   await page.getByRole('button', { name: 'ATAMAYI YAP' }).click()
   await expect(page.getByText('Atama yapıldı ve kaydedildi')).toBeVisible()
+  // Bölünen hücreli çizelge görsel ve PDF olarak indirilir (adlar kesilmez; görsel satırı içeriğe göre uzar)
+  await mkdir('e2e-artifacts', { recursive: true })
+  for (const [btn, file] of [['Görsel indir', 'gozetmen-paylasim.png'], ['PDF indir', 'gozetmen-paylasim.pdf']] as const) {
+    const dl = page.waitForEvent('download')
+    await page.getByRole('button', { name: btn }).click()
+    const f = await dl
+    expect(f.suggestedFilename()).toMatch(/^Gozetmen-Cizelgesi_2026-10-20\.(png|pdf)$/)
+    await f.saveAs(`e2e-artifacts/${file}`)
+    expect((await stat(`e2e-artifacts/${file}`)).size).toBeGreaterThan(10_000)
+  }
   const { data } = await service()
     .from('gozetmen_sinavlar')
     .select('gozetmen_oturumlar(id, name, starts, ends), gozetmen_gorevler(oturum_id, role, class_name, scope, teacher_name)')

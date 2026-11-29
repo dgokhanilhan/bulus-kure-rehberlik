@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addMin, bolmeSaati, cakisanGorevler, dersOgretmeniAta, gorevAraligi, kadro, oneri, presetOturumlar, sorunlar, uygunluk, type DersSatiri, type Gorev, type Oturum, type Uygunluk } from './gozetmen'
+import { adSoyad } from './format'
+import { addMin, aralikYaz, bolmeSaati, cakisanGorevler, dersOgretmeniAta, dersParcalari, teneffusOrtasi, gorevAraligi, kadro, oneri, presetOturumlar, sorunlar, uygunluk, type DersSatiri, type Gorev, type Oturum, type Uygunluk } from './gozetmen'
 
 const bells = [
   { period: 1, starts: '08:40', ends: '09:20' },
@@ -177,11 +178,11 @@ describe('sınıfa giren öğretmen ve kademe kuralı', () => {
   it('dersin öğretmeni: oturum iki öğretmenin dersine denk geliyorsa gözetmenlik ders saatlerine göre paylaşılır', () => {
     const ls = [L('a', '8a', 2), L('c', '8a', 3)]
     const args = { weekday: 2, oturumlar: [sozel], siniflar: [{ class_id: '8a', class_name: '8/A' }], bells, lessons: ls, teachers, gorevler: [] as Gorev[] }
-    // Sözel 09:30–10:45: 2. ders 09:30–10:10 (Ayşe), 3. ders 10:20–11:00 (Cem); teneffüs önceki bölüme eklenir
+    // Sözel 09:30–10:45: 2. ders 09:30–10:10 (Ayşe), 3. ders 10:20–11:00 (Cem); aradaki teneffüs eşit bölünür (10:15)
     const g = dersOgretmeniAta({ ...args, haric: new Set() })
     expect(g.map((x) => [x.teacher_id, x.scope])).toEqual([
-      ['a', '09:30–10:20'],
-      ['c', '10:20–10:45'],
+      ['a', '09:30–10:15'],
+      ['c', '10:15–10:45'],
     ])
     expect(sorunlar({ oturumlar: [sozel], siniflar: args.siniflar, gorevler: g, uygun: new Map([['s', bos]]), dinlendiriciBasina: 0 })).toEqual([])
     // Görev verilmeyen öğretmenin bölümü diğerine katılır
@@ -227,8 +228,8 @@ describe('paylaşılan gözetmenlik', () => {
       dersler: { weekday: 2, bells, lessons: [L('a', '8a', 2), L('c', '8a', 3), L('c', '9a', 2)] },
     })
     expect(g.map((x) => [x.teacher_id, x.scope])).toEqual([
-      ['a', '09:30–10:20'],
-      ['c', '10:20–10:45'],
+      ['a', '09:30–10:15'],
+      ['c', '10:15–10:45'],
     ])
     // Paylaşacak öğretmenin kendi saatinde sınava girmeyen sınıfta dersi varsa paylaşılmaz
     const h = oneri({
@@ -243,9 +244,56 @@ describe('paylaşılan gözetmenlik', () => {
     })
     expect(h.filter((x) => x.role === 'gozetmen')).toHaveLength(1)
   })
-  it('bölme saati: ortaya en yakın ders başlangıcı, yoksa ortası', () => {
-    expect(bolmeSaati(570, 645, bells)).toBe(620)
+  it('bölme saati: ortaya en yakın teneffüsün ortası, yoksa bölümün ortası', () => {
+    expect(bolmeSaati(570, 645, bells)).toBe(615)
     expect(bolmeSaati(570, 645, [])).toBe(610)
     expect(bolmeSaati(570, 585, bells)).toBeNull()
+  })
+})
+
+describe('teneffüs paylaşımı ve ad biçimi', () => {
+  // Okulun düzeni: sabah ilk teneffüs 15 dk, diğerleri 10 dk
+  const zil = [
+    { period: 1, starts: '08:20', ends: '09:00' },
+    { period: 2, starts: '09:15', ends: '09:55' },
+    { period: 3, starts: '10:05', ends: '10:45' },
+    { period: 4, starts: '10:55', ends: '11:35' },
+    { period: 5, starts: '11:45', ends: '12:25' },
+  ]
+  const uygun = () => true
+  const P = (o: Pick<Oturum, 'starts' | 'ends'>, ls: DersSatiri[]) =>
+    dersParcalari({ weekday: 2, oturum: o, bells: zil, lessons: ls, class_id: '8a', uygun }).map((x) => [x.teacher_id, aralikYaz(x.starts, x.ends)])
+  it('10 dakikalık ortak teneffüs iki öğretmene 5 + 5 bölünür', () => {
+    expect(P({ starts: '09:20', ends: '10:35' }, [L('a', '8a', 2), L('b', '8a', 3)])).toEqual([
+      ['a', '09:20–10:00'],
+      ['b', '10:00–10:35'],
+    ])
+    expect(P({ starts: '11:00', ends: '12:20' }, [L('a', '8a', 4), L('b', '8a', 5)])).toEqual([
+      ['a', '11:00–11:40'],
+      ['b', '11:40–12:20'],
+    ])
+  })
+  it('15 dakikalık ilk teneffüste fazla dakika öndeki öğretmene kalır (8 + 7)', () => {
+    expect(P({ starts: '08:20', ends: '09:55' }, [L('a', '8a', 1), L('b', '8a', 2)])).toEqual([
+      ['a', '08:20–09:08'],
+      ['b', '09:08–09:55'],
+    ])
+    expect(teneffusOrtasi(540, 555)).toBe(548)
+    expect(teneffusOrtasi(595, 605)).toBe(600)
+    expect(teneffusOrtasi(600, 600)).toBe(600)
+  })
+  it('üç derse denk gelen oturumda her teneffüs kendi iki öğretmeni arasında bölünür', () => {
+    expect(P({ starts: '09:15', ends: '11:35' }, [L('a', '8a', 2), L('b', '8a', 3), L('c', '8a', 4)])).toEqual([
+      ['a', '09:15–10:00'],
+      ['b', '10:00–10:50'],
+      ['c', '10:50–11:35'],
+    ])
+  })
+  it('ad ve soyadın baş harfleri Türkçe kurala göre büyük yazılır', () => {
+    expect(adSoyad('Sena ekin')).toBe('Sena Ekin')
+    expect(adSoyad('  ilkay   güneş ')).toBe('İlkay Güneş')
+    expect(adSoyad('MELEK SU AYDIN')).toBe('Melek Su Aydın')
+    expect(adSoyad('ayşe-nur ılgaz')).toBe('Ayşe-Nur Ilgaz')
+    expect(adSoyad('Ali McKay')).toBe('Ali McKay')
   })
 })

@@ -7,7 +7,8 @@ import { pages } from '@/lib/sayfali'
 import { useBellTimes, useClasses, usePeople } from '@/lib/data'
 import { useSchoolInfo } from '@/lib/files'
 import { rolesOf } from '@/lib/roles'
-import { GUN, isoDow, todayISO, trD, trDW } from '@/lib/format'
+import { GUN, adSoyad, isoDow, todayISO, trD, trDW } from '@/lib/format'
+import { cizelgeVerisi } from '@/lib/gozetmenCizelge'
 import { useToast } from '@/components/Toast'
 import { useAyar } from '@/lib/ayarlar'
 import { Icon } from '@/components/Icon'
@@ -129,7 +130,7 @@ export default function GozetmenPage() {
       (people.data ?? [])
         // Öğretmen rolü olanlar ve ders programında dersi olan herkes (ör. derse de giren yönetici)
         .filter((p) => rolesOf(p).includes('ogretmen') || teachingIds.has(p.id))
-        .map((p) => ({ id: p.id, full_name: p.full_name, branch: p.branch }))
+        .map((p) => ({ id: p.id, full_name: adSoyad(p.full_name), branch: p.branch }))
         .sort((a, b) => a.full_name.localeCompare(b.full_name, 'tr')),
     [people.data, teachingIds],
   )
@@ -428,7 +429,7 @@ function Planla(p: {
   }
 
   const cizelge = () =>
-    ({ ...buildCizelge({ school: p.school, title: f.title, type: f.type, date: f.date, note: f.note, oturumlar: f.oturumlar, siniflar, gorevler: f.gorevler }), logo: ayar.bool('rapor.logo') })
+    ({ ...cizelgeVerisi({ school: p.school, title: f.title, type: f.type, date: f.date, note: f.note, oturumlar: f.oturumlar, siniflar, gorevler: f.gorevler }), logo: ayar.bool('rapor.logo') })
   async function download(kind: 'pdf' | 'png') {
     try {
       const m = await import('@/lib/gozetmenPdf')
@@ -947,7 +948,7 @@ function GecmisView(p: { rows: SavedRow[]; teachers: Ogretmen[]; onOpen: (r: Sav
       if (r.status !== 'atandi') continue
       for (const g of r.gozetmen_gorevler) {
         const k = g.teacher_id ?? g.teacher_name
-        const x = m.get(k) ?? { ad: g.teacher_name, gozetmen: 0, dinlendirici: 0, son: '' }
+        const x = m.get(k) ?? { ad: adSoyad(g.teacher_name), gozetmen: 0, dinlendirici: 0, son: '' }
         x[g.role]++
         if (r.exam_date > x.son) x.son = r.exam_date
         m.set(k, x)
@@ -968,7 +969,7 @@ function GecmisView(p: { rows: SavedRow[]; teachers: Ogretmen[]; onOpen: (r: Sav
     try {
       const m = await import('@/lib/gozetmenPdf')
       const blob = await m.cizelgePdf(
-        buildCizelge({
+        cizelgeVerisi({
           school: p.school,
           title: r.title,
           type: r.exam_type,
@@ -1055,52 +1056,6 @@ function GecmisView(p: { rows: SavedRow[]; teachers: Ogretmen[]; onOpen: (r: Sav
       </section>
     </>
   )
-}
-
-function buildCizelge(d: {
-  school: string
-  title: string
-  type: ExamType
-  date: string
-  note: string
-  oturumlar: Oturum[]
-  siniflar: { class_id: string | null; class_name: string; room?: string | null }[]
-  gorevler: Gorev[]
-}) {
-  const sorted = [...d.siniflar].sort((a, b) => a.class_name.localeCompare(b.class_name, 'tr', { numeric: true }))
-  const per = new Map<string, string[]>()
-  for (const o of d.oturumlar)
-    for (const g of d.gorevler.filter((x) => x.oturum_key === o.key)) {
-      const t = g.role === 'gozetmen' ? `${o.name}: ${g.class_name}${g.scope ? ` (${g.scope})` : ''}` : `${o.name}: dinlendirici${g.scope ? ` (${g.scope})` : ''}`
-      per.set(g.teacher_name, [...(per.get(g.teacher_name) ?? []), t])
-    }
-  return {
-    school: d.school,
-    title: d.title,
-    type: TYPE_TR[d.type],
-    date: new Date(`${d.date}T12:00:00Z`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long', timeZone: 'UTC' }),
-    note: d.note,
-    printed: new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' }),
-    oturumlar: d.oturumlar.map((o) => ({ name: o.name, saat: `${o.starts}–${o.ends}` })),
-    rows: sorted.map((c) => ({
-      sinif: c.class_name,
-      salon: c.room ?? '',
-      cells: d.oturumlar.map((o) =>
-        d.gorevler
-          .filter((g) => g.oturum_key === o.key && g.role === 'gozetmen' && g.class_name === c.class_name)
-          .sort((a, b) => gorevAraligi(a, o)[0] - gorevAraligi(b, o)[0])
-          .map((g) => `${g.teacher_name}${g.scope ? ` (${g.scope})` : ''}`)
-          .join(', '),
-      ),
-    })),
-    dinlendirici: d.oturumlar.map((o) =>
-      d.gorevler
-        .filter((g) => g.oturum_key === o.key && g.role === 'dinlendirici')
-        .map((g) => `${g.teacher_name}${g.scope ? ` (${g.scope})` : ''}`)
-        .join(', '),
-    ),
-    ogretmenler: [...per.entries()].sort((a, b) => a[0].localeCompare(b[0], 'tr')).map(([ad, g]) => ({ ad, gorev: g.join(' · ') })),
-  }
 }
 
 function saveBlob(blob: Blob, filename: string) {
