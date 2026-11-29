@@ -12,6 +12,7 @@ import { Modal } from '@/components/Modal'
 import { Icon } from '@/components/Icon'
 import { useToast } from '@/components/Toast'
 import { ProgramImageImport } from '@/components/ProgramImageImport'
+import { ProgramTopluIndir } from '@/components/ProgramTopluIndir'
 import { siraya } from '@/components/CevrimdisiKuyruk'
 import { agHatasiMi } from '@/lib/cevrimdisi'
 
@@ -239,6 +240,7 @@ export function ProgramAdmin({ classes, profiles }: { classes: ClassRow[]; profi
       <p className="m" style={{ fontSize: 13 }}>
         Satırlar Yönetim Merkezi → <b>Ders saatleri</b>'nden, dersler <b>Dersler</b> kataloğundan gelir. Öğretmenli girilen ders, Ders atamalarına da eklenir.
       </p>
+      <ProgramTopluIndir classes={classes} profiles={profiles} />
       {cell && <LessonModal cls={cls} level={cur?.level} cName={cName} {...cell} teachers={teachers} onClose={() => setCell(null)} />}
       {importImage && cur && <ProgramImageImport classId={cls} className={cur.label ? `${cName} · ${cur.label}` : cName} level={cur.level} lessons={lessons} teachers={teachers} classes={classes} onClose={() => setImportImage(false)} />}
     </>
