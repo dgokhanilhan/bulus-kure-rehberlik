@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/auth/AuthProvider'
 import { Icon } from '@/components/Icon'
 import { AuthLayout } from './AuthPage'
+import { GUVEN_GUN, guvenKaydet } from '@/lib/guvenilirCihaz'
 
 type State = { k: 'loading' } | { k: 'verify'; factorId: string } | { k: 'enroll'; factorId: string; qr: string; secret: string } | { k: 'error'; msg: string }
 
@@ -40,6 +41,8 @@ export default function MfaPage({ embedded = false, onCancel }: { embedded?: boo
   const [code, setCode] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // "Bu cihaza 30 gün güven": isteğe bağlı, varsayılan kapalı (okuldaki ortak bilgisayarlar için)
+  const [guven, setGuven] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -58,6 +61,7 @@ export default function MfaPage({ embedded = false, onCancel }: { embedded?: boo
     setBusy(true)
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: st.factorId, code: c })
     setBusy(false)
+    if (!error && guven && session) guvenKaydet(session.user.id, Date.now())
     if (error) {
       setCode('')
       setErr(
@@ -125,6 +129,17 @@ export default function MfaPage({ embedded = false, onCancel }: { embedded?: boo
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
             />
           </label>
+          {!embedded && (
+            <label className="guven-sec">
+              <input type="checkbox" checked={guven} onChange={(e) => setGuven(e.target.checked)} />
+              <span className="stack" style={{ gap: 2 }}>
+                <b>Bu cihaza {GUVEN_GUN} gün güven</b>
+                <span className="m" style={{ fontSize: 13 }}>
+                  Bu tarayıcıda oturumun {GUVEN_GUN} gün açık kalır; her açılışta yeniden doğrulama gerekmez. Ortak kullanılan bilgisayarda işaretleme.
+                </span>
+              </span>
+            </label>
+          )}
           {err && (
             <div className="err" role="alert">
               {err}

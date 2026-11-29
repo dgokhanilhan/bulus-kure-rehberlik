@@ -270,7 +270,10 @@ max_frequency = "5s"
 # Configure logged in session timeouts.
 [auth.sessions]
 # Force log out after the specified duration.
-timebox = "12h"
+# Canlıda (production) zaman sınırı yok; yerelde de kapalı. Oturum süresi istemcide: güvenilen cihazda 30 gün,
+# güvenilmeyen cihazda yönetici 8 saat (src/lib/guvenilirCihaz.ts). Burada 30 günden kısa bir sınır açılıp canlıya
+# gönderilirse "Bu cihaza 30 gün güven" çalışmaz.
+# timebox = "12h"
 # Force log out if the user has been inactive longer than the specified duration.
 # inactivity_timeout = "8h"
 
