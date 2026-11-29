@@ -11,6 +11,15 @@ export function katalogBaslik(title: string, fullText?: string | null): string {
   return title
 }
 
+/** Eski katalog satırları: kısa adı "Hz" gibi kesik olan her yerde tam metinle; "…" ile kısaltılanın tam metni `fullTitle`. */
+export function katalogKazanimlari<T extends { title: string }>(l: (T & { full_text?: string | null })[]): (T & { fullTitle?: string })[] {
+  return l.map(({ full_text, ...rest }) => {
+    const o = rest as unknown as T
+    const tam = katalogBaslik(o.title, full_text)
+    return { ...o, title: o.title.replace(/\.$/, '').trim().length < 6 ? tam : o.title, ...(tam !== o.title ? { fullTitle: tam } : {}) }
+  })
+}
+
 const BAGLAC = new Set(['and', 'or', 'the', 'of', 'to', 'a', 'an', 'in', 'on', 'with', 'for', 've', 'ile', 'veya', 'ya', 'da', 'de', 'bir', 'için'])
 
 /**
