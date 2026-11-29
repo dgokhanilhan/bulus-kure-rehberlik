@@ -1,5 +1,6 @@
 // Rapor PDF'i (istemci tarafı, @react-pdf/renderer): metin seçilebilir, Türkçe karakterler gömülü IBM Plex ile.
 // Yapı: docs/veli-raporu-kurallari.md §18. Bu modül yalnız "PDF indir"e basılınca yüklenir.
+import { createContext, useContext, type ComponentProps, type ReactElement } from 'react'
 import { Document, Font, Image, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer'
 import logo from '@/assets/okul-logo.jpg?url'
 import sansRegular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff?url'
@@ -7,14 +8,19 @@ import sansSemi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.wo
 import monoMedium from '@ibm/plex-mono/fonts/complete/woff/IBMPlexMono-Medium.woff?url'
 import type { RaporOzet, YolHaritasi } from './rapor'
 import type { GelisimDosyasi } from './gelisimDosyasi'
+import { yaziTipiAilesi } from './pdfFont'
 
-Font.register({ family: 'Plex', fonts: [{ src: sansRegular }, { src: sansSemi, fontWeight: 600 }] })
-Font.register({ family: 'PlexMono', src: monoMedium })
+// Her belge yazı tiplerini yeni aile adlarıyla kaydeder (bkz. pdfFont.ts); adlar bağlamla sayfalara ve sayı hücrelerine iner.
+const sansAile = yaziTipiAilesi('Plex', [{ src: sansRegular }, { src: sansSemi, fontWeight: 600 }])
+const monoAile = yaziTipiAilesi('PlexMono', [{ src: monoMedium }])
+const Aileler = createContext({ sans: '', mono: '' })
+const uret = (belge: ReactElement): Promise<Blob> =>
+  pdf(<Aileler.Provider value={{ sans: sansAile(), mono: monoAile() }}>{belge}</Aileler.Provider>).toBlob()
 Font.registerHyphenationCallback((w) => [w]) // Türkçe kelimeleri bölme
 
 const C = { ink: '#1b2a2f', muted: '#56636a', line: '#e3ddd0', paper: '#f6f3ec', primary: '#1f5f5b', signal: '#b5541a', hl: '#c9962e' }
 const s = StyleSheet.create({
-  page: { padding: 36, fontFamily: 'Plex', fontSize: 10, color: C.ink, lineHeight: 1.5 },
+  page: { padding: 36, fontSize: 10, color: C.ink, lineHeight: 1.5 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8 },
   // Başlığın altındaki iki renkli şerit (altın + ana renk)
   serit: { flexDirection: 'row', height: 3, marginBottom: 12 },
@@ -34,7 +40,7 @@ const s = StyleSheet.create({
   trHead: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.ink, paddingVertical: 3 },
   zebra: { backgroundColor: '#faf8f3' },
   th: { fontSize: 8, color: C.muted, fontWeight: 600 },
-  num: { fontFamily: 'PlexMono', fontSize: 9.5, textAlign: 'right' },
+  num: { fontSize: 9.5, textAlign: 'right' },
   li: { flexDirection: 'row', marginBottom: 3 },
   kutu: { borderWidth: 0.6, borderColor: C.line, borderRadius: 7, paddingVertical: 6, paddingHorizontal: 9, marginBottom: 4 },
   // Alt bilgi "top" ile konur: satır yüksekliği verilmiş sayfada "bottom" ile konan sabit öğe @react-pdf'te hiç çizilmiyor
@@ -42,6 +48,16 @@ const s = StyleSheet.create({
   foot: { position: 'absolute', top: 808, left: 36, right: 36, flexDirection: 'row', justifyContent: 'space-between', fontSize: 8, color: C.muted, borderTopWidth: 0.5, borderTopColor: C.line, paddingTop: 6 },
 })
 
+/** Sayfa: belgenin sans ailesini taşır; alt öğeler devralır. */
+function Sayfa({ style, ...p }: ComponentProps<typeof Page>) {
+  const { sans } = useContext(Aileler)
+  return <Page {...p} style={[...(Array.isArray(style) ? style : style ? [style] : []), { fontFamily: sans }]} />
+}
+/** Sayı hücresi stili (mono aile). */
+function useNum() {
+  const { mono } = useContext(Aileler)
+  return { ...s.num, fontFamily: mono }
+}
 /** Başlık altı şeridi: soldan altın, kalan ana renk */
 const Serit = () => (
   <View style={s.serit}>
@@ -113,6 +129,7 @@ const H = ({ children }: { children: string }) => (
 )
 
 function Table({ head, rows, widths, numFrom }: { head: string[]; rows: string[][]; widths: number[]; numFrom: number }) {
+  const num = useNum()
   return (
     <View>
       <View style={s.trHead}>
@@ -125,7 +142,7 @@ function Table({ head, rows, widths, numFrom }: { head: string[]; rows: string[]
       {rows.map((r, i) => (
         <View style={i % 2 ? [s.tr, s.zebra] : s.tr} key={i} wrap={false}>
           {r.map((c, j) => (
-            <Text key={j} style={[j >= numFrom ? s.num : { fontSize: 9.5 }, { width: `${widths[j]}%` }]}>
+            <Text key={j} style={[j >= numFrom ? num : { fontSize: 9.5 }, { width: `${widths[j]}%` }]}>
               {c}
             </Text>
           ))}
@@ -137,6 +154,7 @@ function Table({ head, rows, widths, numFrom }: { head: string[]; rows: string[]
 
 /** Ders performansı: D/Y/B/net, netin soru sayısına oranı çubukla, önceki net yön oku ve renkle (renk tek başına anlam taşımaz) */
 function DersTablosu({ rows }: { rows: PdfSubjectRow[] }) {
+  const num = useNum()
   const w = ['33%', '8%', '8%', '8%', '12%', '16%', '15%']
   return (
     <View>
@@ -155,10 +173,10 @@ function DersTablosu({ rows }: { rows: PdfSubjectRow[] }) {
         return (
           <View style={i % 2 ? [s.tr, s.zebra, { alignItems: 'center' }] : [s.tr, { alignItems: 'center' }]} key={i} wrap={false}>
             <Text style={{ width: w[0], fontSize: 9.5 }}>{r.ad}</Text>
-            <Text style={[s.num, { width: w[1] }]}>{r.d}</Text>
-            <Text style={[s.num, { width: w[2] }]}>{r.y}</Text>
-            <Text style={[s.num, { width: w[3] }]}>{r.b}</Text>
-            <Text style={[s.num, { width: w[4] }]}>{r.net}</Text>
+            <Text style={[num, { width: w[1] }]}>{r.d}</Text>
+            <Text style={[num, { width: w[2] }]}>{r.y}</Text>
+            <Text style={[num, { width: w[3] }]}>{r.b}</Text>
+            <Text style={[num, { width: w[4] }]}>{r.net}</Text>
             <View style={{ width: w[5], paddingLeft: 10 }}>
               {oran !== null && (
                 <View style={{ height: 4.5, borderRadius: 2.25, backgroundColor: '#ece6d9' }}>
@@ -166,7 +184,7 @@ function DersTablosu({ rows }: { rows: PdfSubjectRow[] }) {
                 </View>
               )}
             </View>
-            <Text style={[s.num, { width: w[6], color: r.trend === 'up' ? C.primary : r.trend === 'down' ? C.signal : C.ink }]}>
+            <Text style={[num, { width: w[6], color: r.trend === 'up' ? C.primary : r.trend === 'down' ? C.signal : C.ink }]}>
               {`${r.prev}${r.trend === 'up' ? ' ↑' : r.trend === 'down' ? ' ↓' : ''}`}
             </Text>
           </View>
@@ -217,6 +235,7 @@ const OZ = StyleSheet.create({
 })
 /** Ders çubukları: net / soru sayısı; yön oku ve renkle (renk tek başına anlam taşımaz) */
 function OzetDersler({ o }: { o: RaporOzet }) {
+  const num = useNum()
   return (
     <View>
       {o.dersler.map((d) => (
@@ -225,7 +244,7 @@ function OzetDersler({ o }: { o: RaporOzet }) {
           <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: '#ece6d9' }}>
             <View style={{ width: `${Math.round(Math.max(0, Math.min(1, d.net / (d.soru || 1))) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: C.primary }} />
           </View>
-          <Text style={[s.num, { width: 64, color: d.trend === 'up' ? C.primary : d.trend === 'down' ? C.signal : C.ink }]}>
+          <Text style={[num, { width: 64, color: d.trend === 'up' ? C.primary : d.trend === 'down' ? C.signal : C.ink }]}>
             {`${d.net.toFixed(2).replace('.', ',')}${d.trend === 'up' ? ' ↑' : d.trend === 'down' ? ' ↓' : ''}`}
           </Text>
         </View>
@@ -244,7 +263,7 @@ function OzetSayfa({ d }: { d: PdfVeli }) {
         : `${o.fark > 0 ? '↑' : '↓'} önceki denemeden ${n1(Math.abs(o.fark))} net ${o.fark > 0 ? 'fazla' : 'az'}`
   const ogr = o.mod === 'ogrenci'
   return (
-    <Page size="A4" style={s.page}>
+    <Sayfa size="A4" style={s.page}>
       <View style={s.head}>
         <View style={s.brandRow}>
           {d.logo !== false && <Image src={logo} style={s.logo} />}
@@ -337,7 +356,7 @@ function OzetSayfa({ d }: { d: PdfVeli }) {
         <Text>{ogr ? 'Bu sayfa yalnız senin önceki denemelerinle karşılaştırma yapar.' : 'Öğrenci yalnız kendi önceki denemeleriyle karşılaştırılır; sınıf sıralaması kullanılmaz.'}</Text>
         <Text render={sayfaNo} />
       </View>
-    </Page>
+    </Sayfa>
   )
 }
 
@@ -347,7 +366,7 @@ function Report(d: PdfVeli | PdfOgretmen) {
   return (
     <Document title={`${baslik} · ${d.student} · ${d.exam}`} author="Buluş Küre Koleji" language="tr">
       {V && d.ozet && <OzetSayfa d={d} />}
-      <Page size="A4" style={s.page}>
+      <Sayfa size="A4" style={s.page}>
         <View style={s.head}>
           <View style={s.brandRow}>
             {d.logo !== false && <Image src={logo} style={s.logo} />}
@@ -467,13 +486,13 @@ function Report(d: PdfVeli | PdfOgretmen) {
           <Text>{d.altBilgi || (V ? 'Bu rapor öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır.' : 'Kurum içi kullanım içindir. Veli ile paylaşılmaz.')}</Text>
           <Text render={sayfaNo} />
         </View>
-      </Page>
+      </Sayfa>
     </Document>
   )
 }
 
 export async function reportPdfBlob(d: PdfVeli | PdfOgretmen): Promise<Blob> {
-  return pdf(<Report {...d} />).toBlob()
+  return uret(<Report {...d} />)
 }
 
 // ---------- Konu yol haritası (Şablon C): tek sayfa, veli raporundan ayrı indirilir ----------
@@ -489,6 +508,7 @@ export interface PdfYol {
 }
 const ONC = ['', 'Önce', 'Sonra', 'Takip'] as const
 function YolDoc(d: PdfYol) {
+  const num = useNum()
   const y = d.yol
   const n2 = (v: number | null) => (v == null ? '—' : v.toFixed(2).replace('.', ','))
   const w = ['10%', '16%', '29%', '16%', '20%', '9%']
@@ -496,7 +516,7 @@ function YolDoc(d: PdfYol) {
   const tr = [s.tr, { paddingVertical: 2 }]
   return (
     <Document title={`Konu yol haritası · ${d.student} · ${d.exam}`} author="Buluş Küre Koleji" language="tr">
-      <Page size="A4" style={s.page}>
+      <Sayfa size="A4" style={s.page}>
         <View style={s.head}>
           <View style={s.brandRow}>
             {d.logo !== false && <Image src={logo} style={s.logo} />}
@@ -573,7 +593,7 @@ function YolDoc(d: PdfYol) {
               <View style={i % 2 ? [...tr, s.zebra] : tr} key={r.ad}>
                 <Text style={{ ...sik, width: '30%', fontSize: 9 }}>{r.ad}</Text>
                 {r.nets.map((v, j) => (
-                  <Text key={j} style={[s.num, sik, { width: `${70 / y.denemeler.length}%`, fontSize: 9 }]}>
+                  <Text key={j} style={[num, sik, { width: `${70 / y.denemeler.length}%`, fontSize: 9 }]}>
                     {n2(v)}
                   </Text>
                 ))}
@@ -597,12 +617,12 @@ function YolDoc(d: PdfYol) {
           <Text>{d.altBilgi || 'Bu plan öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır.'}</Text>
           <Text render={sayfaNo} />
         </View>
-      </Page>
+      </Sayfa>
     </Document>
   )
 }
 export async function yolHaritasiPdfBlob(d: PdfYol): Promise<Blob> {
-  return pdf(<YolDoc {...d} />).toBlob()
+  return uret(<YolDoc {...d} />)
 }
 
 // ---------- Gelişim dosyası (Ö8): son N denemeyi birlikte anlatan dönem raporu ----------
@@ -616,6 +636,7 @@ export interface PdfGelisim {
   g: GelisimDosyasi
 }
 function GelisimDoc(d: PdfGelisim) {
+  const num = useNum()
   const g = d.g
   const n2 = (v: number | null) => (v == null ? '—' : v.toFixed(2).replace('.', ','))
   const ilk = g.denemeler[0]!
@@ -646,7 +667,7 @@ function GelisimDoc(d: PdfGelisim) {
   )
   return (
     <Document title={`Gelişim dosyası · ${d.student}`} author="Buluş Küre Koleji" language="tr">
-      <Page size="A4" style={s.page}>
+      <Sayfa size="A4" style={s.page}>
         <View style={s.head}>
           <View style={s.brandRow}>
             {d.logo !== false && <Image src={logo} style={s.logo} />}
@@ -692,7 +713,7 @@ function GelisimDoc(d: PdfGelisim) {
               const sonMu = i === g.denemeler.length - 1
               return (
                 <View key={x.ad} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-                  <Text style={[s.num, { textAlign: 'center', fontSize: 8.5, marginBottom: 2 }]}>{n2(x.net)}</Text>
+                  <Text style={[num, { textAlign: 'center', fontSize: 8.5, marginBottom: 2 }]}>{n2(x.net)}</Text>
                   <View style={{ width: '46%', height: Math.max(3, (x.net / maxNet) * 56), backgroundColor: sonMu ? C.primary : '#b9cfcc', borderRadius: 2 }} />
                 </View>
               )
@@ -721,11 +742,11 @@ function GelisimDoc(d: PdfGelisim) {
             <View style={i % 2 ? [...tr, s.zebra] : tr} key={r.ad}>
               <Text style={{ width: '24%', fontSize: 9, ...sik }}>{r.ad}</Text>
               {r.nets.map((v, j) => (
-                <Text key={j} style={[s.num, sik, { width: kol, fontSize: 9 }]}>
+                <Text key={j} style={[num, sik, { width: kol, fontSize: 9 }]}>
                   {n2(v)}
                 </Text>
               ))}
-              <Text style={[s.num, sik, { width: '14%', fontSize: 9, color: r.yon === 'up' ? C.primary : r.yon === 'down' ? C.signal : C.ink }]}>
+              <Text style={[num, sik, { width: '14%', fontSize: 9, color: r.yon === 'up' ? C.primary : r.yon === 'down' ? C.signal : C.ink }]}>
                 {r.fark == null ? '—' : `${r.yon === 'up' ? '↑ ' : r.yon === 'down' ? '↓ ' : ''}${r.fark > 0 ? '+' : r.fark < 0 ? '−' : ''}${n2(Math.abs(r.fark))}`}
               </Text>
             </View>
@@ -748,12 +769,12 @@ function GelisimDoc(d: PdfGelisim) {
           <Text>{d.altBilgi || 'Bu rapor öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır.'}</Text>
           <Text render={sayfaNo} />
         </View>
-      </Page>
+      </Sayfa>
     </Document>
   )
 }
 export async function gelisimPdfBlob(d: PdfGelisim): Promise<Blob> {
-  return pdf(<GelisimDoc {...d} />).toBlob()
+  return uret(<GelisimDoc {...d} />)
 }
 
 // ---------- Devamsızlık raporu (Faz E) ----------
@@ -772,7 +793,7 @@ export interface PdfAttendance {
 function AttendanceDoc(d: PdfAttendance) {
   return (
     <Document title={`Devamsızlık raporu · ${d.student}`} author={d.school}>
-      <Page size="A4" style={s.page}>
+      <Sayfa size="A4" style={s.page}>
         <View style={s.head}>
           <View style={s.brandRow}>
             {d.logo !== false && <Image src={logo} style={s.logo} />}
@@ -830,13 +851,13 @@ function AttendanceDoc(d: PdfAttendance) {
           <Text>{d.school} · Bilgilendirme amaçlıdır.</Text>
           <Text render={sayfaNo} />
         </View>
-      </Page>
+      </Sayfa>
     </Document>
   )
 }
 
 export async function attendancePdfBlob(d: PdfAttendance): Promise<Blob> {
-  return pdf(<AttendanceDoc {...d} />).toBlob()
+  return uret(<AttendanceDoc {...d} />)
 }
 
 // ---------------------------------------------------------------- sınıf analizi (yalnız öğretmen/yönetici; sıralama içerir)
@@ -857,7 +878,7 @@ export interface PdfSinif {
 function SinifDoc(d: PdfSinif) {
   return (
     <Document title={d.title} author={d.school}>
-      <Page size="A4" orientation="landscape" style={s.page}>
+      <Sayfa size="A4" orientation="landscape" style={s.page}>
         <View style={s.head}>
           <View style={s.brandRow}>
             {d.logo !== false && <Image src={logo} style={s.logo} />}
@@ -955,13 +976,13 @@ function SinifDoc(d: PdfSinif) {
           <Text>{d.school} · Öğretmen içi; sıralama içerir, veliyle paylaşılmaz.</Text>
           <Text render={sayfaNo} />
         </View>
-      </Page>
+      </Sayfa>
     </Document>
   )
 }
 
 export async function sinifPdfBlob(d: PdfSinif): Promise<Blob> {
-  return pdf(<SinifDoc {...d} />).toBlob()
+  return uret(<SinifDoc {...d} />)
 }
 
 // ---------------------------------------------------------------- veli toplantısı görüşme formu (öğrenci başına iki sayfa)
@@ -1045,6 +1066,7 @@ function VtBaslik({ d, o, alt }: { d: PdfVeliToplanti; o: PdfVeliToplanti['ogren
 }
 
 function VeliToplantiDoc(d: PdfVeliToplanti) {
+  const num = useNum()
   const sayfa = [s.page, { fontSize: 9, paddingTop: 28, paddingBottom: 44 }]
   const ayak = (
     <View style={s.foot} fixed>
@@ -1057,7 +1079,7 @@ function VeliToplantiDoc(d: PdfVeliToplanti) {
       {d.ogrenciler.flatMap((o, n) => {
         const yazi = [...o.ozet.degerlendirme, ...o.ozet.odevler, ...o.ozet.etutMetin].join('').length > SIK_ESIK ? paragrafSik : paragraf
         return [
-        <Page key={`${n}a`} size="A4" style={sayfa}>
+        <Sayfa key={`${n}a`} size="A4" style={sayfa}>
           <VtBaslik d={d} o={o} alt="Veli toplantısı · değerlendirme" />
           <View style={{ flexDirection: 'row', gap: 14 }}>
             <View style={{ flex: 1 }}>
@@ -1068,9 +1090,9 @@ function VeliToplantiDoc(d: PdfVeliToplanti) {
                     <Text style={{ width: '42%' }}>
                       {x.ad} <Text style={{ color: C.muted }}>{x.tarih}</Text>
                     </Text>
-                    <Text style={[s.num, { width: '18%' }]}>{x.puan}</Text>
-                    <Text style={[s.num, { width: '16%' }]}>{x.net}</Text>
-                    <Text style={[s.num, { width: '24%', color: x.degisim === null ? C.muted : x.degisim >= 0 ? C.primary : C.signal }]}>
+                    <Text style={[num, { width: '18%' }]}>{x.puan}</Text>
+                    <Text style={[num, { width: '16%' }]}>{x.net}</Text>
+                    <Text style={[num, { width: '24%', color: x.degisim === null ? C.muted : x.degisim >= 0 ? C.primary : C.signal }]}>
                       {x.degisim === null ? '' : `${x.degisim >= 0 ? '↑' : '↓'} ${fark(x.degisim)}`}
                     </Text>
                   </View>
@@ -1085,8 +1107,8 @@ function VeliToplantiDoc(d: PdfVeliToplanti) {
               {o.ozet.dersler.map((x, i) => (
                 <View key={i} style={trK}>
                   <Text style={{ width: '58%' }}>{x.ad}</Text>
-                  <Text style={[s.num, { width: '20%' }]}>{x.net}</Text>
-                  <Text style={[s.num, { width: '22%', color: x.fark === null ? C.muted : x.fark >= 0 ? C.primary : C.signal }]}>
+                  <Text style={[num, { width: '20%' }]}>{x.net}</Text>
+                  <Text style={[num, { width: '22%', color: x.fark === null ? C.muted : x.fark >= 0 ? C.primary : C.signal }]}>
                     {x.fark === null ? '' : `${x.fark >= 0 ? '↑' : '↓'} ${fark(x.fark)}`}
                   </Text>
                 </View>
@@ -1122,8 +1144,8 @@ function VeliToplantiDoc(d: PdfVeliToplanti) {
             <Text style={{ fontSize: 8.5, color: C.muted }}>{o.ozet.etutler.map((e) => `${e.tarih}${e.konu ? ` ${e.konu}` : ''}: ${e.durum}`).join('  ·  ')}</Text>
           )}
           {ayak}
-        </Page>,
-        <Page key={`${n}b`} size="A4" style={sayfa}>
+        </Sayfa>,
+        <Sayfa key={`${n}b`} size="A4" style={sayfa}>
           <VtBaslik d={d} o={o} alt="Veli toplantısı · görüşme formu" />
           <Text style={h3K}>GÖZLEMLER</Text>
           <View style={[trK, { borderBottomColor: C.ink }]}>
@@ -1169,7 +1191,7 @@ function VeliToplantiDoc(d: PdfVeliToplanti) {
             ))}
           </View>
           {ayak}
-        </Page>,
+        </Sayfa>,
         ]
       })}
     </Document>
@@ -1177,7 +1199,7 @@ function VeliToplantiDoc(d: PdfVeliToplanti) {
 }
 
 export async function veliToplantiPdfBlob(d: PdfVeliToplanti): Promise<Blob> {
-  return pdf(<VeliToplantiDoc {...d} />).toBlob()
+  return uret(<VeliToplantiDoc {...d} />)
 }
 
 // ---------------------------------------------------------------- branş veli toplantısı (öğrenci başına bir yaprak)
@@ -1228,7 +1250,7 @@ function BransToplantiDoc(d: PdfBransToplanti) {
   return (
     <Document title={`${d.ders} · veli toplantısı · ${d.sinif}`} author={d.school}>
       {d.ogrenciler.map((o, n) => (
-        <Page key={n} size="A4" style={sayfa}>
+        <Sayfa key={n} size="A4" style={sayfa}>
           <View style={[s.head, { paddingBottom: 6 }]}>
             <View style={s.brandRow}>
               {d.logo !== false && <Image src={logo} style={s.logo} />}
@@ -1343,12 +1365,12 @@ function BransToplantiDoc(d: PdfBransToplanti) {
             ))}
           </View>
           {ayak}
-        </Page>
+        </Sayfa>
       ))}
     </Document>
   )
 }
 
 export async function bransToplantiPdfBlob(d: PdfBransToplanti): Promise<Blob> {
-  return pdf(<BransToplantiDoc {...d} />).toBlob()
+  return uret(<BransToplantiDoc {...d} />)
 }

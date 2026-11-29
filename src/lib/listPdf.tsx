@@ -1,18 +1,20 @@
-import { Document, Font, Image, Page, Text, View, pdf } from '@react-pdf/renderer'
+import { Document, Image, Page, Text, View, pdf } from '@react-pdf/renderer'
 import logo from '@/assets/okul-logo.jpg?url'
 import regular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff?url'
 import semi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
+import { yaziTipiAilesi } from './pdfFont'
 import { widths, type ListConfig } from './schoolLists'
-Font.register({ family: 'ListPlex', fonts: [{ src: regular }, { src: semi, fontWeight: 600 }] })
+const yeniAile = yaziTipiAilesi('ListPlex', [{ src: regular }, { src: semi, fontWeight: 600 }])
 
 export async function listPdf(c: ListConfig, rows: string[][], school: string, showLogo = true): Promise<Blob> {
   const ws = widths(c)
+  const aile = yeniAile()
   return pdf(
     <Document title={c.title} author={school}>
       <Page
         size="A4"
         orientation={c.orientation}
-        style={{ padding: 30, paddingBottom: 55, fontFamily: 'ListPlex', fontSize: 9, color: '#1b2a2f' }}
+        style={{ padding: 30, paddingBottom: 55, fontFamily: aile, fontSize: 9, color: '#1b2a2f' }}
       >
         <View fixed style={{ marginBottom: 12 }}>
           {showLogo && <Image src={logo} style={{ position: 'absolute', top: 0, right: 0, width: 28, height: 28 }} />}

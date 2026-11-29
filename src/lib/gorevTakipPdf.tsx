@@ -1,13 +1,14 @@
 // Görev takip formu (A4 dikey): her öğrenci ayrı sayfa. Sistemde girilmiş kontroller yazılı gelir, boşlar elle doldurulacak kutudur.
 // Alttaki karekod öğrencinin hızlı giriş ekranını açar. Teknik terim yok; sınıf sıralaması yok.
-import { Document, Font, Image, Page, Path, Svg, Text, View, pdf } from '@react-pdf/renderer'
+import { Document, Image, Page, Path, Svg, Text, View, pdf } from '@react-pdf/renderer'
 import qrcode from 'qrcode-generator'
 import logo from '@/assets/okul-logo.jpg?url'
 import regular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff?url'
 import semi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
+import { yaziTipiAilesi } from './pdfFont'
 import type { TakipDurum } from './gorevTakip'
 
-Font.register({ family: 'TakipPlex', fonts: [{ src: regular }, { src: semi, fontWeight: 600 }] })
+const yeniAile = yaziTipiAilesi('TakipPlex', [{ src: regular }, { src: semi, fontWeight: 600 }])
 
 export interface FormKontrol {
   /** Sistemde girilmişse */
@@ -98,9 +99,9 @@ function KontrolHucre({ k, soru }: { k: FormKontrol; soru: number }) {
   )
 }
 
-function OgrenciSayfasi({ b, o }: { b: FormBelge; o: FormOgrenci }) {
+function OgrenciSayfasi({ b, o, aile }: { b: FormBelge; o: FormOgrenci; aile: string }) {
   return (
-    <Page size="A4" style={{ padding: 30, paddingBottom: 48, fontFamily: 'TakipPlex', fontSize: 8, color: INK }}>
+    <Page size="A4" style={{ padding: 30, paddingBottom: 48, fontFamily: aile, fontSize: 8, color: INK }}>
       <View
         style={{
           flexDirection: 'row',
@@ -241,10 +242,11 @@ function OgrenciSayfasi({ b, o }: { b: FormBelge; o: FormOgrenci }) {
 }
 
 export async function gorevTakipPdf(b: FormBelge): Promise<Blob> {
+  const aile = yeniAile()
   return pdf(
     <Document title="Görev takip formu" author={b.okul}>
       {b.ogrenciler.map((o, i) => (
-        <OgrenciSayfasi key={i} b={b} o={o} />
+        <OgrenciSayfasi key={i} b={b} o={o} aile={aile} />
       ))}
     </Document>,
   ).toBlob()

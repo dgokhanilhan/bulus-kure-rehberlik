@@ -3,8 +3,9 @@ import { Document, Font, Image, Page, StyleSheet, Text, View, pdf } from '@react
 import sansRegular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff?url'
 import sansSemi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
 import logo from '@/assets/okul-logo.jpg?url'
+import { yaziTipiAilesi } from './pdfFont'
 
-Font.register({ family: 'EtPlex', fonts: [{ src: sansRegular }, { src: sansSemi, fontWeight: 600 }] })
+const yeniAile = yaziTipiAilesi('EtPlex', [{ src: sansRegular }, { src: sansSemi, fontWeight: 600 }])
 Font.registerHyphenationCallback((w) => [w])
 
 export interface EtutPdfVeri {
@@ -19,19 +20,19 @@ export interface EtutPdfVeri {
 
 const C = { ink: '#1b2a2f', muted: '#56636a', line: '#d9d3c6', head: '#e8efed', zebra: '#f6f3ec', primary: '#1f5f5b', busy: '#ece6d9' }
 const s = StyleSheet.create({
-  page: { padding: 24, paddingBottom: 40, fontFamily: 'EtPlex', fontSize: 8.5, color: C.ink },
+  page: { padding: 24, paddingBottom: 40, fontSize: 8.5, color: C.ink },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: C.ink, paddingBottom: 8, marginBottom: 8 },
   tr: { flexDirection: 'row', borderBottomWidth: 0.5, borderBottomColor: C.line },
   cell: { paddingVertical: 4, paddingHorizontal: 5 },
   foot: { position: 'absolute', bottom: 14, left: 24, right: 24, flexDirection: 'row', justifyContent: 'space-between', fontSize: 7.5, color: C.muted },
 })
 
-function Doc(d: EtutPdfVeri) {
+function Doc({ aile, ...d }: EtutPdfVeri & { aile: string }) {
   const w0 = 16
   const wc = (100 - w0) / 5
   return (
     <Document title={`Cumartesi etüt programı · ${d.title}`} author={d.school} language="tr">
-      <Page size="A4" orientation="landscape" style={s.page}>
+      <Page size="A4" orientation="landscape" style={[s.page, { fontFamily: aile }]}>
         <View style={s.head}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             {d.logo !== false && <Image src={logo} style={{ width: 32, height: 32, marginRight: 8 }} />}
@@ -84,4 +85,4 @@ function Doc(d: EtutPdfVeri) {
   )
 }
 
-export const etutPdf = (d: EtutPdfVeri): Promise<Blob> => pdf(<Doc {...d} />).toBlob()
+export const etutPdf = (d: EtutPdfVeri): Promise<Blob> => pdf(<Doc {...d} aile={yeniAile()} />).toBlob()

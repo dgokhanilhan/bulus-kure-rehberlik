@@ -7,23 +7,20 @@ import sansMedium from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Medium.wo
 import sansSemi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
 import sansBold from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Bold.woff?url'
 import logo from '@/assets/okul-logo.jpg?url'
+import { yaziTipiAilesi } from './pdfFont'
 import { sar, tarihParcala, type Cizelge, type CizelgeParca } from './gozetmenCizelge'
 
 export type { Cizelge } from './gozetmenCizelge'
 
 Font.registerHyphenationCallback((w) => [w])
 
-// Yazı tipi her PDF'te yeni bir aile adıyla kaydedilir: react-pdf aynı yazı tipi nesnesini sonraki belgede yeniden
-// kullanınca önceki belgede geçen harflere bağlı olarak bazı harfler düşüyor (ör. "İlker"den sonra "Işık" → "şık").
-let surum = 0
-function yeniAile() {
-  const family = `GzPlex${++surum}`
-  Font.register({
-    family,
-    fonts: [{ src: sansRegular }, { src: sansMedium, fontWeight: 500 }, { src: sansSemi, fontWeight: 600 }, { src: sansBold, fontWeight: 700 }],
-  })
-  return family
-}
+// Her PDF'te yazı tipi yeni bir aile adıyla kaydedilir (bkz. pdfFont.ts).
+const yeniAile = yaziTipiAilesi('GzPlex', [
+  { src: sansRegular },
+  { src: sansMedium, fontWeight: 500 },
+  { src: sansSemi, fontWeight: 600 },
+  { src: sansBold, fontWeight: 700 },
+])
 
 const C = {
   ink: '#1b2a2f',

@@ -1,13 +1,14 @@
 // Veli davet kartları (A4, sayfada 8 kart: 2 sütun × 4 satır, kesik çizgiyle). Kart çocukla eve gider.
 // Karekod velinin kayıt sayfasını açar; altında elle yazılabilecek kod. Teknik terim yok.
-import { Document, Font, Image, Page, Path, Svg, Text, View, pdf } from '@react-pdf/renderer'
+import { Document, Image, Page, Path, Svg, Text, View, pdf } from '@react-pdf/renderer'
 import qrcode from 'qrcode-generator'
 import logo from '@/assets/okul-logo.jpg?url'
 import regular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff?url'
 import semi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
+import { yaziTipiAilesi } from './pdfFont'
 import { kodBicim, sonTarih } from './veliDavetMetin'
 
-Font.register({ family: 'DavetPlex', fonts: [{ src: regular }, { src: semi, fontWeight: 600 }] })
+const yeniAile = yaziTipiAilesi('DavetPlex', [{ src: regular }, { src: semi, fontWeight: 600 }])
 
 export interface DavetKarti {
   ad: string
@@ -70,10 +71,11 @@ function Kart({ k, okul, logoVar }: { k: DavetKarti; okul: string; logoVar: bool
 export async function veliDavetPdf(o: { okul: string; logo: boolean; kartlar: DavetKarti[] }): Promise<Blob> {
   const sayfalar: DavetKarti[][] = []
   for (let i = 0; i < o.kartlar.length; i += 8) sayfalar.push(o.kartlar.slice(i, i + 8))
+  const aile = yeniAile()
   return pdf(
     <Document title="Veli davet kartları" author={o.okul}>
       {sayfalar.map((s, i) => (
-        <Page key={i} size="A4" style={{ fontFamily: 'DavetPlex', padding: 18, flexDirection: 'row', flexWrap: 'wrap' }}>
+        <Page key={i} size="A4" style={{ fontFamily: aile, padding: 18, flexDirection: 'row', flexWrap: 'wrap' }}>
           {s.map((k) => (
             <Kart key={k.kod} k={k} okul={o.okul} logoVar={o.logo} />
           ))}
