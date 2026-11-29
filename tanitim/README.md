@@ -21,12 +21,27 @@ Gerekenler: Docker çalışıyor olmalı, `npx playwright install chromium` bir 
 npm run tanitim:video
 ```
 
-→ `tanitim/cikti/BK-Mentor-Veli-Tanitim.mp4` (1920×1080, yaklaşık 1 dk 50 sn). Kitapçık ekran görüntülerini (`tanitim/ekranlar/`) kullanır; önce `npm run tanitim` çalışmış olmalı. ffmpeg gerekir.
+→ `tanitim/cikti/Bulus-Kure-Mentorluk-Veli-Tanitim.mp4` (1920×1080, yaklaşık 1 dk 45 sn) ve WhatsApp için 720p `-paylasim` sürümü. Kitapçık ekran görüntülerini (`tanitim/ekranlar/`) kullanır; önce `npm run tanitim` çalışmış olmalı. ffmpeg gerekir.
 
 - Sahneler ve seslendirme metinleri: `tanitim/video/senaryo.mjs`.
 - Seslendirme (ses: "Saadet", model eleven_v4) ve arka plan müziği (eleven_music_v2_5, 64 sn, döngüyle uzatılır) ElevenLabs'te üretildi; dosyalar `tanitim/video/ses/` ve `tanitim/video/muzik.mp3`'te. Kaynak kayıtlar `tanitim/video/eleven.json`'da.
 - Video yeniden üretilirken kredi harcanmaz. Bir sahnenin metnini değiştirirsen yalnız o sahnenin sesini ElevenLabs'te yeniden üretip `ses/<sahne>.mp3` olarak koy; süreler kendiliğinden ayarlanır.
 - Tek kare kontrolü: `node scripts/tanitim/video.mjs --kare=45`.
+- Seslendirmede ve ekranda sistemin adı **Buluş Küre Mentörlük Sistemi**.
+
+## Ana ekrana ekleme videoları (iPhone ve Android)
+
+```
+npm run tanitim:ana-ekran
+```
+
+→ `tanitim/cikti/Bulus-Kure-Mentorluk-iPhone-Ana-Ekran.mp4` (Safari) ve `Bulus-Kure-Mentorluk-Android-Ana-Ekran.mp4` (Google Chrome), her biri yaklaşık 1 dk, 720p `-paylasim` sürümleriyle. Herkes için (öğretmen, veli, öğrenci); adım adım, seslendirmeli.
+
+- Senaryo, adım yazıları ve seslendirme metinleri: `tanitim/video/ana-ekran.mjs`. Sesler `tanitim/video/ses/i0*.mp3` ve `a0*.mp3`, müzik veli videosuyla aynı.
+- Telefon ekranları HTML ile çizilen sade bir iOS Safari / Android Chrome canlandırmasıdır; sayfa içeriği gerçek giriş ekranının görüntüsü (`tanitim/ekranlar/giris-telefon.jpg`).
+- Dokunma anları ve vurgular `scripts/tanitim/ana-ekran-video.mjs` içindeki `olaylar()`'da, konuşmanın başına göre saniye olarak. Bir sesi değiştirirsen bu saniyeleri sesin duraklarına göre gözden geçir.
+- Yalnız biri: `--cihaz=iphone` ya da `--cihaz=android`. Tek kare: `--cihaz=android --kare=16,48`.
+- Adımlar Apple'ın iPhone Kullanma Kılavuzu (iOS 26) ve Chrome'un "Ana ekrana ekle" akışına göre. Uygulamada web manifest'i olmadığı için Chrome'da "Ana ekrana ekle" çıkar; manifest eklenirse "Uygulamayı yükle" görünür (seslendirmede ikisi de geçiyor).
 
 ## Ortak veritabanına dokunmaz
 
@@ -48,6 +63,7 @@ Demo verisindeki tüm öğrenci, veli ve öğretmen adları uydurmadır. Yapay z
 | `scripts/tanitim/cek.mjs` | Ekran görüntüleri (bilgisayar 1440×900, telefon 390×844, 2x). `--yalniz=o-panel,y-*` ile yalnız seçilenler. |
 | `scripts/tanitim/kitapcik.mjs` | HTML şablonları ve PDF. `--yalniz=veli` ile tek kitapçık. |
 | `scripts/tanitim/hepsi.mjs` | Hepsini sırayla çalıştıran `npm run tanitim`. |
+| `scripts/tanitim/video.mjs`, `ana-ekran-video.mjs` | Tanıtım videoları; ortak parçalar (ses karışımı, kare kaydı) `video-ortak.mjs`'te. |
 
 Çıktılar (`tanitim/cikti/`, `tanitim/ekranlar/`, `tanitim/.yerel/`) git'e girmez.
 

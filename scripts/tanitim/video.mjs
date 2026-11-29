@@ -1,8 +1,8 @@
 // Veli tanıtım videosu: tanitim/video/senaryo.mjs'deki sahneleri, kitapçık ekran görüntülerini (tanitim/ekranlar),
 // ElevenLabs seslendirmelerini (tanitim/video/ses/*.mp3) ve arka plan müziğini (tanitim/video/muzik.mp3) birleştirir.
 //
-//   node scripts/tanitim/video.mjs            → tanitim/cikti/BK-Mentor-Veli-Tanitim.mp4 (1920×1080, 30 fps)
-//                                               + BK-Mentor-Veli-Tanitim-paylasim.mp4 (720p, WhatsApp için)
+//   node scripts/tanitim/video.mjs            → tanitim/cikti/Bulus-Kure-Mentorluk-Veli-Tanitim.mp4 (1920×1080, 30 fps)
+//                                               + Bulus-Kure-Mentorluk-Veli-Tanitim-paylasim.mp4 (720p, WhatsApp için)
 //   node scripts/tanitim/video.mjs --ses       → görüntüyü yeniden çekmez, yalnız sesi yeniden karıştırır
 //   node scripts/tanitim/video.mjs --kare=12.5 → yalnız o saniyenin karesini PNG olarak yazar (hızlı kontrol)
 //
@@ -10,12 +10,11 @@
 // Ses: seslendirmeler sahne başlarına yerleşir, müzik döngüyle uzatılır ve konuşma sırasında kısılır (sidechain).
 // Seslendirme ve müzik ElevenLabs kredisi harcar; mp3 dosyaları repoda tutulur (kaynakları: tanitim/video/eleven.json),
 // böylece video kredi harcamadan yeniden üretilebilir. Metin değişirse o sahnenin sesi ElevenLabs'te yeniden üretilip ses/ altına konur.
-import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path, { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
-import qrcode from 'qrcode-generator'
+import { birlestir as birlestirOrtak, kareleriYaz, qrSvg, sesKarisimi, sure } from './video-ortak.mjs'
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const VIDEO = join(KOK, 'tanitim', 'video')
@@ -30,7 +29,6 @@ const LOGO = url(join(KOK, 'src', 'assets', 'okul-logo.jpg'))
 
 const W = 1920
 const H = 1080
-const FPS = 30
 const ON = 0.55 // sahne başında konuşmadan önceki boşluk (sn)
 const SON = 0.9 // konuşmadan sonra
 const GECIS = 0.7 // sahneler arası çapraz geçiş
@@ -39,23 +37,6 @@ const SON_KUYRUK = 4.0 // son sahnede konuşmadan sonra
 
 const { SAHNELER } = await import(url(join(VIDEO, 'senaryo.mjs')))
 const manifest = JSON.parse(readFileSync(join(EKRAN, 'manifest.json'), 'utf8'))
-
-function sure(dosya) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', dosya], { encoding: 'utf8' })
-  const s = parseFloat(r.stdout)
-  if (!Number.isFinite(s)) throw new Error(`Süre okunamadı: ${dosya}`)
-  return s
-}
-
-function qrSvg(metin, boyut) {
-  const qr = qrcode(0, 'M')
-  qr.addData(metin)
-  qr.make()
-  const n = qr.getModuleCount()
-  let d = ''
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`
-  return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" width="${boyut}" height="${boyut}"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#1b2a2f"/></svg>`
-}
 
 // ---------------------------------------------------------------- zaman çizelgesi
 function zamanla() {
@@ -93,7 +74,7 @@ function telefonKucuk(ekran) {
 
 function sahneHtml(s) {
   const g = s.gorsel
-  const baslik = `<header class="bas"><div class="marka"><img src="${LOGO}"><span>BK Mentör</span></div><h1 class="anim baslik">${h(g.baslik)}</h1></header>`
+  const baslik = `<header class="bas"><div class="marka"><img src="${LOGO}"><span>Buluş Küre Mentörlük Sistemi</span></div><h1 class="anim baslik">${h(g.baslik)}</h1></header>`
   switch (g.tur) {
     case 'kapak':
       return `<div class="kapak-ic"><img class="k-logo anim" src="${LOGO}"><div class="k-okul anim">Buluş Küre Koleji</div><h1 class="k-bas anim">${h(g.baslik)}</h1><p class="k-alt anim">${h(g.alt)}</p></div>`
@@ -115,7 +96,7 @@ function sahneHtml(s) {
     case 'cihaz':
       return `${baslik}${cihazHtml(g.ekran, g.ikinci)}${g.not ? `<div class="not anim">${h(g.not)}</div>` : ''}`
     case 'kapanis':
-      return `<div class="kapanis-ic"><div class="kp-sol"><img class="k-logo anim" src="${LOGO}"><div class="k-okul anim">Buluş Küre Koleji · BK Mentör</div><h1 class="kp-url anim">${h(g.baslik)}</h1><p class="k-alt anim">${h(g.alt)}</p></div><div class="kp-qr anim">${qrSvg('https://buluskurementor.com', 300)}<span>Telefonunuzun kamerasıyla okutun</span></div></div>`
+      return `<div class="kapanis-ic"><div class="kp-sol"><img class="k-logo anim" src="${LOGO}"><div class="k-okul anim">Buluş Küre Mentörlük Sistemi</div><h1 class="kp-url anim">${h(g.baslik)}</h1><p class="k-alt anim">${h(g.alt)}</p></div><div class="kp-qr anim">${qrSvg('https://buluskurementor.com', 300)}<span>Telefonunuzun kamerasıyla okutun</span></div></div>`
     default:
       throw new Error(`Bilinmeyen görsel türü: ${g.tur}`)
   }
@@ -143,7 +124,7 @@ function sayfaHtml(zaman, toplam) {
   .kapak-ic { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center }
   .k-logo { width: 220px; height: 220px; border-radius: 44px; box-shadow: 0 20px 60px rgba(0,0,0,.45) }
   .k-okul { margin-top: 44px; font-size: 30px; letter-spacing: .18em; text-transform: uppercase; color: var(--hl); font-weight: 600 }
-  .k-bas { font-size: 168px; color: #fff; margin-top: 6px }
+  .k-bas { font-size: 132px; max-width: 1500px; line-height: 1.02; color: #fff; margin-top: 6px }
   .k-alt { font-size: 40px; color: #c9d3d2; margin: 10px 0 0 }
   /* kartlar */
   .kartlar { display: grid; gap: 36px; margin-top: 120px }
@@ -244,35 +225,6 @@ function sayfaHtml(zaman, toplam) {
   </script></body></html>`
 }
 
-// ---------------------------------------------------------------- ses
-function sesKarisimi(zaman, toplam, hedef) {
-  const muzik = join(VIDEO, 'muzik.mp3')
-  const md = sure(muzik)
-  const XF = 4
-  const kopya = Math.max(1, Math.ceil((toplam - md) / (md - XF)) + 1)
-  const girdiler = []
-  zaman.forEach((z) => girdiler.push('-i', z.dosya))
-  for (let i = 0; i < kopya; i++) girdiler.push('-i', muzik)
-  const n = zaman.length
-  const f = []
-  zaman.forEach((z, i) => {
-    const ms = Math.round((z.bas + z.on) * 1000)
-    f.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[v${i}]`)
-  })
-  f.push(`${zaman.map((_, i) => `[v${i}]`).join('')}amix=inputs=${n}:normalize=0:dropout_transition=0,apad,atrim=0:${toplam.toFixed(3)}[ses]`)
-  let son = `[${n}:a]`
-  for (let i = 1; i < kopya; i++) {
-    f.push(`${son}[${n + i}:a]acrossfade=d=${XF}:c1=tri:c2=tri[m${i}]`)
-    son = `[m${i}]`
-  }
-  f.push(`${son}aresample=48000,aformat=channel_layouts=stereo,atrim=0:${toplam.toFixed(3)},volume=0.34,afade=t=in:d=1.2,afade=t=out:st=${(toplam - 3.5).toFixed(3)}:d=3.5[muz]`)
-  f.push(`[ses]asplit=2[ses1][ses2]`)
-  f.push(`[muz][ses1]sidechaincompress=threshold=0.02:ratio=5:attack=40:release=650:makeup=1[kisik]`)
-  f.push(`[kisik][ses2]amix=inputs=2:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[cikis]`)
-  const r = spawnSync('ffmpeg', ['-y', '-v', 'error', ...girdiler, '-filter_complex', f.join(';'), '-map', '[cikis]', '-c:a', 'pcm_s16le', hedef], { stdio: 'inherit' })
-  if (r.status !== 0) throw new Error('Ses karışımı başarısız')
-}
-
 // ---------------------------------------------------------------- ana
 async function main() {
   mkdirSync(YEREL, { recursive: true })
@@ -306,36 +258,20 @@ async function main() {
     await browser.close()
     return birlestir(zaman, toplam, goruntu)
   }
-  const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', goruntu], { stdio: ['pipe', 'inherit', 'inherit'] })
-  const bitti = new Promise((ok, red) => ff.on('close', (c) => (c === 0 ? ok() : red(new Error(`ffmpeg ${c}`)))))
-  const kareSayisi = Math.ceil(toplam * FPS)
-  const t0 = Date.now()
-  for (let i = 0; i < kareSayisi; i++) {
-    await page.evaluate((t) => window.ciz(t), i / FPS)
-    const buf = await page.screenshot({ type: 'jpeg', quality: 92 })
-    if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r))
-    if (i % (FPS * 10) === 0) process.stdout.write(`\r  kare ${i}/${kareSayisi} (${Math.round((Date.now() - t0) / 1000)} sn)`)
-  }
-  ff.stdin.end()
-  await bitti
+  await kareleriYaz(page, toplam, goruntu)
   await browser.close()
-  console.log(`\r  ${kareSayisi} kare yazıldı.                    `)
 
   return birlestir(zaman, toplam, goruntu)
 }
 
 function birlestir(zaman, toplam, goruntu) {
   const ses = join(YEREL, 'ses.wav')
-  sesKarisimi(zaman, toplam, ses)
-  const cikti = join(CIKTI, 'BK-Mentor-Veli-Tanitim.mp4')
-  const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', goruntu, '-i', ses, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', cikti], { stdio: 'inherit' })
-  if (r.status !== 0) throw new Error('Birleştirme başarısız')
-  console.log(`✓ ${path.relative(KOK, cikti)}`)
-  // WhatsApp ve e-posta için küçük sürüm (720p)
-  const kucuk = join(CIKTI, 'BK-Mentor-Veli-Tanitim-paylasim.mp4')
-  const r2 = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', cikti, '-vf', 'scale=1280:720:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', kucuk], { stdio: 'inherit' })
-  if (r2.status !== 0) throw new Error('Küçük sürüm başarısız')
-  console.log(`✓ ${path.relative(KOK, kucuk)}`)
+  sesKarisimi(zaman, toplam, ses, join(VIDEO, 'muzik.mp3'))
+  const cikti = join(CIKTI, 'Bulus-Kure-Mentorluk-Veli-Tanitim.mp4')
+  const kucuk = join(CIKTI, 'Bulus-Kure-Mentorluk-Veli-Tanitim-paylasim.mp4')
+  birlestirOrtak(goruntu, ses, cikti, kucuk)
+  console.log(`✓ ${path.relative(KOK, cikti)}
+✓ ${path.relative(KOK, kucuk)}`)
 }
 
 await main()

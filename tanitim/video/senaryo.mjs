@@ -1,6 +1,6 @@
 // Veli tanıtım videosu: sahneler, seslendirme metinleri ve görüntüler.
 // Her sahnenin seslendirmesi ElevenLabs'te ayrı üretilir (tanitim/video/ses/<id>.mp3); sahne süresi sesin süresine göre ayarlanır.
-// "BK" seslendirmede "Be Ke" diye yazılır ki doğru okunsun; ekrandaki yazılar normal yazımla.
+// Sistemin adı her yerde "Buluş Küre Mentörlük Sistemi" (seslendirmede ve ekranda).
 //
 // gorsel türleri:
 //   kapak                     logo + başlık
@@ -15,8 +15,8 @@ export const SES = { ses: 'Saadet - Warm & Sophisticated', voice_id: 'EaGhLW8G52
 export const SAHNELER = [
   {
     id: '01-giris',
-    gorsel: { tur: 'kapak', baslik: 'BK Mentör', alt: 'Veliler için kısa tanıtım' },
-    metin: "[warmly] Değerli velilerimiz, Buluş Küre Koleji'nin yeni dijital rehberlik platformu, Be Ke Mentör'e hoş geldiniz.",
+    gorsel: { tur: 'kapak', baslik: 'Buluş Küre Mentörlük Sistemi', alt: 'Veliler için kısa tanıtım' },
+    metin: "[warmly] Değerli velilerimiz, Buluş Küre Mentörlük Sistemi'ne hoş geldiniz.",
   },
   {
     id: '02-nedir',
@@ -30,7 +30,7 @@ export const SAHNELER = [
         { ikon: '💬', baslik: 'İletişim', metin: 'Öğretmenlerle güvenli mesajlaşma' },
       ],
     },
-    metin: 'Be Ke Mentör ile çocuğunuzun okul gününü, ödevlerini, gelişimini ve öğretmenleriyle iletişimi tek bir yerden izleyebilirsiniz.',
+    metin: 'Buluş Küre Mentörlük Sistemi ile çocuğunuzun okul gününü, ödevlerini, gelişimini ve öğretmenleriyle iletişimi tek bir yerden izleyebilirsiniz.',
   },
   {
     id: '03-hesap',
@@ -49,7 +49,7 @@ export const SAHNELER = [
   {
     id: '04-telefon',
     gorsel: { tur: 'anaEkran', baslik: 'Telefonunuza ekleyin' },
-    metin: "Be Ke Mentör'ü mağazadan indirmeniz gerekmez. Tarayıcıdan açıp ana ekranınıza eklediğinizde, bir uygulama gibi tek dokunuşla açılır.",
+    metin: "Sistemi mağazadan indirmeniz gerekmez. Tarayıcıdan açıp ana ekranınıza eklediğinizde, bir uygulama gibi tek dokunuşla açılır.",
   },
   {
     id: '05-anasayfa',
