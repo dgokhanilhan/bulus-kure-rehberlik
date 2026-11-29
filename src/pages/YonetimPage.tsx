@@ -423,6 +423,11 @@ function Siniflar({ classes, profiles, students }: { classes: ClassRow[]; profil
                       <tr key={c.id} data-testid="class-row">
                         <td>
                           <b>{c.name}</b>
+                          {c.label && (
+                            <span className="m" style={{ display: 'block', fontSize: 12 }}>
+                              {c.label}
+                            </span>
+                          )}
                         </td>
                         <td className="num">{students.filter((s) => s.class_id === c.id).length}</td>
                         <td>{name(c.homeroom_teacher_id) ?? <span className="m">—</span>}</td>
@@ -516,11 +521,12 @@ function ClassModal({ c, teachers, onClose }: { c: ClassRow | null; teachers: Pr
   const [section, setSection] = useState(c?.section ?? 'A')
   const [track, setTrack] = useState(c?.track ?? '')
   const [teacher, setTeacher] = useState(c?.homeroom_teacher_id ?? '')
+  const [label, setLabel] = useState(c?.label ?? '')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   async function save() {
     setBusy(true)
-    const row = { grade, section, track: grade >= 11 ? track || null : null, homeroom_teacher_id: teacher || null }
+    const row = { grade, section, track: grade >= 11 ? track || null : null, homeroom_teacher_id: teacher || null, label: label.trim() || null }
     const { error } = c
       ? await supabase.from('classes').update(row).eq('id', c.id)
       : await supabase.from('classes').insert({ ...row, school_id: profile!.school_id })
@@ -586,6 +592,13 @@ function ClassModal({ c, teachers, onClose }: { c: ClassRow | null; teachers: Pr
           </select>
         </label>
       )}
+      <label className="field" htmlFor="cLabel">
+        Etiket (isteğe bağlı)
+        <input id="cLabel" value={label} maxLength={40} placeholder="Örn. Bestem Hoca" onChange={(e) => setLabel(e.target.value)} />
+        <span className="m" style={{ fontSize: 12, fontWeight: 400 }}>
+          Sınıfa taktığın ad. Sınıf adı ({grade}/{section}) değişmez; etiket listelerde yanında görünür.
+        </span>
+      </label>
       <label className="field" htmlFor="cTeacher">
         Sınıf öğretmeni (isteğe bağlı)
         <select id="cTeacher" value={teacher} onChange={(e) => setTeacher(e.target.value)}>

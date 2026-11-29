@@ -89,22 +89,28 @@ test('gerçek yerel metin tanıma: görsel, kısaltma eşleme, yeni ders ve öni
   for(const select of await modal.getByRole('combobox').all()) {
     if(await select.inputValue()==='') await select.selectOption({label:'Matematik'})
   }
-  const save=modal.getByRole('button',{name:'Programı kaydet',exact:true})
+  const save=modal.getByRole('button',{name:/^(Programı kaydet|Değişiklikleri kaydet)/})
   await expect(save).toBeDisabled()
   await modal.getByLabel(/Tamamen boş sütunları/).check()
   await expect(modal.getByText('Öğle arası',{exact:false}).first()).toBeVisible()
-  await modal.getByLabel('Önizlemeyi kontrol ettim; 8/A sınıfına kaydet').check()
+  // Güncelleme modu: mevcut programla farklar hücre hücre listelenir
+  await expect(modal.getByRole('heading',{name:'Mevcut programla farklar'})).toBeVisible()
+  await expect(modal.getByTestId('program-fark').first()).toBeVisible()
+  // Öğretmeni belirlenemeyen satır varsa seçim istenir; testte öğretmensiz seçilir
+  for(const sel of await modal.getByLabel(/ders öğretmeni$/).all()) await sel.selectOption('')
+  await modal.getByLabel('Farkları kontrol ettim; 8/A sınıfına kaydet').check()
   await expect(save).toBeEnabled()
   // Migration onayından bağımsız UI testi: canlı/yerel program yazılmaz.
   let payload: Record<string,unknown> = {}
-  await page.route('**/rest/v1/rpc/import_timetable_image',async (route)=>{ payload=route.request().postDataJSON(); await route.fulfill({json:8}) })
+  await page.route('**/rest/v1/rpc/update_timetable_image',async (route)=>{ payload=route.request().postDataJSON(); await route.fulfill({json:{set:1,removed:0}}) })
   await shot(page,'program-gorsel-onizleme')
   await save.click()
   await expect(modal).not.toBeVisible()
-  expect(payload.p_cells).toHaveLength(8)
-  expect((payload.p_cells as {period:number}[]).every((c) => c.period <= 2)).toBe(true)
+  const set=payload.p_set as {period:number;course_id:string|null;new_key:string|null}[], remove=payload.p_remove as {period:number}[]
+  expect(set.length).toBeGreaterThan(0); expect(set.length).toBeLessThanOrEqual(8)
+  expect([...set,...remove].every((c) => c.period <= 2)).toBe(true)
+  expect(set.some((c) => c.new_key==='PSK' && c.course_id===null)).toBe(true)
   expect(payload.p_courses).toEqual([{key:'PSK',name:'Program Test Dersi'}])
-  expect(payload.p_replace).toBe(false)
 })
 
 test('fotoğraf dokusu ve eğri çizgiler ders adlarına karışmaz', async ({page}) => {

@@ -34,7 +34,7 @@ function ClassPick({ id, classes, value, onChange }: { id: string; classes: Clas
             <optgroup key={lv} label={LEVEL_TR[lv]}>
               {cs.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {c.label ? `${c.name} · ${c.label}` : c.name}
                 </option>
               ))}
             </optgroup>
@@ -240,7 +240,7 @@ export function ProgramAdmin({ classes, profiles }: { classes: ClassRow[]; profi
         Satırlar Yönetim Merkezi → <b>Ders saatleri</b>'nden, dersler <b>Dersler</b> kataloğundan gelir. Öğretmenli girilen ders, Ders atamalarına da eklenir.
       </p>
       {cell && <LessonModal cls={cls} level={cur?.level} cName={cName} {...cell} teachers={teachers} onClose={() => setCell(null)} />}
-      {importImage && cur && <ProgramImageImport classId={cls} className={cName} level={cur.level} lessons={lessons} onClose={() => setImportImage(false)} />}
+      {importImage && cur && <ProgramImageImport classId={cls} className={cur.label ? `${cName} · ${cur.label}` : cName} level={cur.level} lessons={lessons} teachers={teachers} classes={classes} onClose={() => setImportImage(false)} />}
     </>
   )
 }

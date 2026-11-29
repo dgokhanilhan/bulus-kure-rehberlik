@@ -334,7 +334,7 @@ export function useClasses() {
     queryKey: ['classes'],
     staleTime: STALE,
     queryFn: () =>
-      all<ClassRow>(supabase.from('classes').select('id, name, grade, section, track, level, homeroom_teacher_id, active').order('grade').order('section')),
+      all<ClassRow>(supabase.from('classes').select('id, name, grade, section, track, level, homeroom_teacher_id, active, label').order('grade').order('section')),
   })
 }
 
