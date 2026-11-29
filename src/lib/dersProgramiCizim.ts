@@ -36,7 +36,7 @@ export interface ProgramGirdisi {
   ek?: string
   zil: ZilSaati[]
   hucreler: ProgramHucresi[]
-  /** Boş saatlerin sol altına yazılan küçük notlar (Kulüp Saati, Seçmeli Ders). */
+  /** Boş saatlerin sol altına yazılan küçük notlar (ör. "Ortaokul - Kulüp Saati", "Lise - Kulüp Saati"). */
   notlar?: ProgramNotu[]
   /** "29 Kasım 2026" gibi; altbilgide görünür. */
   tarih: string

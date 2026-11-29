@@ -6,6 +6,7 @@ import { PW_FLAG, supabase } from '@/lib/supabase'
 import type { Profile, Role } from '@/lib/types'
 import { roleOf, type SwitchRole } from '@/lib/roles'
 import type { DbRole } from '@/lib/types'
+import { guvenSil } from '@/lib/guvenilirCihaz'
 
 // Seçili rol (yalnız ekran bağlamı; yetki veritabanında has_role ile). Yenilemede korunur, çıkışta ve yeni girişte silinir.
 const ROLE_KEY = 'bk.rol'
@@ -67,12 +68,15 @@ interface AuthState {
   /** Oturumun mevcut güvence seviyesi: aal2 = TOTP doğrulandı. */
   aal: 'aal1' | 'aal2' | null
   nextAal?: 'aal1' | 'aal2'
+  /** Bu oturumdaki son kod (TOTP) doğrulamasının zamanı (ms); doğrulama yoksa null */
+  mfaAt: number | null
   /** Okul ayarıyla öğretmene de iki adımlı doğrulama zorunlu (yöneticide her zaman) */
   mfaRequired?: boolean
   /** Davet/sıfırlama bağlantısıyla gelindi: önce şifre belirlenir. */
   needPassword: boolean
   passwordSet: () => void
-  signOut: () => Promise<void>
+  /** Varsayılan: yalnız bu cihazdan çık. 'global': tüm cihazlardaki oturumlar kapanır (kayıp telefon). */
+  signOut: (scope?: 'local' | 'global') => Promise<void>
 }
 
 const Ctx = createContext<AuthState | null>(null)
@@ -127,6 +131,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           /* depolama kapalı */
         }
         clearRoleChoice()
+        // Çıkış yapılan cihazın 30 günlük güveni biter; yeni girişte yeniden sorulur
+        guvenSil()
         qc.clear()
       }
       if (event === 'MFA_CHALLENGE_VERIFIED' || event === 'USER_UPDATED') {
@@ -154,11 +160,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ])
       if (error) throw error
       const list = (roles ?? []).map((r) => r.role as DbRole)
+      // Oturumun JWT'sindeki son TOTP doğrulama zamanı (amr): yönetici oturum süresi buradan sayılır
+      const totp = (aal?.currentAuthenticationMethods ?? []).flatMap((m) =>
+        typeof m === 'object' && (m.method === 'totp' || m.method === 'mfa/totp') ? [m.timestamp] : [],
+      )
+      const mfaAt = totp.length ? Math.max(...totp) * 1000 : null
       return {
         profile: profile ? { ...profile, roles: list.length ? list : [profile.role] } : null,
         nextAal: aal?.nextLevel === 'aal2' ? ('aal2' as const) : ('aal1' as const),
         aal: (aal?.currentLevel ?? 'aal1') as 'aal1' | 'aal2',
         mfaRequired: mfa === true,
+        mfaAt,
       }
     },
   })
@@ -231,6 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     aal: me.data?.aal ?? null,
     nextAal: me.data?.nextAal ?? 'aal1',
+    mfaAt: me.data?.mfaAt ?? null,
     mfaRequired: me.data?.mfaRequired ?? false,
     needPassword,
     passwordSet: () => {
@@ -242,8 +255,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setNeedPassword(false)
       qc.invalidateQueries({ queryKey: ['me'] })
     },
-    signOut: async () => {
+    signOut: async (scope = 'local') => {
       clearRoleChoice()
+      guvenSil()
       // Bağlantısız kayıt kuyruğu bu cihazda kalmasın (KVKK); şeritte çıkış yapmadan önce gönderilmesi istenir
       if (uid) {
         try {
@@ -253,7 +267,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
       // Yalnız bu cihazdan çık: tahtada çıkış yapan öğretmenin telefonundaki oturumu kapanmasın
-      await supabase.auth.signOut({ scope: 'local' })
+      await supabase.auth.signOut({ scope })
     },
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

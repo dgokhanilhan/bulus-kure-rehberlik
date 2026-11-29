@@ -11,6 +11,7 @@ import MfaPage from '@/pages/MfaPage'
 import { ConsentPage, RolePickPage, SetPasswordPage, StudentPickPage } from '@/pages/HesapPages'
 import { useToast } from '@/components/Toast'
 import { supabase } from '@/lib/supabase'
+import { guvenOku, oturumKarari } from '@/lib/guvenilirCihaz'
 import { useFamilyTracks, useModules, useSettings } from '@/lib/data'
 import { ayarOkuyucu, menuAyarla } from '@/lib/ayarlar'
 import { analizAyarla } from '@/lib/analiz'
@@ -87,27 +88,34 @@ const PAGES: Record<PageId, JSX.Element> = {
   hedefim: <HedefimPage />,
 }
 
-// Oturum süresi: genel 12 saat (supabase/config.toml [auth.sessions]); yönetici için 8 saat (burada).
-const ADMIN_MAX_MS = 8 * 3600_000
-
 export default function App() {
   const auth = useAuth()
   const gate = gateOf(auth)
   const loc = useLocation()
   const toast = useToast()
+  // Oturum süresi (lib/guvenilirCihaz): güvenilen cihazda kod doğrulamasından 30 gün; güvenilmeyen cihazda yönetici 8 saat.
+  // Yalnız bu cihazdan çıkılır: süresi dolan bir cihaz kişinin diğer cihazlarındaki oturumu kapatmaz.
+  const uid = auth.session?.user.id
+  const lastSignIn = auth.session?.user.last_sign_in_at
+  const yonetici = auth.roles.includes('admin')
+  const { mfaAt } = auth
   useEffect(() => {
-    if (!auth.roles.includes('admin') || !auth.session) return
+    if (!uid) return
     const check = () => {
-      const t = Date.parse(auth.session!.user.last_sign_in_at ?? '')
-      if (t && Date.now() - t > ADMIN_MAX_MS) {
-        supabase.auth.signOut()
-        toast('Güvenlik için yönetici oturumu 8 saatte kapanır. Yeniden giriş yap.', 'lock')
-      }
+      const karar = oturumKarari({ yonetici, guven: guvenOku(uid), mfaAt, girisAt: Date.parse(lastSignIn ?? '') || null, now: Date.now() })
+      if (!karar.kapat) return
+      supabase.auth.signOut({ scope: 'local' })
+      toast(
+        karar.neden === 'guven'
+          ? 'Bu cihazdaki 30 günlük güven süresi doldu. Güvenlik için yeniden giriş gerekiyor.'
+          : 'Güvenlik için yönetici oturumu 8 saatte kapanır. Yeniden giriş yap.',
+        'lock',
+      )
     }
     check()
     const i = setInterval(check, 60_000)
     return () => clearInterval(i)
-  }, [auth.roles, auth.session, toast])
+  }, [uid, yonetici, mfaAt, lastSignIn, toast])
   if (loc.pathname === '/bursluluk')
     return (
       <>
