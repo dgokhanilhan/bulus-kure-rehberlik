@@ -15,6 +15,19 @@ Bitince PDF'ler `tanitim/cikti/` klasöründe. İlk çalıştırma 5–8 dakika 
 
 Gerekenler: Docker çalışıyor olmalı, `npx playwright install chromium` bir kez yapılmış olmalı.
 
+## Veli tanıtım videosu
+
+```
+npm run tanitim:video
+```
+
+→ `tanitim/cikti/BK-Mentor-Veli-Tanitim.mp4` (1920×1080, yaklaşık 1 dk 50 sn). Kitapçık ekran görüntülerini (`tanitim/ekranlar/`) kullanır; önce `npm run tanitim` çalışmış olmalı. ffmpeg gerekir.
+
+- Sahneler ve seslendirme metinleri: `tanitim/video/senaryo.mjs`.
+- Seslendirme (ses: "Saadet", model eleven_v4) ve arka plan müziği (eleven_music_v2_5, 64 sn, döngüyle uzatılır) ElevenLabs'te üretildi; dosyalar `tanitim/video/ses/` ve `tanitim/video/muzik.mp3`'te. Kaynak kayıtlar `tanitim/video/eleven.json`'da.
+- Video yeniden üretilirken kredi harcanmaz. Bir sahnenin metnini değiştirirsen yalnız o sahnenin sesini ElevenLabs'te yeniden üretip `ses/<sahne>.mp3` olarak koy; süreler kendiliğinden ayarlanır.
+- Tek kare kontrolü: `node scripts/tanitim/video.mjs --kare=45`.
+
 ## Ortak veritabanına dokunmaz
 
 Çekimler **ayrı bir yerel Supabase yığınında** yapılır: proje adı `bk-tanitim`, portlar 55421–55429, çalışma klasörü `tanitim/.yerel/` (git'e girmez). Her çalıştırmada bu yığın sıfırlanır ve kurgusal demo verisiyle doldurulur. `supabase start` ile açılan ortak yerel veritabanı, staging ve production etkilenmez.
