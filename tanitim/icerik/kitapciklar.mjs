@@ -10,7 +10,7 @@ const PILOT = 'Pilot: akıllı tahtalı sınıflar'
 
 // ---------------------------------------------------------------- ortak bölümler
 function nedir(kartlar, alt) {
-  return { tur: 'kartlar', baslik: 'BK Mentör nedir, size ne kazandırır?', alt, kartlar, listeAd: 'BK Mentör nedir?' }
+  return { tur: 'kartlar', baslik: 'Buluş Küre Mentörlük Sistemi nedir?', alt, kartlar, listeAd: 'Buluş Küre Mentörlük Sistemi nedir?' }
 }
 
 function ilkGirisPersonel(no) {
@@ -21,7 +21,7 @@ function ilkGirisPersonel(no) {
       baslik: 'Hesabınızı dört adımda açın',
       alt: 'Okul idaresi sizi eklediğinde e-posta adresinize bir davet bağlantısı gelir.',
       adimlar: [
-        { ikon: 'e-posta', yerine: '**“BK Mentör hesabınız hazır”**\n\nE-postadaki bağlantıya dokunun.\n\nGelen kutusunda yoksa “Gereksiz” klasörüne bakın.', ad: 'Davet e-postası', metin: 'Bağlantı sizi doğrudan şifre ekranına getirir.' },
+        { ikon: 'e-posta', yerine: '**Davet e-postası**\n\nE-postadaki bağlantıya dokunun.\n\nGelen kutusunda yoksa “Gereksiz” klasörüne bakın.', ad: 'Davet e-postası', metin: 'Bağlantı sizi doğrudan şifre ekranına getirir.' },
         { ekran: 'sifre-belirle', ad: 'Şifrenizi belirleyin', metin: 'En az 8 karakter.' },
         { ekran: 'kvkk-onay', ad: 'Aydınlatma ve açık rıza', metin: 'Bir kez okunur ve onaylanır.' },
         { ekran: 'iki-adim', ad: 'İki adımlı doğrulama', metin: 'Yöneticide zorunlu; öğretmende okul ayarına bağlı.' },
@@ -43,7 +43,7 @@ function ilkGirisPersonel(no) {
       kademe: ['Yöneticide zorunlu'],
       ipucu: 'Telefonunuzu değiştirmeden önce okul idaresine haber verin; doğrulama sıfırlanıp yeni telefona kurulur.',
     },
-    { tur: 'anaEkran', baslik: 'Telefonunuza ekleyin', alt: 'BK Mentör bir uygulama gibi ana ekranınızdan açılır; mağazadan indirmeniz gerekmez.', not: 'iPhone ve Android uygulamaları hazırlanıyor. Yayınlandığında aynı hesapla girersiniz; ayrıca duyurulacak.' },
+    { tur: 'anaEkran', baslik: 'Telefonunuza ekleyin', alt: 'Buluş Küre Mentörlük Sistemi bir uygulama gibi ana ekranınızdan açılır; mağazadan indirmeniz gerekmez.', not: 'iPhone ve Android uygulamaları hazırlanıyor. Yayınlandığında aynı hesapla girersiniz; ayrıca duyurulacak.' },
     {
       tur: 'ozellik',
       baslik: 'Bildirimler ve profil menüsü',
@@ -80,7 +80,7 @@ function ilkGirisVeli(no) {
       alt: 'buluskurementor.com adresine e-posta ve şifrenizle girersiniz. Şifrenizi unutursanız “Şifremi unuttum” ile yenilersiniz.',
       ekran: 'giris',
     },
-    { tur: 'anaEkran', baslik: 'Telefonunuza ekleyin', alt: 'BK Mentör bir uygulama gibi ana ekranınızdan açılır; mağazadan indirmeniz gerekmez.', not: 'iPhone ve Android uygulamaları hazırlanıyor. Yayınlandığında aynı hesapla girersiniz; ayrıca duyurulacak.' },
+    { tur: 'anaEkran', baslik: 'Telefonunuza ekleyin', alt: 'Buluş Küre Mentörlük Sistemi bir uygulama gibi ana ekranınızdan açılır; mağazadan indirmeniz gerekmez.', not: 'iPhone ve Android uygulamaları hazırlanıyor. Yayınlandığında aynı hesapla girersiniz; ayrıca duyurulacak.' },
   ]
 }
 
@@ -100,7 +100,7 @@ const SURUM_NOTLARI = {
   kartlar: [
     { ikon: '1.0', baslik: 'Sürüm 1.0 · 29 Kasım 2026', metin: 'İlk sürüm: açılış toplantısı için hazırlandı. Pilot süreçteki tüm bölümler, BK Akıllı Yoklama, veli daveti kampanyası, ders programı ve gözetmen çizelgesi indirme dahil.' },
   ],
-  dip: 'BK Mentör sürekli gelişiyor; ekranlarda küçük farklar görebilirsiniz. Önemli yenilikler kitapçığın sonraki sürümüne eklenir.',
+  dip: 'Buluş Küre Mentörlük Sistemi sürekli gelişiyor; ekranlarda küçük farklar görebilirsiniz. Önemli yenilikler kitapçığın sonraki sürümüne eklenir.',
 }
 
 const KAPANIS = { tur: 'kapanis', baslik: 'Hayırlı ve verimli bir dönem dileriz.', alt: 'Sorularınız için okul idaresine ve rehberlik servisine her zaman ulaşabilirsiniz.' }
@@ -108,7 +108,7 @@ const KAPANIS = { tur: 'kapanis', baslik: 'Hayırlı ve verimli bir dönem diler
 // ---------------------------------------------------------------- 1. öğretmen
 const ogretmen = {
   id: 'ogretmen',
-  dosya: 'BK-Mentor-Ogretmen-Kitapcigi',
+  dosya: 'Bulus-Kure-Mentorluk-Ogretmen-Kitapcigi',
   ad: 'Öğretmen Kitapçığı',
   kime: 'Branş öğretmenleri ve sınıf öğretmenleri için: ilkokul, ortaokul ve lise.',
   kapakEkrani: 'o-panel',
@@ -206,7 +206,7 @@ const ogretmen = {
 // ---------------------------------------------------------------- 2. rehber öğretmen
 const rehber = {
   id: 'rehber',
-  dosya: 'BK-Mentor-Rehber-Ogretmen-Kitapcigi',
+  dosya: 'Bulus-Kure-Mentorluk-Rehber-Ogretmen-Kitapcigi',
   ad: 'Rehber Öğretmen Kitapçığı',
   kime: 'Rehberlik servisi için. Öğretmen kitapçığındaki her şeye ek olarak deneme, rapor, görev, görüşme ve etüt planlama.',
   kapakEkrani: 'r-bugun',
@@ -287,7 +287,7 @@ const rehber = {
 // ---------------------------------------------------------------- 3. yönetici
 const yonetici = {
   id: 'yonetici',
-  dosya: 'BK-Mentor-Yonetici-Kitapcigi',
+  dosya: 'Bulus-Kure-Mentorluk-Yonetici-Kitapcigi',
   ad: 'Yönetici Kitapçığı',
   kime: 'Okul müdürü ve müdür yardımcıları için. Rehber ve öğretmen ekranlarına ek olarak okul kurulumu, kişiler, ayarlar ve güvenlik.',
   kapakEkrani: 'y-bugun',
@@ -367,7 +367,7 @@ const yonetici = {
       tur: 'iletisim',
       baslik: 'Destek ve sorumluluklar',
       kisiler: [
-        { konu: 'Teknik destek', kim: 'BK Mentör geliştirici ekibi', nasil: 'Hata kayıtları kendiliğinden toplanır; acil durumda okul yönetimi doğrudan ulaşır.' },
+        { konu: 'Teknik destek', kim: 'Sistemin geliştirici ekibi', nasil: 'Hata kayıtları kendiliğinden toplanır; acil durumda okul yönetimi doğrudan ulaşır.' },
         { konu: 'Hesap ve yetkiler', kim: 'Okul yönetimi', nasil: 'Rol atama, iki adımlı doğrulama sıfırlama, kapalı hesaplar.' },
         { konu: 'Veli kayıtları', kim: 'Sekreterlik', nasil: 'Davet kartı, onaylar ve eşleştirme.' },
         { konu: 'Deneme ve rapor', kim: 'Rehberlik servisi', nasil: 'Deneme yükleme, raporlar, etüt programı.' },
@@ -383,7 +383,7 @@ const yonetici = {
 // ---------------------------------------------------------------- 4. veli
 const veli = {
   id: 'veli',
-  dosya: 'BK-Mentor-Veli-Kitapcigi',
+  dosya: 'Bulus-Kure-Mentorluk-Veli-Kitapcigi',
   ad: 'Veli Kitapçığı',
   kime: 'Velilerimiz için: çocuğunuzun okul gününü, ödevlerini, gelişimini ve öğretmenleriyle iletişimi tek yerden izleyin.',
   kapakEkrani: 'v-panel',
@@ -431,7 +431,7 @@ const veli = {
     {
       tur: 'kartlar',
       baslik: 'Verileriniz nasıl korunuyor?',
-      alt: 'BK Mentör, Kişisel Verilerin Korunması Kanunu’na (KVKK) uygun tasarlandı.',
+      alt: 'Buluş Küre Mentörlük Sistemi, Kişisel Verilerin Korunması Kanunu’na (KVKK) uygun tasarlandı.',
       kartlar: [
         { ikon: '↗', baslik: 'Yalnız kendisiyle kıyaslanır', metin: 'Veli ve öğrenci ekranlarında sınıf sıralaması yoktur. Gelişim, çocuğunuzun kendi önceki sonuçlarına göre gösterilir.' },
         { ikon: '🔒', baslik: 'Yalnız yetkili kişiler görür', metin: 'Çocuğunuzun bilgisini yalnız derslerine giren öğretmenleri, rehberlik servisi ve idare görür. Bu kural veritabanında uygulanır.' },

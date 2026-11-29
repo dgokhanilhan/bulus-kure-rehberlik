@@ -89,7 +89,7 @@ function sahneHtml(s) {
     case 'anaEkran': {
       const adimlar = (l) => `<ol>${l.map((x, i) => `<li class="anim sirali"><span class="no">${i + 1}</span><span>${x}</span></li>`).join('')}</ol>`
       return `${baslik}<div class="ae">
-        <div class="ae-k"><h3>iPhone (Safari)</h3>${adimlar(['<b>buluskurementor.com</b> adresini açın', 'Alttaki <b>Paylaş</b> düğmesine dokunun', '<b>Ana Ekrana Ekle</b>’yi seçin'])}</div>
+        <div class="ae-k"><h3>iPhone (Safari)</h3>${adimlar(['<b>buluskurementor.com</b> adresini açın', '<b>•••</b>, sonra <b>Paylaş</b>’a dokunun', '<b>Ana Ekrana Ekle</b>’yi seçin'])}</div>
         <div class="ae-k"><h3>Android (Chrome)</h3>${adimlar(['<b>buluskurementor.com</b> adresini açın', 'Sağ üstteki <b>⋮</b> menüsüne dokunun', '<b>Ana ekrana ekle</b>’yi seçin'])}</div>
         <div class="ae-q anim">${qrSvg('https://buluskurementor.com', 250)}<b>buluskurementor.com</b></div></div>`
     }

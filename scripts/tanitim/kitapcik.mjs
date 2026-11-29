@@ -93,7 +93,7 @@ function kademe(k) {
 }
 function sayfa(ic, k, s, ek = '') {
   return `<section class="sayfa ${ek}">${ic}
-    <footer><img src="${LOGO}"><span>BK Mentör · ${h(k.ad)}</span><span class="sag">Sürüm ${h(SURUM.surum)} · ${h(TARIH)} · ${s.no}</span></footer></section>`
+    <footer><img src="${LOGO}"><span>Buluş Küre Mentörlük Sistemi · ${h(k.ad)}</span><span class="sag">Sürüm ${h(SURUM.surum)} · ${h(TARIH)} · ${s.no}</span></footer></section>`
 }
 function baslik(s, bolum) {
   return `<header class="bas">
@@ -115,7 +115,7 @@ const T = {
       <div class="kp-sol">
         <img class="kp-logo" src="${LOGO}">
         <div class="kp-okul">Buluş Küre Koleji</div>
-        <h1>BK Mentör</h1>
+        <h1>Buluş Küre<br>Mentörlük Sistemi</h1>
         <div class="kp-ad">${h(k.ad)}</div>
         <p class="kp-kime">${h(k.kime)}</p>
         <div class="kp-alt"><div><b>Sürüm ${h(SURUM.surum)}</b><span>${h(TARIH)}</span></div><div><b>buluskurementor.com</b><span>Bilgisayar · telefon · tablet</span></div></div>
@@ -197,7 +197,7 @@ const T = {
     const adim = (l) => `<ol class="ae">${l.map((x, i) => `<li><span class="no">${i + 1}</span><span class="ae-m">${md(x)}</span></li>`).join('')}</ol>`
     return sayfa(
       `${baslik(s, ctx.bolum)}<div class="ae-g">
-        <div class="ae-k"><h3>iPhone · iPad (Safari)</h3>${adim(['Safari ile **buluskurementor.com** adresini açın.', 'Alttaki **Paylaş** düğmesine dokunun (kare ve yukarı ok).', 'Listeden **Ana Ekrana Ekle**’yi seçin.', 'Sağ üstte **Ekle**’ye dokunun. BK Mentör simgesi ana ekranda.'])}</div>
+        <div class="ae-k"><h3>iPhone · iPad (Safari)</h3>${adim(['Safari ile **buluskurementor.com** adresini açın.', 'Adres çubuğunun yanındaki **•••** düğmesine, sonra **Paylaş**’a dokunun.', 'Listeden **Ana Ekrana Ekle**’yi seçin.', 'Sağ üstte **Ekle**’ye dokunun. Simge ana ekranda.'])}</div>
         <div class="ae-k"><h3>Android (Chrome)</h3>${adim(['Chrome ile **buluskurementor.com** adresini açın.', 'Sağ üstteki **⋮** menüsüne dokunun.', '**Ana ekrana ekle** (ya da **Uygulamayı yükle**) seçin.', '**Ekle**’ye dokunun. Simgeye dokununca uygulama gibi açılır.'])}</div>
         <div class="ae-q">${qrSvg('https://buluskurementor.com', 210)}<b>buluskurementor.com</b><span>Telefonun kamerasıyla okutun</span></div>
       </div>${s.not ? `<div class="not genis">${md(s.not)}</div>` : ''}`,
@@ -282,7 +282,7 @@ h1 { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 46px;
 .kp-sol { position: relative; width: 760px; padding: 80px 0 0 90px }
 .kp-logo { width: 132px; height: 132px; border-radius: 28px; object-fit: cover; box-shadow: 0 10px 30px rgba(0,0,0,.35) }
 .kp-okul { margin-top: 34px; font-size: 22px; letter-spacing: .14em; text-transform: uppercase; color: var(--hl); font-weight: 600 }
-.kapak h1 { font-size: 112px; margin-top: 8px; color: #fff }
+.kapak h1 { font-size: 84px; line-height: 1.02; margin-top: 10px; color: #fff }
 .kp-ad { font-family: 'Fraunces'; font-size: 52px; color: var(--hl); margin-top: 8px }
 .kp-kime { font-size: 25px; line-height: 1.4; color: #c9d3d2; margin: 18px 0 0; max-width: 600px }
 .kp-alt { position: absolute; left: 90px; bottom: 70px; display: flex; gap: 60px }
@@ -401,7 +401,7 @@ function derleKitapcik(k) {
       return f(s, k, { ...ctx, bolum: s.bolumAd })
     })
     .join('\n')
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>BK Mentör · ${h(k.ad)}</title>
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Buluş Küre Mentörlük Sistemi · ${h(k.ad)}</title>
     ${['400', '500', '600', '700'].map((w) => `<link rel="stylesheet" href="${FONT('ibm-plex-sans', w)}">`).join('')}
     <link rel="stylesheet" href="${FONT('fraunces', '600')}"><link rel="stylesheet" href="${FONT('ibm-plex-mono', '400')}">
     <style>${STIL}</style></head><body>${html}</body></html>`

@@ -7,6 +7,7 @@ Yeni sürümde `tanitim/surum.json`'u ve `tanitim/icerik/kitapciklar.mjs` içind
 İlk sürüm, açılış toplantısı için.
 
 - Dört kitapçık: Öğretmen, Rehber öğretmen, Yönetici, Veli (öğrenci ekranları veli kitapçığında).
-- Ortak bölümler: BK Mentör nedir, ilk giriş (davet, şifre, iki adımlı doğrulama, KVKK onayı), telefona ekleme, bildirimler ve hesap ayarları, SSS, kime ulaşırım.
+- Sistemin adı her yerde **Buluş Küre Mentörlük Sistemi**.
+- Ortak bölümler: sistem nedir, ilk giriş (davet, şifre, iki adımlı doğrulama, KVKK onayı), telefona ekleme, bildirimler ve hesap ayarları, SSS, kime ulaşırım.
 - Öne çıkanlar: BK Akıllı Yoklama (PIN ve QR onayı), veli daveti kampanyası (QR kart, WhatsApp), ders programı ve gözetmen çizelgesi indirme, etkinlik günlüğü, rapor merkezi, galeri, bursluluk başvuruları.
 - Veli kitapçığında gizlilik ve güven sayfası.
