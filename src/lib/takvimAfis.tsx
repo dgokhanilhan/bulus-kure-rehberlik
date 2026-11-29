@@ -5,12 +5,13 @@ import regular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff
 import semi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
 import bold from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Bold.woff?url'
 import { acik, ayHaftalari } from './takvim'
+import { yaziTipiAilesi } from './pdfFont'
 
 export { acik, ayHaftalari }
 
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10)
 
-Font.register({ family: 'AfisPlex', fonts: [{ src: regular }, { src: semi, fontWeight: 600 }, { src: bold, fontWeight: 700 }] })
+const yeniAile = yaziTipiAilesi('AfisPlex', [{ src: regular }, { src: semi, fontWeight: 600 }, { src: bold, fontWeight: 700 }])
 Font.registerHyphenationCallback((w) => [w])
 
 export type AfisOge = {
@@ -38,7 +39,7 @@ const UST = 17
 /** Afişte tatil, gri yerine pano için canlı pembe (diğer türlerin renklerinden ayrışır). */
 const TATIL = '#d6336c'
 
-export function TakvimAfisBelgesi({ g: girdi }: { g: AfisGirdi }) {
+export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: string }) {
   const g = { ...girdi, ogeler: girdi.ogeler.map((x) => (x.type === 'tatil' ? { ...x, renk: TATIL } : x)) }
   const tatilGunu = (d: string) => g.ogeler.some((x) => x.type === 'tatil' && x.starts_on <= d && x.ends_on >= d)
   const haftalar = ayHaftalari(g.yil, g.ay)
@@ -49,7 +50,7 @@ export function TakvimAfisBelgesi({ g: girdi }: { g: AfisGirdi }) {
   const haftaH = (gridH - 20) / haftalar.length
   return (
     <Document title={`${AYLAR[g.ay - 1]} ${g.yil} takvimi`} author={g.okul}>
-      <Page size="A4" orientation="landscape" style={{ padding: 24, fontFamily: 'AfisPlex', color: MUREKKEP, backgroundColor: '#fbfaf6' }}>
+      <Page size="A4" orientation="landscape" style={{ padding: 24, fontFamily: aile, color: MUREKKEP, backgroundColor: '#fbfaf6' }}>
         {/* Başlık şeridi */}
         <View
           style={{ height: 74, borderRadius: 12, backgroundColor: KOYU, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, overflow: 'hidden' }}
@@ -194,5 +195,5 @@ export function TakvimAfisBelgesi({ g: girdi }: { g: AfisGirdi }) {
 }
 
 export async function takvimAfisPdf(g: AfisGirdi): Promise<Blob> {
-  return pdf(<TakvimAfisBelgesi g={g} />).toBlob()
+  return pdf(<TakvimAfisBelgesi g={g} aile={yeniAile()} />).toBlob()
 }
