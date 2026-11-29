@@ -43,6 +43,9 @@ import { GenelDenemeler } from '@/components/GenelDenemeler'
 import { AileHedefler, HedefimOzetKart } from '@/components/AileHedefler'
 import { useEtutOgrenci } from '@/lib/etutData'
 import { useAyar } from '@/lib/ayarlar'
+import { ProgramIndir, bugunUzun } from '@/components/ProgramIndir'
+import { programDosyaAdi, sinifGirdisi } from '@/lib/dersProgramiVeri'
+import { useSchoolInfo } from '@/lib/files'
 
 /** Veli birden çok çocuğa bağlı olabilir: aktif öğrenci merkezi (AuthProvider; yalnız ekran seçimi, yetki parent_links'te). */
 export function useMyStudent() {
@@ -421,6 +424,7 @@ export function OkulPage() {
   const contacts = useChildContacts(s?.id)
   const mods = useModules()
   const lim = useAttendanceLimits(s?.id)
+  const okul = useSchoolInfo()
   if (!s) return <Wait loading={loading} sorgular={[students]} />
   const tName = (id: string | null) => contacts.data?.find((c) => c.id === id)?.full_name
   const first = s.full_name.split(' ')[0]!
@@ -478,7 +482,26 @@ export function OkulPage() {
                 )}
               </article>
               <article className="card a" style={{ ['--d' as string]: 2, overflow: 'hidden' }} aria-label="Haftalık ders programı">
-                <h2 style={{ fontSize: 17, padding: '16px 18px 4px' }}>Haftalık ders programı</h2>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '16px 18px 4px' }}>
+                  <h2 style={{ fontSize: 17 }}>Haftalık ders programı</h2>
+                  {nPer > 0 && (
+                    <ProgramIndir
+                      kucuk
+                      dosya={programDosyaAdi(s.class_name ?? 'Sinif')}
+                      girdi={() =>
+                        sinifGirdisi({
+                          okul: okul.data?.name ?? 'Buluş Küre Koleji',
+                          zil: (bells.data ?? []).filter((b) => b.active !== false),
+                          tarih: bugunUzun(),
+                          rozet: true,
+                          sinif: { name: s.class_name ?? '' },
+                          dersler: lessons,
+                          ogretmenAdi: (id) => tName(id) ?? undefined,
+                        })
+                      }
+                    />
+                  )}
+                </div>
                 {nPer ? (
                   <div className="tbl" tabIndex={0} role="region" aria-label="Haftalık ders programı tablosu (yana kaydırılabilir)">
                     <table>

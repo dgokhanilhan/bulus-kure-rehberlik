@@ -33,6 +33,7 @@ import { LimitBars, useAttendanceLimits, useAttendanceWatchlist, LEVEL_INK, gun 
 import { Seg } from '@/components/Indicator'
 import { Icon } from '@/components/Icon'
 import { examTrack } from '@/lib/roles'
+import { ProgramimIndir } from '@/components/ProgramimIndir'
 import {
   BugununKonulari,
   Card,
@@ -492,6 +493,9 @@ function DerslerimCard({ d }: { d: number }) {
       ) : (
         <Empty>{dow > 5 ? 'Bugün ders yok.' : 'Bugün için ders programında dersin yok.'}</Empty>
       )}
+      <div style={{ marginTop: 10 }}>
+        <ProgramimIndir kucuk />
+      </div>
     </Card>
   )
 }

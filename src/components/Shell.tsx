@@ -21,6 +21,7 @@ import { TemaSecici } from './Tema'
 import { AvatarSecici, KisiSimge } from './Avatar'
 import { CevrimdisiKuyruk } from './CevrimdisiKuyruk'
 import { AcilisPenceresi } from './AcilisPenceresi'
+import { ProgramimIndir } from './ProgramimIndir'
 
 function Brand() {
   const info = useSchoolInfo()
@@ -126,6 +127,7 @@ function ProfileMenu() {
           </Link>
           <TemaSecici />
           <AvatarSecici />
+          {(role === 'admin' || role === 'rehber' || role === 'brans') && <ProgramimIndir kucuk menu />}
           {role === 'admin' && (
             <Link
               className="pitem"
