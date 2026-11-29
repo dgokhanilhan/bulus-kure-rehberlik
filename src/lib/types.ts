@@ -57,6 +57,8 @@ export interface ClassRow {
   homeroom_teacher_id: string | null
   /** 0024: pasif sınıf kayıt formunda ve yeni atamalarda seçilemez; kayıtları korunur. */
   active?: boolean
+  /** 0107: yöneticinin sınıfa taktığı serbest ad (ör. "Bestem Hoca"); sınıf adı değişmez. */
+  label?: string | null
 }
 
 export interface Notification {
