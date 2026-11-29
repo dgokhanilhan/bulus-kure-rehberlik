@@ -14,13 +14,15 @@ const ortak = { okul: 'Örnek Okul', zil, tarih: '29 Kasım 2026', rozet: true }
 const S = (class_id: string, weekday: number, period: number, subject: string, teacher_id: string | null = 't1'): ProgramSatiri => ({ class_id, weekday, period, subject, teacher_id })
 
 describe('Ders programı şablonu: öğretmen', () => {
-  it('Kulüp Saati (Pzt 9–10) ve Seçmeli Ders (Per 6–7) notu yalnız dersi olmayan saatlere düşer', () => {
+  it('ortaokul Kulüp (Pzt 9–10) ve Seçmeli (Per 6–7), lise Kulüp (Sal 7–8) notu yalnız dersi olmayan saatlere düşer', () => {
     const g = ogretmenGirdisi({ ...ortak, ad: 'deniz yılmaz', dersler: [S('c1', 1, 9, 'Türkçe'), S('c2', 2, 1, 'Türkçe')], sinifAdi: (id) => ({ c1: '7/A', c2: '6/B' })[id] })
     expect(g.baslik).toBe('Deniz Yılmaz')
     expect(g.notlar).toEqual([
-      { weekday: 1, period: 10, metin: 'Kulüp Saati' },
-      { weekday: 4, period: 6, metin: 'Seçmeli Ders' },
-      { weekday: 4, period: 7, metin: 'Seçmeli Ders' },
+      { weekday: 1, period: 10, metin: 'Ortaokul - Kulüp Saati' },
+      { weekday: 2, period: 7, metin: 'Lise - Kulüp Saati' },
+      { weekday: 2, period: 8, metin: 'Lise - Kulüp Saati' },
+      { weekday: 4, period: 6, metin: 'Ortaokul - Seçmeli Ders' },
+      { weekday: 4, period: 7, metin: 'Ortaokul - Seçmeli Ders' },
     ])
     expect(g.hucreler).toEqual([
       { weekday: 1, period: 9, ders: 'Türkçe', alt: '7/A' },
@@ -40,10 +42,12 @@ describe('Ders programı şablonu: öğretmen', () => {
 })
 
 describe('Ders programı şablonu: sınıf', () => {
-  it('"Seçmeli / Kulüp" dersi Pazartesi Kulüp Saati, Perşembe Seçmeli Ders olarak yazılır; başka günde adı korunur', () => {
+  it('"Seçmeli / Kulüp" dersi ortaokulda Pazartesi Kulüp Saati, Perşembe Seçmeli Ders; lisede Salı Kulüp Saati; başka saatte adı korunur', () => {
     expect(dersAdi('Seçmeli / Kulüp', 1, 9)).toBe('Kulüp Saati')
     expect(dersAdi('Seçmeli / Kulüp', 4, 7)).toBe('Seçmeli Ders')
-    expect(dersAdi('Seçmeli / Kulüp', 2, 7)).toBe('Seçmeli / Kulüp')
+    expect(dersAdi('Seçmeli / Kulüp', 2, 7)).toBe('Kulüp Saati')
+    expect(dersAdi('Seçmeli / Kulüp', 2, 8)).toBe('Kulüp Saati')
+    expect(dersAdi('Seçmeli / Kulüp', 3, 7)).toBe('Seçmeli / Kulüp')
     expect(dersAdi('Matematik', 1, 9)).toBe('Matematik')
   })
 
@@ -63,9 +67,10 @@ describe('Ders programı şablonu: sınıf', () => {
   })
 
   it('değişken saatler tek yerde tanımlı', () => {
-    expect(DEGISKEN_SAATLER.map((d) => [d.weekday, d.periods, d.metin])).toEqual([
-      [1, [9, 10], 'Kulüp Saati'],
-      [4, [6, 7], 'Seçmeli Ders'],
+    expect(DEGISKEN_SAATLER.map((d) => [d.weekday, d.periods, d.ders, d.not])).toEqual([
+      [1, [9, 10], 'Kulüp Saati', 'Ortaokul - Kulüp Saati'],
+      [2, [7, 8], 'Kulüp Saati', 'Lise - Kulüp Saati'],
+      [4, [6, 7], 'Seçmeli Ders', 'Ortaokul - Seçmeli Ders'],
     ])
     expect(degiskenMi('Seçmeli / Kulüp')).toBe(true)
     expect(degiskenMi('Fen Bilimleri')).toBe(false)
