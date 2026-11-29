@@ -6,6 +6,26 @@ export const fold = (s: string) =>
     .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u')
     .replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/i̇/g, 'i')
 
+/**
+ * Ad ve soyadın her kelimesi büyük harfle başlar (Türkçe: "ilkay" → "İlkay", "sena ekin" → "Sena Ekin"). Tamamı büyük
+ * yazılmış kelime ("AYDOĞAN") düzeltilir; içinde bilerek büyük harf olan kelimeye dokunulmaz. Yalnız gösterim içindir.
+ */
+export const adSoyad = (n: string) =>
+  n
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) =>
+      w
+        .split('-')
+        .map((p) => {
+          const r = p.length > 1 && p === p.toLocaleUpperCase('tr') ? p.slice(1).toLocaleLowerCase('tr') : p.slice(1)
+          return p.charAt(0).toLocaleUpperCase('tr') + r
+        })
+        .join('-'),
+    )
+    .join(' ')
+
 export const initials = (n: string) =>
   n.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toLocaleUpperCase('tr')
 

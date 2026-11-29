@@ -117,9 +117,16 @@ export interface Parca {
   teacher_id: string
 }
 /**
- * Oturumu sınıfın o günkü derslerine böler: her bölüm o saatte sınıfta dersi olan öğretmene düşer. Sınırlar zil saatleridir
- * (teneffüs önceki bölüme eklenir). 15 dakikadan kısa örtüşen ders ya da öğretmeni uygun olmayan ders komşu bölüme katılır.
- * Ders bulunamazsa boş liste döner.
+ * İki dersin arasındaki teneffüsün ortası: iki öğretmen ortak teneffüsü eşit paylaşır (10 dk → 5 + 5). Teneffüs tek
+ * sayıysa fazla dakika öndeki öğretmene kalır (15 dk → 8 + 7). Zil saatleri çakışıyorsa sonraki dersin başlangıcı.
+ */
+export const teneffusOrtasi = (oncekiBitis: number, sonrakiBaslangic: number) =>
+  sonrakiBaslangic <= oncekiBitis ? sonrakiBaslangic : oncekiBitis + Math.ceil((sonrakiBaslangic - oncekiBitis) / 2)
+
+/**
+ * Oturumu sınıfın o günkü derslerine böler: her bölüm o saatte sınıfta dersi olan öğretmene düşer. Sınırlar zil
+ * saatlerinden gelir; iki ders arasındaki teneffüs iki bölüme eşit paylaştırılır (teneffusOrtasi). 15 dakikadan kısa
+ * örtüşen ders ya da öğretmeni uygun olmayan ders komşu bölüme katılır. Ders bulunamazsa boş liste döner.
  */
 export function dersParcalari(p: {
   weekday: number
@@ -140,9 +147,10 @@ export function dersParcalari(p: {
     .filter((b) => b.active !== false && overlaps(s, e, toMin(b.starts), toMin(b.ends)))
     .sort((a, b) => toMin(a.starts) - toMin(b.starts))
   if (!hits.length) return []
+  const sinir = (i: number) => Math.min(e, Math.max(s, teneffusOrtasi(toMin(hits[i]!.ends), toMin(hits[i + 1]!.starts))))
   const raw = hits.map((b, i) => {
-    const a = i === 0 ? s : toMin(b.starts)
-    const z = i === hits.length - 1 ? e : toMin(hits[i + 1]!.starts)
+    const a = i === 0 ? s : sinir(i - 1)
+    const z = i === hits.length - 1 ? e : sinir(i)
     const ov = Math.min(e, toMin(b.ends)) - Math.max(s, toMin(b.starts))
     const t = ders.get(b.period)
     return { a, z, ov, t: t && p.uygun(t, a, z) ? t : null }
@@ -173,13 +181,17 @@ export function araliktaDersi(p: { weekday: number; bells: Zil[]; lessons: DersS
   })
 }
 
-/** Paylaşılan hücreye yeni öğretmen eklerken bölme saati: son bölümün içindeki, ortasına en yakın ders başlangıcı; yoksa ortası. */
+/**
+ * Paylaşılan hücreye yeni öğretmen eklerken bölme saati: son bölümün içindeki, ortasına en yakın teneffüsün ortası
+ * (ortak teneffüs iki öğretmene eşit kalır); teneffüs yoksa bölümün ortası.
+ */
 export function bolmeSaati(a: number, b: number, bells: Zil[]): number | null {
   if (b - a < 20) return null
   const mid = (a + b) / 2
-  const cand = bells
-    .filter((x) => x.active !== false)
-    .map((x) => toMin(x.starts))
+  const zil = bells.filter((x) => x.active !== false).sort((x, y) => toMin(x.starts) - toMin(y.starts))
+  const cand = zil
+    .slice(1)
+    .map((x, i) => teneffusOrtasi(toMin(zil[i]!.ends), toMin(x.starts)))
     .filter((t) => t >= a + 10 && t <= b - 10)
     .sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid))[0]
   return cand ?? Math.round(mid / 5) * 5
