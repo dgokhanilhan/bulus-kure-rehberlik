@@ -4,7 +4,8 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { service, signIn, snap, notesOf, sid, ELIF, REHBER_ID, loadDataset, mockLog, mockMode, mockReset } from './helpers'
 import { aiPayload, findForbidden, genVeli, reportData } from '../src/lib/rapor'
-import type { Dataset } from '../src/lib/analiz'
+import type { Dataset, Outcome } from '../src/lib/analiz'
+import { katalogKazanimlari } from '../src/lib/baslik'
 
 let ds: Dataset
 let rehber: SupabaseClient
@@ -89,6 +90,28 @@ describe('ai-veli-raporu', () => {
     expect(sent).not.toContain(ELIF)
     expect(sent).toContain('{AD}') // talimat yer tutucuyu açıklar
     // anahtar istemciye/loga düşmez: sahte sunucu yalnız "Bearer ***" gördüğünü kaydeder
+  })
+
+  it('uygulamanın gönderdiği tam kazanım metni ("…" ile kısaltılmış katalog adının tamamı) kabul edilir', async () => {
+    // Uygulama eski katalogu tam metinle yükler (data.ts → katalogKazanimlari) ve raporda bu metni gönderir. Demo denemeler
+    // "…" ile kısaltılmış kazanımları kullanmadığından yük, katalogdaki gerçek bir kesik kazanımla kurulur.
+    const { data: rows } = await service().from('outcomes').select('code, subject, title, full_text').order('code')
+    const kesik = (rows ?? []).filter((x) => x.full_text && /…$/.test(x.title))
+    const o = kesik.find((x) => x.subject === 'MAT') ?? kesik[0]!
+    const gonderilen = katalogKazanimlari([o as Outcome & { full_text: string }])[0]!
+    expect(gonderilen.fullTitle).toBe(o.full_text!.trim().replace(/\.$/, ''))
+    const ders = ds.subjects.find((s) => s.code === o.subject)!.ad
+    const p = aiPayload(reportData(ds, ELIF, lastExam())!)
+    await mockMode('ok')
+    for (const konu of [gonderilen.fullTitle!, o.full_text!.trim()]) {
+      const tek = { ...p, guvenilirTekrarEdenHatalar: [{ ders, konu, kacDenemedeYanlis: 2, kaynak: 'official' }], buDenemedeYanlisKonular: [{ ders, konu, kaynak: 'official' }] }
+      const r = await invoke(rehber, { student_id: ELIF, payload: tek })
+      expect((r.error as { context?: Response } | null)?.context?.status ?? null, konu).toBeNull()
+      expect(r.data.report.genel).toBeTypeOf('string')
+    }
+    // Katalogda olmayan metin yine reddedilir
+    const uyd = { ...p, guvenilirTekrarEdenHatalar: [{ ders, konu: `${gonderilen.fullTitle} ve uydurulmuş ek`, kacDenemedeYanlis: 2, kaynak: 'official' }], buDenemedeYanlisKonular: [] }
+    expect(((await invoke(rehber, { student_id: ELIF, payload: uyd })).error as { context?: Response })?.context?.status).toBe(400)
   })
 
   it('izinsiz alan ya da bilinmeyen konu içeren veri reddedilir', async () => {
