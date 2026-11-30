@@ -22,6 +22,7 @@ import { AvatarSecici, KisiSimge } from './Avatar'
 import { CevrimdisiKuyruk } from './CevrimdisiKuyruk'
 import { AcilisPenceresi } from './AcilisPenceresi'
 import { ProgramimIndir } from './ProgramimIndir'
+import { BildirimDugmesi, BildirimIzni } from './BildirimIzni'
 
 function Brand() {
   const info = useSchoolInfo()
@@ -56,6 +57,7 @@ export function TopBar() {
     <header className="top">
       <Brand />
       <div className="right">
+        <BildirimDugmesi />
         <Bell open={open} setOpen={setOpen} />
         <ProfileMenu />
       </div>
@@ -452,6 +454,7 @@ export function AppShell() {
         </HataSiniri>
       </main>
       <AcilisPenceresi />
+      <BildirimIzni />
     </div>
   )
 }

@@ -7,6 +7,7 @@ import type { Profile, Role } from '@/lib/types'
 import { roleOf, type SwitchRole } from '@/lib/roles'
 import type { DbRole } from '@/lib/types'
 import { guvenSil } from '@/lib/guvenilirCihaz'
+import { cikistaKapat } from '@/lib/webBildirim'
 
 // Seçili rol (yalnız ekran bağlamı; yetki veritabanında has_role ile). Yenilemede korunur, çıkışta ve yeni girişte silinir.
 const ROLE_KEY = 'bk.rol'
@@ -259,6 +260,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       qc.invalidateQueries({ queryKey: ['me'] })
     },
     signOut: async (scope = 'local') => {
+      // Bu tarayıcıya artık bu kişinin bildirimi gelmesin (ortak bilgisayar); oturum kapanmadan önce silinir
+      await cikistaKapat().catch(() => {})
       clearRoleChoice()
       guvenSil()
       // Bağlantısız kayıt kuyruğu bu cihazda kalmasın (KVKK); şeritte çıkış yapmadan önce gönderilmesi istenir

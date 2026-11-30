@@ -384,6 +384,10 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
+# Web bildirimi göndericisi (0108): veritabanı (pg_net) JWT'siz uyandırır; fonksiyon yalnız kuyruğu boşaltır, yetki taşımaz.
+[functions.bildirim-gonder]
+verify_jwt = false
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 

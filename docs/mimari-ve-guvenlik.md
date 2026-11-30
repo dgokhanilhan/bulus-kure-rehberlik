@@ -52,6 +52,9 @@ Tarayıcı (React)
 - `audit_log`: kim, hangi öğrencinin hangi kaydını ne zaman görüntüledi/değiştirdi (özellikle rehberlik notları ve raporlar).
 - Yedek: haftalık şifreli pg_dump workflow’u hazırlanmıştır; 08.10.2026 incelemesinde gerekli GitHub secret’ları eksik ve son çalışmalar başarısızdır. Yapılandırma ve gerçek geri yükleme testi tamamlanmadan çalışır yedek kabul edilmez. Veritabanı yedeği Storage dosyalarını içermez.
 - Güvenlik başlıkları (CSP, HSTS, X-Frame-Options) Cloudflare `_headers` ile.
+- Web bildirimi ([`bildirim.md`](bildirim.md)): VAPID gizli anahtarı yalnız Edge Function secrets'ta; bildirim metni
+  uçtan uca şifreli (RFC 8291) gider, push servisi içeriği göremez. Abonelik adresleri yalnız bilinen push servislerine
+  izinli (SSRF). Çıkışta cihazın aboneliği silinir.
 - Oturum süreleri sağlayıcı yapılandırmasından doğrulanmalıdır; bu belgede hedef süre yazılması canlıda uygulandığı anlamına gelmez.
 - Canlıda sağlayıcı tarafında oturum zaman sınırı yoktur (2026-11-29 itibarıyla `sessions.timebox` = 0). Süre istemcide uygulanır (`src/lib/guvenilirCihaz.ts`): güvenilmeyen cihazda yönetici 8 saat, "Bu cihaza 30 gün güven" seçilen cihazda son TOTP doğrulamasından 30 gün. Süresi dolan cihaz yalnız kendi oturumunu kapatır. Veritabanı yetkisi (aal2) bundan bağımsızdır.
 - Giriş/kurtarma istekleri sağlayıcının rate limit kurallarına tabidir; canlıda belirli deneme sayısı ve süre için doğrulanmamış kilitleme iddiası kullanılmaz.

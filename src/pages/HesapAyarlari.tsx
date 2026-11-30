@@ -9,6 +9,8 @@ import MfaPage from './MfaPage'
 import { Modal } from '@/components/Modal'
 import { KvkkBasvuruFormu } from '@/components/Kvkk'
 import { TahtaPinKarti } from '@/components/AkilliTahta'
+import { MOBIL } from '@/lib/platform'
+import { BildirimAyarKarti } from '@/components/BildirimIzni'
 import { GUVEN_GUN, guvenKaydet, guvenOku, guvenSil } from '@/lib/guvenilirCihaz'
 export default function HesapAyarlari() {
   const { session, roles, aal, role, mfaAt, signOut } = useAuth(),
@@ -219,6 +221,7 @@ export default function HesapAyarlari() {
           )}
         </section>
       )}
+      {!MOBIL && <BildirimAyarKarti />}
       {(roles.includes('ogretmen') || admin) && <TahtaPinKarti />}
       <section className="card stack" style={{ padding: 20 }}>
         <h2>Şifre değiştir</h2>

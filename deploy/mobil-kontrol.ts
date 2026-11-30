@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { checkDist, htmlRefs } from './dist-kontrol.ts'
 
 /** Mobil pakette bulunmaması gereken yollar (public/'tan kopyalanır, derlemeden sonra silinir). */
-export const MOBIL_DISI = ['engine', '_headers', '_redirects', 'ornek']
+export const MOBIL_DISI = ['engine', '_headers', '_redirects', 'ornek', 'bildirim-sw.js', 'bildirim-rozet.png']
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]))

@@ -25,6 +25,10 @@
 /boot-check.js
   Cache-Control: no-cache, must-revalidate
 
+# Web bildirimi arka plan betiği (0108): güncellemesi hemen alınsın
+/bildirim-sw.js
+  Cache-Control: no-cache, must-revalidate
+
 /assets/*
   Cache-Control: public, max-age=0, must-revalidate
 
