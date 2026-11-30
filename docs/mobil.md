@@ -76,7 +76,9 @@ ilk yüklemeden önce `capacitor.config.ts`, `ios/App/App.xcodeproj` (PRODUCT_BU
 1. **Aşama 2:** paylaşım / dosya indirme (rapor PDF'i: WebView'de `a[download]` çalışmaz → Filesystem + Share),
    derin bağlantılar (davet ve şifre sıfırlama; `buluskurementor.com/.well-known/apple-app-site-association` ve
    `assetlinks.json`), uygulama içi hesap silme, iOS klavye açılınca üst çubuğun kayması (`@capacitor/keyboard`).
-2. **Aşama 3:** anlık bildirim (APNs + FCM; okulun Firebase projesi).
+2. **Aşama 3:** anlık bildirim (APNs + FCM; okulun Firebase projesi). Web sürümünde bildirim hazırdır
+   ([`bildirim.md`](bildirim.md)); `bildirim-sw.js` mobil pakete girmez (`MOBIL_DISI`). Uygulama bildirimi aynı
+   `push_kuyruk` / `bildirim-gonder` akışına ikinci bir gönderim yolu olarak eklenir.
 3. **Aşama 4:** canlı güncelleme (Capawesome, imzalı paket).
 4. **Aşama 5:** mağaza: simge ve açılış görseli, gizlilik etiketleri (App Privacy / Data safety), inceleme hesabı,
    Eğitim kategorisi (Kids değil), reklam ve izleme SDK'sı yok.

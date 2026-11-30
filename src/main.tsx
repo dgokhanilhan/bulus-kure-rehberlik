@@ -10,6 +10,7 @@ import App from './App'
 import { TemaUygulayici } from '@/components/Tema'
 import { initSentry } from '@/lib/sentry'
 import { MOBIL } from '@/lib/platform'
+import { adrestenBildirimiAl } from '@/lib/webBildirim'
 // Yazı tipleri uygulamayla birlikte sunulur (Google'a istek gitmez; yalnız Latin + Türkçe karakter alt kümeleri).
 import '@fontsource/fraunces/latin-500.css'
 import '@fontsource/fraunces/latin-ext-500.css'
@@ -26,6 +27,8 @@ import '@fontsource/ibm-plex-mono/latin-ext-500.css'
 import './styles/app.css'
 
 initSentry()
+// Telefondaki bildirime dokunarak açıldıysa (/?bildirim=…) kimlik saklanır; giriş sonrası ilgili ekran açılır
+adrestenBildirimiAl()
 if (MOBIL) void import('@/lib/mobil').then((m) => m.initMobil())
 
 declare global {
