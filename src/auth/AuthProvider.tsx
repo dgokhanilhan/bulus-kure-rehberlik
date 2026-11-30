@@ -105,14 +105,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return
         }
       }
+      // getUser beklenirken oturum değişmiş olabilir (ör. güven süresi dolduğu için bu cihazda çıkış yapıldı):
+      // eski oturumu geri yazmamak için güncel oturum yeniden okunur.
+      const { data: guncel } = await supabase.auth.getSession()
       try {
         const expected = sessionStorage.getItem(PW_FLAG)
-        if (expected && data.session?.user.id === expected) setNeedPassword(true)
+        if (expected && guncel.session?.user.id === expected) setNeedPassword(true)
         else sessionStorage.removeItem(PW_FLAG)
       } catch {
         /* depolama kapalı */
       }
-      setSession(data.session)
+      setSession(guncel.session)
       setLoaded(true)
     })
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {

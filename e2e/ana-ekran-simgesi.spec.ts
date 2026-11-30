@@ -12,13 +12,13 @@ test('manifest ve ana ekran simgeleri sunuluyor', async ({ page, request }) => {
   expect(res.ok()).toBe(true)
   const manifest = await res.json()
   expect(manifest.name).toBe('Buluş Küre Mentörlük Sistemi')
-  expect(manifest.short_name).toBe('Buluş Küre')
+  expect(manifest.short_name).toBe('Buluş Küre Koleji')
 
   for (const src of [touchUrl!, ...manifest.icons.map((i: { src: string }) => i.src)]) {
     const icon = await request.get(src)
     expect(icon.ok(), src).toBe(true)
     expect(icon.headers()['content-type'], src).toContain('image/png')
   }
-  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Buluş Küre')
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Buluş Küre Koleji')
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content', /^#[0-9a-f]{6}$/)
 })
