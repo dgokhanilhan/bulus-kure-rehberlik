@@ -20,7 +20,7 @@ function pngSize(file: string) {
 describe('ana ekran simgesi', () => {
   it('manifest: resmi ad, kısa ad, tek başına açılış, token renkleri', () => {
     expect(manifest.name).toBe('Buluş Küre Mentörlük Sistemi')
-    expect(manifest.short_name).toBe('Buluş Küre')
+    expect(manifest.short_name).toBe('Buluş Küre Koleji')
     expect(manifest.display).toBe('standalone')
     expect(manifest.start_url).toBe('/')
     expect(manifest.lang).toBe('tr')
