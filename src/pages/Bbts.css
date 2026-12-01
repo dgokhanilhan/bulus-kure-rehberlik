@@ -1,0 +1,69 @@
+/* Branş Başarı Takip Sistemi (BBTS, 0110). Token'lar design/ ile; yükselme primary + ↑, düşüş signal + ↓. */
+.bbts-baslik{font-size:17px;margin:4px 0 10px;font-weight:700}
+.bbts-baslik small{font-size:13px;font-weight:500}
+.bbts-bos{padding:16px;margin:0}
+.bbts-not{font-size:12.5px;margin:10px 0 0;line-height:1.5}
+
+.bbts-denemeler{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.bbts-deneme{padding:12px 14px;display:grid;gap:6px;align-content:start}
+.bbts-deneme-ust{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.bbts-deneme-ad{font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}
+.bbts-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:2px 0 0}
+.bbts-kv div{display:grid;gap:1px}
+.bbts-kv dt{font-size:12px;color:var(--ink-muted)}
+.bbts-kv dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.bbts-karne-durum{font-size:12.5px;display:flex;align-items:center;gap:4px;overflow-wrap:anywhere}
+
+.bbts-dersler{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
+.bbts-ders{padding:14px 16px;display:grid;gap:10px;align-content:start;min-width:0}
+.bbts-ders-ust{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.bbts-ders-ust h3{margin:0;font-size:16px}
+.bbts-ogretmen{margin:2px 0 0;font-size:12.5px;line-height:1.4}
+.bbts-cizgi{flex-shrink:0;overflow:visible}
+.bbts-cizgi path{fill:none;stroke:var(--primary);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.bbts-cizgi circle{fill:var(--primary)}
+.bbts-cizgi-orta{stroke:var(--line-strong);stroke-dasharray:3 3;stroke-width:1}
+.bbts-son{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px}
+.bbts-son b{font-size:26px;font-variant-numeric:tabular-nums;line-height:1}
+.bbts-son .m{font-size:13px}
+
+.bbts-tablo{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.bbts-tablo th,.bbts-tablo td{padding:7px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:top;font-variant-numeric:tabular-nums}
+.bbts-tablo thead th{border-top:0;font-size:12px;font-weight:600;color:var(--ink-muted);padding-top:0}
+.bbts-tablo thead th:nth-child(1){width:42%}
+.bbts-tablo thead th:nth-child(2){width:22%}
+.bbts-tablo thead th:nth-child(4){width:15%}
+.bbts-tablo tbody th{font-weight:500;display:grid;gap:1px;min-width:0}
+.bbts-t-tarih{font-size:12px;color:var(--ink-muted)}
+.bbts-t-ad{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bbts-tablo .chip{font-size:11.5px;padding:2px 7px}
+@media (max-width:480px){
+  .bbts-tablo thead th:nth-child(1){width:34%}
+  .bbts-tablo thead th:nth-child(2){width:22%}
+  .bbts-tablo thead th:nth-child(4){width:14%}
+  .bbts-tablo .chip{font-size:11px;padding:2px 5px;gap:2px}
+}
+.bbts-karne-net{display:block;font-size:11.5px}
+
+.bbts-secim{padding:0;overflow:hidden}
+.bbts-secim summary{cursor:pointer;min-height:48px;display:flex;align-items:center;padding:10px 16px;list-style:none}
+.bbts-secim summary::-webkit-details-marker{display:none}
+.bbts-secim summary::after{content:'▾';margin-left:auto;padding-left:10px;color:var(--ink-muted);transition:transform .2s}
+.bbts-secim[open] summary::after{transform:rotate(180deg)}
+.bbts-hepsi{display:flex;align-items:center;gap:8px;padding:0 16px 8px;font-size:14px;min-height:44px}
+.bbts-secim-liste{list-style:none;margin:0;padding:0 16px 10px}
+.bbts-secim-liste li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0;border-top:1px solid var(--line)}
+.bbts-secim-ad{display:flex;align-items:center;gap:10px;flex:1 1 260px;min-width:0;min-height:44px;cursor:pointer}
+.bbts-secim-ad input{width:20px;height:20px;flex-shrink:0}
+.bbts-secim-ad span{display:grid;gap:2px}
+.bbts-secim-ad small{font-size:12.5px}
+.bbts-secim-liste select{min-height:44px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);padding:0 8px;font:inherit;font-size:14px}
+
+.bbts-yukle{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.bbts-yukle li{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.bbts-yukle li.hata{border-color:var(--signal-line,var(--signal))}
+.bbts-yukle-dosya{overflow-wrap:anywhere;font-size:14px}
+.bbts-yukle-hata{margin:0;color:var(--signal-ink,var(--signal));display:flex;gap:6px;align-items:flex-start;font-size:13.5px}
+.bbts-yukle-not{margin:0;font-size:13px}
+
+@media (prefers-reduced-motion:reduce){.bbts-secim summary::after{transition:none}}

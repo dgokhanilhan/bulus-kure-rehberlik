@@ -45,7 +45,7 @@ export const isFullAccess = (r: Role) => r === 'admin' || r === 'rehber'
 export type PageId =
   | 'bugun' | 'ogrenciler' | 'odevler' | 'takvim' | 'bildirimler' | 'denemeler' | 'siniflar' | 'onaylar' | 'yonetim'
   | 'nobet-takip' | 'panel' | 'ozet' | 'okul' | 'duyurular' | 'iletisim' | 'gorevler' | 'raporlar' | 'gorusmeler' | 'galeri'
-  | 'gozetmen' | 'etut' | 'ogretmenler-odasi' | 'hedefim'
+  | 'gozetmen' | 'etut' | 'ogretmenler-odasi' | 'hedefim' | 'bbts'
 
 export interface NavItem {
   id: PageId
@@ -88,11 +88,13 @@ const FAMILY: NavItem[] = [
 const GOZETMEN: NavItem = { id: 'gozetmen', label: 'Gözetmen Bul', icon: 'search' }
 /** Öğretmenler Odası (0068): yönetici ve bütün öğretmenler; Öğrenciler'in hemen altında. Veli/öğrenci görmez (RLS de kapalı). */
 const ODA: NavItem = { id: 'ogretmenler-odasi', label: 'Öğretmenler Odası', icon: 'cup' }
+/** Branş Başarı Takip Sistemi (0110): yalnız yönetici; Denemeler'in hemen altında. Veri RLS ile de yalnız yöneticiye açık. */
+const BBTS: NavItem = { id: 'bbts', label: 'BBTS', icon: 'spark' }
 
 /** Rol bazlı menü — prototipteki navItems() ile aynı. Yetki ayrıca veritabanında (RLS) zorlanır. */
 function navFor(r: Role): NavItem[] {
   const staff = [...STAFF.slice(0, 2), ODA, ...STAFF.slice(2, 5), RAPORLAR, ...STAFF.slice(5)]
-  if (r === 'admin') return [...staff, ETUT, DUYURULAR, ILETISIM, { id: 'yonetim', label: 'Yönetim', icon: 'pen' }, GOZETMEN, { id: 'onaylar', label: 'Onaylar', icon: 'shield' }]
+  if (r === 'admin') return [...staff.slice(0, 6), BBTS, ...staff.slice(6), ETUT, DUYURULAR, ILETISIM, { id: 'yonetim', label: 'Yönetim', icon: 'pen' }, GOZETMEN, { id: 'onaylar', label: 'Onaylar', icon: 'shield' }]
   if (r === 'rehber') return [...staff, ETUT, DUYURULAR, ILETISIM]
   // Branş öğretmeni Sınıflar'da yalnız derse girdiği şubeleri ve kendi dersini görür (SiniflarPage; öğrenci verisi RLS 0023)
   if (r === 'brans') return [PANEL, STAFF[1]!, ODA, STAFF[2]!, STAFF[3]!, RAPORLAR, STAFF[5]!, ETUT, DUYURULAR, ILETISIM]
@@ -109,6 +111,7 @@ export const MODULE_DEFAULTS: Modules = { lgs: true, yoklama: true, ders_program
 /** Sayfanın bağlı olduğu modüller: hepsi kapalıysa sayfa menüden kalkar. */
 const PAGE_MODULES: Partial<Record<PageId, ModuleId[]>> = {
   denemeler: ['lgs'],
+  bbts: ['lgs'],
   siniflar: ['lgs'],
   odevler: ['odev'],
   galeri: ['galeri'],
