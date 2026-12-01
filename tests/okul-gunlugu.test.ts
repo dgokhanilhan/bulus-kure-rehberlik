@@ -12,6 +12,7 @@ beforeAll(async () => {
   admin = await signInAdminAal2()
   cls8A = (await service().from('classes').select('id').eq('name', '8/A').single()).data!.id
   await service().from('attendance').delete().in('student_id', [ELIF, KEREM]).eq('day', day)
+  await service().from('yoklama_bildirim').delete().in('student_id', [ELIF, KEREM]).eq('day', day)
 })
 
 describe('Yoklama', () => {
@@ -32,10 +33,11 @@ describe('Yoklama', () => {
     expect(await notesOf(veli, before)).toEqual([`Elif Yıldız ${dd} günü okula gelmedi.`])
     expect(await notesOf(await signIn('elif'), before)).toEqual([`Elif Yıldız ${dd} günü okula gelmedi.`])
 
-    // Aynı durum yeniden kaydedilir: yeni bildirim yok; izinliye çevrilir: bildirim yok
+    // Aynı durum yeniden kaydedilir: yeni bildirim yok. İzinliye çevrilir: veliye düzeltme gider (0109)
     await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: ELIF, day, status: 'devamsiz' }, { onConflict: 'student_id,day' })
-    await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: ELIF, day, status: 'izinli' }, { onConflict: 'student_id,day' })
     expect(await notesOf(veli, before)).toHaveLength(1)
+    await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: ELIF, day, status: 'izinli' }, { onConflict: 'student_id,day' })
+    expect(await notesOf(veli, before)).toEqual([`Elif Yıldız ${dd} günü okula gelmedi.`, `Düzeltme: Elif Yıldız ${dd} günü izinli sayıldı.`])
   })
 
   it('veli ve öğrenci yalnız kendi kaydını görür; başka velinin çocuğu görünmez', async () => {
