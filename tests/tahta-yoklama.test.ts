@@ -181,12 +181,37 @@ describe('Pilot sınıfta veli bildirimi', () => {
     ])
   })
 
-  it('pilot dışı sınıfta davranış değişmez: anında bildirim, izinliye çevirmek düzeltme göndermez', async () => {
+  it('pilot dışı sınıf beklemez: anında bildirim; düzeltme de hemen gider (0109)', async () => {
     const veli = await signIn('veliKerem')
     const before = await snap()
     await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: KEREM, day: tomorrow, status: 'devamsiz' }, { onConflict: 'student_id,day' })
-    await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: KEREM, day: tomorrow, status: 'izinli' }, { onConflict: 'student_id,day' })
     expect(await notesOf(veli, before)).toEqual([`Kerem Aydın ${dd(tomorrow)} günü okula gelmedi.`])
+    await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: KEREM, day: tomorrow, status: 'izinli' }, { onConflict: 'student_id,day' })
+    expect(await notesOf(veli, before)).toEqual([
+      `Kerem Aydın ${dd(tomorrow)} günü okula gelmedi.`,
+      `Düzeltme: Kerem Aydın ${dd(tomorrow)} günü izinli sayıldı.`,
+    ])
+  })
+
+  it('pilot dışı: "gelmedi" yazılıp sonra geldi işaretlenince (kayıt silinir) veliye "okuldaydı" gider', async () => {
+    const veli = await signIn('veliKerem')
+    const before = await snap()
+    await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: KEREM, day: today, status: 'devamsiz' }, { onConflict: 'student_id,day' })
+    await admin.from('attendance').delete().eq('student_id', KEREM).eq('day', today)
+    const beklenen = [`Kerem Aydın ${dd(today)} günü okula gelmedi.`, `Düzeltme: Kerem Aydın ${dd(today)} günü okuldaydı.`]
+    expect(await notesOf(veli, before)).toEqual(beklenen)
+    // Geç geldi olarak düzeltilirse o da gider
+    await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: KEREM, day: today, status: 'gec' }, { onConflict: 'student_id,day' })
+    expect((await notesOf(veli, before)).at(-1)).toBe(`Düzeltme: Kerem Aydın ${dd(today)} günü okula geç geldi.`)
+  })
+
+  it('pilot dışı: ilk kayıt izinli/raporlu ya da hiç bildirilmemiş kayıt silinirse bildirim gitmez', async () => {
+    const veli = await signIn('veliKerem')
+    const before = await snap()
+    await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: KEREM, day: yesterday, status: 'raporlu' }, { onConflict: 'student_id,day' })
+    await admin.from('attendance').upsert({ school_id: SCHOOL, student_id: KEREM, day: yesterday, status: 'izinli' }, { onConflict: 'student_id,day' })
+    await admin.from('attendance').delete().eq('student_id', KEREM).eq('day', yesterday)
+    expect(await notesOf(veli, before)).toEqual([])
   })
 
   it('tahta kaldırılınca sınıf pilottan çıkar', async () => {
