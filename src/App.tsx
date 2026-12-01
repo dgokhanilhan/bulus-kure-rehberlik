@@ -32,6 +32,7 @@ const GozetmenPage = lazy(() => import('@/pages/GozetmenPage')) // bağımsız m
 const EtutPage = lazy(() => import('@/pages/EtutPage')) // Cumartesi etütleri (0051)
 const OgretmenlerOdasi = lazy(() => import('@/pages/OgretmenlerOdasi')) // Öğretmenler Odası (0068)
 const DenemelerPage = lazy(() => import('@/pages/DenemelerPage'))
+const BbtsPage = lazy(() => import('@/pages/BbtsPage')) // 0110: Branş Başarı Takip Sistemi, yalnız yönetici
 const SiniflarPage = lazy(() => import('@/pages/SiniflarPage'))
 const HesapAyarlari = lazy(() => import('@/pages/HesapAyarlari'))
 const AyarlarPage = lazy(() => import('@/pages/AyarlarPage'))
@@ -86,6 +87,7 @@ const PAGES: Record<PageId, JSX.Element> = {
   etut: <EtutPage />,
   'ogretmenler-odasi': <OgretmenlerOdasi />,
   hedefim: <HedefimPage />,
+  bbts: <BbtsPage />,
 }
 
 export default function App() {
