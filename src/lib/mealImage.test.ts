@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {bandDay,dateBands,gridDates,mealReadings,monthDays,type MealWord} from './mealImage'
+import {bandDay,dateBands,gridDates,mealReadings,monthDays,ocrDate,type MealWord} from './mealImage'
 const word=(text:string,x:number,y:number,confidence=90):MealWord=>({text,confidence,bbox:{x0:x,y0:y,x1:x+50,y1:y+15}})
 it('ay günlerini hafta içi ve artık yıl sınırlarıyla üretir',()=>{
  expect(monthDays('2026-10')).toHaveLength(22)
@@ -19,6 +19,18 @@ it('tatil bilgisini korur; okunmayan menü boş ve kontrol gerektirir',()=>{
 })
 it('tekrar eden tarih sessizce üzerine yazılmaz',()=>{
  expect(()=>mealReadings([word('1.10.2026',650,10),word('1.10.2026',650,100)],'2026-10',1000,200)).toThrow(/tekrar/)
+})
+it('başında sıfır olan tarih (01.12.2026) aynı gün sayılır',()=>{
+ expect(ocrDate('01.12.2026')).toBe('2026-12-01')
+ expect(ocrDate('1.12.2026')).toBe('2026-12-01')
+ expect(ocrDate(' 07.12.2026,')).toBe('2026-12-07')
+ expect(ocrDate('MERCİMEK')).toBe('')
+ expect(bandDay('01.12.2026','2026-12',1)).toBe('2026-12-01')
+})
+it('aynı yerde iki kez okunan tarih tek gün olur, güveni yüksek okuma kalır',()=>{
+ // İlk okuma "01.12.2026", gri şerit okuması aynı yere "1.12.2026" ekler: Aralık listesinde görülen hata
+ const r=mealReadings([word('01.12.2026',250,10,90),word('1.12.2026',260,18,60),word('TEL',230,40),word('ŞEHRİYE',270,40),word('NOHUT',250,70)],'2026-12',1000,200)
+ expect(r.map(x=>[x.day,x.items,x.review])).toEqual([['2026-12-01','TEL ŞEHRİYE\nNOHUT',false]])
 })
 it('gri tarih şeritlerini bulur; kalın başlık şeridi ve yazı satırları şerit sayılmaz',()=>{
  const w=200,h=200,g=new Array(w*h).fill(230)

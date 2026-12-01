@@ -17,14 +17,27 @@ export function monthDays(month: string): string[] {
   for (let d = first; d.startsWith(month); d = addDays(d, 1)) if (isoDow(d) <= 5) days.push(d)
   return days
 }
+/** OCR kelimesinden tarih: "1.12.2026" ile "01.12.2026" aynı gündür (ISO, ör. 2026-12-01); tarih değilse boş. */
+export function ocrDate(text: string): string {
+  const m = text.replace(/\s/g, '').replace(/^[^0-9]+|[^0-9]+$/g, '').match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
+  return m ? `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}` : ''
+}
 /** Yalnız görselde açıkça okunan tam tarihler kullanılır; eksik tarih veya menü uydurulmaz. */
 export function mealReadings(words: MealWord[], month: string, width: number, height: number): MealReading[] {
   const allowed = new Set(monthDays(month))
-  const anchors = words.flatMap(w => {
-    const m = w.text.replace(/\s/g, '').replace(/^[^0-9]+|[^0-9]+$/g,'').match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
-    if (!m || w.confidence < 20) return []
-    const day = `${m[3]}-${m[2]!.padStart(2,'0')}-${m[1]!.padStart(2,'0')}`
+  const all = words.flatMap(w => {
+    const day = ocrDate(w.text)
+    if (!day || w.confidence < 20) return []
     return allowed.has(day) ? [{ day, word: w, col: isoDow(day) - 1 }] : []
+  })
+  // Aynı tarih aynı yerde iki kez okunduysa (ör. "01.12.2026" hem ilk okumada hem gri şeritte) tek tarih sayılır;
+  // farklı yerlerde okunan aynı tarih gerçek bir çakışmadır.
+  const cx = (w: MealWord) => (w.bbox.x0 + w.bbox.x1) / 2
+  const anchors = all.filter((a, i) => {
+    const twins = all.filter(b => b.day === a.day)
+    if (twins.some(b => Math.abs(cx(b.word) - cx(a.word)) > width / 10 || Math.abs(b.word.bbox.y0 - a.word.bbox.y0) > 45)) return true
+    const best = twins.reduce((x, y) => (y.word.confidence > x.word.confidence ? y : x))
+    return all.indexOf(best) === i
   })
   // Şablonun beş sütunu tarihlerin merkezlerinden bulunur; kenar boşlukları tolere edilir.
   const centers = Array.from({length:5},(_,col) => {
@@ -183,7 +196,7 @@ export async function readMealImage(file: File, month: string, progress: (n:numb
     }
     // Gri şeritteki tarihler ilk okumada kaçabilir: şeritler ayrı, kontrastı açılarak yalnız rakam olarak okunur
     const expected=monthDays(month)
-    if(expected.some(d=>!words.some(w=>w.text.includes(`.${Number(d.slice(5,7))}.${d.slice(0,4)}`)&&w.text.startsWith(String(Number(d.slice(8))))))){
+    if(expected.some(d=>!words.some(w=>ocrDate(w.text)===d))){
       const full=ctx.getImageData(0,0,canvas.width,canvas.height).data
       const gray=new Uint8ClampedArray(canvas.width*canvas.height)
       for(let i=0;i<gray.length;i++)gray[i]=(full[i*4]!*299+full[i*4+1]!*587+full[i*4+2]!*114)/1000
@@ -212,15 +225,16 @@ export async function readMealImage(file: File, month: string, progress: (n:numb
         }
         await worker.setParameters({tessedit_char_whitelist:''})
         for(const g of gridDates(reads,bands.length,month)){
+          // Görseldeki yazım "01.12.2026" olabilir: karşılaştırma gün üzerinden yapılır, aynı tarih ikinci kez eklenmez
+          if(words.some(w=>ocrDate(w.text)===g.day))continue
           const text=`${Number(g.day.slice(8))}.${Number(g.day.slice(5,7))}.${g.day.slice(0,4)}`
-          if(words.some(w=>w.text.replace(/\s/g,'').replace(/^[^0-9]+|[^0-9]+$/g,'')===text))continue
           const band=bands[g.band]!,x=left+cw*g.col,alt=bandBottom(gray,canvas.width,canvas.height,band,x+cw*.1,x+cw*.9)
           // Tarih kelimesi şeridin altına oturur: menü okuması şeritten hemen sonra başlar (y0+16). Bu yoldan gelen gün kontrol ister.
           words.push({text,confidence:g.read?60:40,bbox:{x0:x+cw*.25,x1:x+cw*.75,y0:alt-14,y1:alt}})
         }
       }
     }
-    const dateOf=(text:string)=>{const m=text.replace(/\s/g,'').replace(/^[^0-9]+|[^0-9]+$/g,'').match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);return m?`${m[3]}-${m[2]!.padStart(2,'0')}-${m[1]!.padStart(2,'0')}`:''}
+    const dateOf=ocrDate
     const allowed=new Set(monthDays(month))
     const initial=mealReadings(words,month,canvas.width,canvas.height)
     const ys=words.filter(w=>allowed.has(dateOf(w.text))).map(w=>w.bbox.y0).sort((a,b)=>a-b)

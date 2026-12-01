@@ -40,6 +40,23 @@ test('tarihleri gri şeritte küçük ve eğik görsel (Kasım) okunur; günler 
  await expect(dlg.getByRole('textbox',{name:/^30 Kasım/})).toHaveValue(/EZOGEL.N/i)
 })
 
+test('başında sıfır olan tarihler (01.12.2026) tekrar sayılmaz; Aralık listesi okunur',async({page})=>{
+ test.setTimeout(180_000)
+ await resetAdminMfa();await loginAdmin(page)
+ await page.goto('/yonetim?sekme=yemek')
+ await page.getByLabel('Menü ayı').fill('2026-12')
+ await page.getByRole('button',{name:'Görselden yükle'}).click()
+ const dlg=page.getByRole('dialog',{name:'Aylık yemek listesini görselden yükle'})
+ await dlg.getByLabel('Yemek listesi görseli').setInputFiles('e2e/fixtures/yemek/aralik-2026.jpeg')
+ await dlg.getByRole('button',{name:'Görseli tanı'}).click()
+ await expect(dlg.getByText(/gün okundu/)).toBeVisible({timeout:120_000})
+ await expect(dlg.getByText(/tekrar okun/)).toHaveCount(0)
+ expect(await dlg.getByRole('textbox').count()).toBe(23)
+ await expect(dlg.getByRole('textbox',{name:/^1 Aralık/})).toHaveValue(/ŞEHR.YE/i)
+ await expect(dlg.getByRole('textbox',{name:/^7 Aralık/})).toHaveValue(/MERC.MEK/i)
+ await expect(dlg.getByRole('textbox',{name:/^31 Aralık/})).toHaveValue(/TARHANA/i)
+})
+
 test('öğretmen nöbet ekler, düzenler ve kaldırır; veli menüsünde nöbet yok',async({page})=>{
  const svc=service();const p=await svc.from('profiles').select('id').eq('email',DEMO.matematik[0]).single()
  await svc.from('teacher_duties').delete().eq('teacher_id',p.data!.id)
