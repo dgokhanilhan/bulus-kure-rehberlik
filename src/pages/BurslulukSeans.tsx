@@ -18,6 +18,8 @@ export interface Session {
   location: string | null
   active: boolean
   sort_order: number
+  /** 0111: salonlar [{name, capacity, proctor}] */
+  halls?: { name: string; capacity: number; proctor?: string; note?: string }[]
 }
 export interface Quota {
   id: string
