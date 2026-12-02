@@ -42,6 +42,7 @@ const VeliDavetKayit = lazy(() => import('@/pages/VeliDavetKayit')) // 0103: vel
 const KvkkPage = lazy(() => import('@/pages/KvkkPage'))
 const AcikRizaPage = lazy(() => import('@/pages/AcikRizaPage'))
 const BurslulukBasvuru = lazy(() => import('@/pages/BurslulukBasvuru'))
+const BurslulukGiris = lazy(() => import('@/pages/BurslulukGiris')) // 0111: sınav günü girişi (/bursluluk-giris?k=<kod>), okul görevlisi
 const OgrencilerPage = lazy(() => import('@/pages/OgrencilerPage'))
 const OgrenciPage = lazy(() => import('@/pages/OgrenciPage'))
 const fam = () => import('@/pages/FamilyPages')
@@ -127,6 +128,14 @@ export default function App() {
         </Suspense>
       </>
     )
+  // 0111: düzenleyen kurumun (ör. kurs) başvuru adresi — okul markası yerine kurumun adı ve logosu sayfanın içinde
+  const bursAdres = /^\/bursluluk\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(loc.pathname)?.[1]
+  if (bursAdres)
+    return (
+      <Suspense fallback={<Wait />}>
+        <BurslulukBasvuru page={bursAdres} />
+      </Suspense>
+    )
   if (loc.pathname === '/acik-riza')
     return (
       <>
@@ -187,7 +196,7 @@ function RoleRoutes() {
   analizAyarla({ tekrarEsik: ayarOkuyucu(settings.data).num('analiz.tekrar_esik') })
   if (settings.isLoading) return <Wait />
   // Menü dışında herkese açık yollar da bağlantı denetiminde izinli sayılır
-  const izinli = [...allowed, 'bildirimler', 'hesap-ayarlari', ...(allowed.includes('duyurular') ? ['iletisim'] : []), ...(role === 'admin' ? ['ayarlar', 'etkinlik'] : []), 't']
+  const izinli = [...allowed, 'bildirimler', 'hesap-ayarlari', ...(allowed.includes('duyurular') ? ['iletisim'] : []), ...(role === 'admin' ? ['ayarlar', 'etkinlik'] : []), 't', ...(role === 'admin' || role === 'rehber' || role === 'brans' ? ['bursluluk-giris'] : [])]
   return (
     <IzinliSayfalarCtx.Provider value={izinli}>
     <Routes>
@@ -232,6 +241,17 @@ function RoleRoutes() {
             </Suspense>
           }
         />
+        {/* Bursluluk giriş belgesindeki QR: yetkiyi sunucu denetler (okulun öğretmeni / yöneticisi) */}
+        {(role === 'admin' || role === 'rehber' || role === 'brans') && (
+          <Route
+            path="bursluluk-giris"
+            element={
+              <Suspense fallback={<Wait />}>
+                <BurslulukGiris />
+              </Suspense>
+            }
+          />
+        )}
         {role === 'admin' && (
           <Route
             path="ayarlar"

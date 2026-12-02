@@ -1,5 +1,6 @@
-// Yönetim Merkezi → Bursluluk (Faz G · 0018, Bursluluk 2.0 · 0021): sınav tanımlama, seanslar ve seans × sınıf kontenjanı,
-// başvurular (süz, onayla/reddet, seans/salon, Excel), okul öğrencisinden başvuru, başvuranın düzenleme ayarları.
+// Yönetim Merkezi → Bursluluk (Faz G · 0018, Bursluluk 2.0 · 0021, 3.0 · 0111): sınav tanımlama (düzenleyen kurum, başvuru adresi,
+// form seçenekleri, kurallar, burs baremi, saklama süresi), seanslar ve seans × sınıf kontenjanı, başvurular (süz, onayla/reddet,
+// seans/salon, yedek, WhatsApp hatırlatma, Excel), okul öğrencisinden başvuru; sekmeler: salonlar, sınav günü, sonuçlar, kayıt takibi, rapor, paylaş.
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -10,9 +11,14 @@ import { Modal } from '@/components/Modal'
 import { ConfirmDelete } from '@/components/ConfirmDelete'
 import { Icon } from '@/components/Icon'
 import { useToast } from '@/components/Toast'
+import { Seg } from '@/components/Indicator'
+import { useSchoolInfo } from '@/lib/files'
+import { cleanBarem, csvHucre, logoToDataUrl, pageUrl, type BaremStep } from '@/lib/bursluluk'
+import type { Org } from '@/lib/burslulukPdf'
 import { hm, SessionsPanel, sessionLabel, useSessions, type Session } from './BurslulukSeans'
+import { GunPanel, PaylasPanel, RaporPanel, SalonPanel, SonucPanel, TakipPanel, reminderLink } from './BurslulukAraclar'
 
-interface Exam {
+export interface Exam {
   id: string
   name: string
   exam_date: string
@@ -29,8 +35,24 @@ interface Exam {
   self_edit: boolean
   edit_until: string | null
   edit_fields: string[]
+  org_name: string | null
+  org_logo: string | null
+  org_address: string | null
+  org_phone: string | null
+  page_slug: string | null
+  code_prefix: string
+  marketing_consent: boolean
+  ask_source: boolean
+  waitlist: boolean
+  rules: string | null
+  result_date: string | null
+  results_published: boolean
+  enroll_until: string | null
+  base_rate: number | null
+  barem: BaremStep[] | null
+  retention_months: number
 }
-interface App {
+export interface App {
   id: string
   code: string
   tracking_code: string | null
@@ -43,15 +65,28 @@ interface App {
   parent_name: string
   phone: string
   email: string | null
-  status: 'bekliyor' | 'onaylandi' | 'reddedildi' | 'iptal'
+  status: 'bekliyor' | 'onaylandi' | 'reddedildi' | 'iptal' | 'yedek'
   hall: string | null
   session_time: string | null
   note: string | null
   source: 'form' | 'okul'
   created_at: string
+  marketing_consent: boolean
+  heard_from: string | null
+  waitlisted_at: string | null
+  checked_in_at: string | null
+  score: number | null
+  correct: number | null
+  wrong: number | null
+  blank: number | null
+  rate: number | null
+  rate_manual: boolean
+  followup: 'aranacak' | 'arandi' | 'gorusme' | 'kayit' | 'vazgecti' | null
+  followup_note: string | null
+  enrolled_student_id: string | null
 }
-const ST_TR = { bekliyor: 'Bekliyor', onaylandi: 'Onaylandı', reddedildi: 'Reddedildi', iptal: 'İptal' } as const
-const ST_CHIP = { bekliyor: 'gold', onaylandi: 'up', reddedildi: 'down', iptal: 'n' } as const
+const ST_TR = { bekliyor: 'Bekliyor', onaylandi: 'Onaylandı', yedek: 'Yedek', reddedildi: 'Reddedildi', iptal: 'İptal' } as const
+const ST_CHIP = { bekliyor: 'gold', onaylandi: 'up', yedek: 'gold', reddedildi: 'down', iptal: 'n' } as const
 const EDIT_FIELDS = [['student_name', 'Öğrenci adı'], ['current_school', 'Okulu'], ['grade', 'Sınıfı'], ['parent_name', 'Veli adı'], ['phone', 'Telefon'], ['email', 'E-posta'], ['session', 'Seans']] as const
 const errText = (e: { message?: string } | null) => (e ? (/row-level security/i.test(e.message ?? '') ? 'Bu işlem için yönetici yetkisi gerekir.' : (e.message ?? 'Kaydedilemedi.')) : null)
 
@@ -69,10 +104,7 @@ function useApps(exam: string) {
 /** Excel'in Türkçe sürümünün doğrudan açtığı CSV (UTF-8 BOM, ; ayraç). */
 function exportCsv(exam: Exam, rows: App[], sessions: Session[]) {
   const head = ['Takip kodu', 'Öğrenci', 'Sınıf', 'Okulu', 'Veli', 'Telefon', 'E-posta', 'Sınav günü', 'Seans', 'Saat', 'Salon', 'Durum', 'Başvuru tarihi', 'Kaynak', 'Not', 'Başvuru no']
-  const esc = (v: unknown) => {
-    const s = v == null ? '' : String(v)
-    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-  }
+  const esc = csvHucre
   const lines = rows.map((r) => {
       const ses = sessions.find((x) => x.id === r.session_id)
       return [r.tracking_code, r.student_name, `${r.grade}. sınıf`, r.current_school, r.parent_name, r.phone, r.email,
@@ -98,14 +130,14 @@ export function BurslulukAdmin() {
   const toast = useToast()
   const list = exams.data ?? []
   const cur = list.find((e) => e.id === sel) ?? list[0]
-  const link = `${window.location.origin}/bursluluk`
+  const link = pageUrl(window.location.origin, cur?.page_slug ?? null)
 
   return (
     <>
       <div className="card a" style={{ padding: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <Icon name="users" size={20} />
         <span style={{ flex: 1, fontSize: 14, minWidth: 220 }}>
-          Başvuru sayfası (giriş gerekmez): <b className="mono">{link}</b>
+          {cur?.org_name ? `${cur.org_name} başvuru sayfası` : 'Başvuru sayfası'} (giriş gerekmez): <b className="mono">{link}</b>
         </span>
         <button className="btn sm" onClick={() => navigator.clipboard?.writeText(link).then(() => toast('Bağlantı kopyalandı'))}>
           Bağlantıyı kopyala
@@ -166,6 +198,11 @@ function ExamPanel({ e, onEdit, onDelete }: { e: Exam; onEdit: () => void; onDel
   const [draft, setDraft] = useState<Record<string, { hall: string; session_time: string }>>({})
   const [addStu, setAddStu] = useState('')
   const [addSes, setAddSes] = useState('')
+  const [tab, setTab] = useState<'basvuru' | 'salon' | 'gun' | 'sonuc' | 'takip' | 'rapor' | 'paylas'>('basvuru')
+  const info = useSchoolInfo()
+  const org: Org = e.org_name
+    ? { name: e.org_name, logo: e.org_logo, address: e.org_address, phone: e.org_phone }
+    : { name: info.data?.name ?? 'Buluş Küre Koleji', logo: null, address: null, phone: null, school: true }
   const days = [...new Set(sessions.map((x) => x.session_date))]
   const sesOf = (r: App) => sessions.find((x) => x.id === r.session_id)
   const all = apps.data ?? []
@@ -255,8 +292,33 @@ function ExamPanel({ e, onEdit, onDelete }: { e: Exam; onEdit: () => void; onDel
           <button type="button" role="switch" aria-checked={e.applications_open} className={`btn sm ${e.applications_open ? 'pri' : ''}`} onClick={() => toggle('applications_open')}>
             {e.applications_open ? 'Başvuru açık' : 'Başvuru kapalı'}
           </button>
+          {all.some((r) => r.status === 'yedek') && <span className="chip gold">Yedek {all.filter((r) => r.status === 'yedek').length}</span>}
+          {e.org_name && <span className="chip n">{e.org_name} adına</span>}
         </div>
       </section>
+      <Seg
+        className="a"
+        label="Sınav bölümleri"
+        value={tab}
+        onChange={setTab}
+        options={[
+          ['basvuru', 'Başvurular'],
+          ['salon', 'Salonlar'],
+          ['gun', 'Sınav günü'],
+          ['sonuc', 'Sonuçlar'],
+          ['takip', 'Kayıt takibi'],
+          ['rapor', 'Rapor'],
+          ['paylas', 'Paylaş'],
+        ]}
+      />
+      {tab === 'salon' && <SalonPanel e={e} apps={all} sessions={sessions} org={org} />}
+      {tab === 'gun' && <GunPanel e={e} apps={all} sessions={sessions} />}
+      {tab === 'sonuc' && <SonucPanel e={e} apps={all} />}
+      {tab === 'takip' && <TakipPanel e={e} apps={all} org={org} />}
+      {tab === 'rapor' && <RaporPanel e={e} apps={all} />}
+      {tab === 'paylas' && <PaylasPanel e={e} sessions={sessions} org={org} />}
+      {tab === 'basvuru' && (
+      <>
       <SessionsPanel exam={e} grades={e.grades} apps={all} />
       <div className="kv a" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div className="btns" style={{ alignItems: 'flex-end' }}>
@@ -329,22 +391,31 @@ function ExamPanel({ e, onEdit, onDelete }: { e: Exam; onEdit: () => void; onDel
                   const d = draft[r.id] ?? { hall: r.hall ?? '', session_time: r.session_time?.slice(0, 5) ?? '' }
                   return (
                     <tr key={r.id} data-testid="application-row">
-                      <td>
+                      <td style={{ minWidth: 150 }}>
                         <b>{r.student_name}</b>
                         <span className="m" style={{ display: 'block', fontSize: 12 }}>
                           {r.grade}. sınıf{r.current_school ? ` · ${r.current_school}` : ''} · <span className="mono">{r.tracking_code ?? r.code}</span>
                           {r.source === 'okul' ? ' · okul öğrencisi' : ''}
                         </span>
                       </td>
-                      <td style={{ fontSize: 13 }}>
+                      <td style={{ fontSize: 13, minWidth: 140 }}>
                         {r.parent_name}
                         <span className="m" style={{ display: 'block', fontSize: 12 }}>
-                          {r.phone}
+                          <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`} style={{ whiteSpace: 'nowrap', color: 'inherit' }}>
+                            {r.phone}
+                          </a>
                           {r.email ? ` · ${r.email}` : ''}
                         </span>
                       </td>
                       <td>
-                        <span className={`chip ${ST_CHIP[r.status]}`}>{ST_TR[r.status]}</span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                          <span className={`chip ${ST_CHIP[r.status]}`} style={{ whiteSpace: 'nowrap' }}>{ST_TR[r.status]}</span>
+                          {r.checked_in_at && (
+                            <span className="chip up" style={{ whiteSpace: 'nowrap' }}>
+                              <Icon name="check" size={12} stroke={2.4} /> Sınava girdi
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td>
                         <label className="field" style={{ minWidth: 190, marginBottom: 4 }}>
@@ -374,7 +445,7 @@ function ExamPanel({ e, onEdit, onDelete }: { e: Exam; onEdit: () => void; onDel
                         </div>
                       </td>
                       <td>
-                        <div className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
                           {r.status !== 'onaylandi' && (
                             <button className="btn sm" onClick={() => setStatus(r, 'onaylandi')} aria-label={`${r.student_name} onayla`}>
                               <Icon name="check" size={15} /> Onayla
@@ -384,6 +455,11 @@ function ExamPanel({ e, onEdit, onDelete }: { e: Exam; onEdit: () => void; onDel
                             <button className="btn sm" onClick={() => setStatus(r, 'reddedildi')} aria-label={`${r.student_name} reddet`}>
                               <Icon name="x" size={15} /> Reddet
                             </button>
+                          )}
+                          {(r.status === 'bekliyor' || r.status === 'onaylandi') && (
+                            <a className="btn sm" href={reminderLink(e, r, sesOf(r), org)} target="_blank" rel="noreferrer" aria-label={`${r.student_name} velisine WhatsApp hatırlatma`} title="WhatsApp hatırlatma">
+                              <Icon name="chat" size={15} /> Hatırlat
+                            </a>
                           )}
                         </div>
                       </td>
@@ -433,6 +509,8 @@ function ExamPanel({ e, onEdit, onDelete }: { e: Exam; onEdit: () => void; onDel
           Veli bilgileri bağlı veliden alınır; başvuru onaylı açılır. Seans ya da salon atanınca veliye bildirim gider.
         </span>
       </section>
+      </>
+      )}
     </>
   )
 }
@@ -457,9 +535,35 @@ function ExamModal({ e, onClose, onSaved }: { e: Exam | null; onClose: () => voi
     self_edit: e?.self_edit ?? false,
     edit_until: e?.edit_until ?? '',
     edit_fields: e?.edit_fields ?? EDIT_FIELDS.map(([k]) => k as string),
+    other_org: !!e?.org_name,
+    org_name: e?.org_name ?? '',
+    org_logo: e?.org_logo ?? null,
+    org_address: e?.org_address ?? '',
+    org_phone: e?.org_phone ?? '',
+    page_slug: e?.page_slug ?? '',
+    code_prefix: e?.code_prefix ?? 'BK',
+    marketing_consent: e?.marketing_consent ?? true,
+    ask_source: e?.ask_source ?? true,
+    waitlist: e?.waitlist ?? true,
+    rules: e?.rules ?? '',
+    result_date: e?.result_date ?? '',
+    enroll_until: e?.enroll_until ?? '',
+    base_rate: e?.base_rate != null ? String(e.base_rate) : '',
+    barem: (e?.barem ?? []).map((b) => ({ min: String(b.min), rate: String(b.rate) })),
+    retention_months: String(e?.retention_months ?? 6),
   })
   const [err, setErr] = useState<string | null>(null)
-  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: ev.target.value }))
+  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: ev.target.value }))
+  const flag = (k: 'marketing_consent' | 'ask_source' | 'waitlist' | 'other_org') => () => setF((x) => ({ ...x, [k]: !x[k] }))
+  async function pickLogo(file: File | undefined) {
+    if (!file) return
+    try {
+      const d = await logoToDataUrl(file)
+      setF((x) => ({ ...x, org_logo: d }))
+    } catch (x) {
+      setErr((x as Error).message)
+    }
+  }
   async function save() {
     if (f.name.trim().length < 3) return setErr('Sınav adını yaz.')
     if (!f.exam_date || !f.apply_until) return setErr('Sınav tarihi ve son başvuru tarihini seç.')
@@ -467,7 +571,36 @@ function ExamModal({ e, onClose, onSaved }: { e: Exam | null; onClose: () => voi
     if (!f.grades.length) return setErr('En az bir sınıf seviyesi seç.')
     if (f.self_edit && !f.edit_until) return setErr('Düzenleme son tarihini seç.')
     if (f.edit_until && f.edit_until > f.exam_date) return setErr('Düzenleme son tarihi sınav tarihinden sonra olamaz.')
+    if (f.other_org && f.org_name.trim().length < 3) return setErr('Düzenleyen kurumun adını yaz.')
+    const slug = f.other_org ? f.page_slug.trim().toLocaleLowerCase('tr') : ''
+    if (slug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return setErr('Başvuru adresi yalnız küçük harf (Türkçe karakter olmadan), rakam ve tire içerebilir (ör. kure-kurs).')
+    const prefix = f.code_prefix.trim().toLocaleUpperCase('en')
+    if (!/^[A-Z]{2,3}$/.test(prefix)) return setErr('Takip kodu öneki 2–3 harf olmalı (ör. KK).')
+    if (f.result_date && f.result_date < f.exam_date) return setErr('Sonuç tarihi sınav tarihinden önce olamaz.')
+    const base = f.base_rate.trim() === '' ? null : Number(f.base_rate)
+    if (base != null && (!Number.isInteger(base) || base < 0 || base > 100)) return setErr('Taban burs oranı 0 ile 100 arasında tam sayı olmalı.')
+    let barem: BaremStep[]
+    try {
+      barem = cleanBarem(f.barem)
+    } catch (x) {
+      return setErr((x as Error).message)
+    }
     const row = {
+      org_name: f.other_org ? f.org_name.trim() : null,
+      org_logo: f.other_org ? f.org_logo : null,
+      org_address: f.other_org ? f.org_address.trim() || null : null,
+      org_phone: f.other_org ? f.org_phone.trim() || null : null,
+      page_slug: slug || null,
+      code_prefix: prefix,
+      marketing_consent: f.marketing_consent,
+      ask_source: f.ask_source,
+      waitlist: f.waitlist,
+      rules: f.rules.trim() || null,
+      result_date: f.result_date || null,
+      enroll_until: f.enroll_until || null,
+      base_rate: base,
+      barem,
+      retention_months: Number(f.retention_months),
       name: f.name.trim(),
       exam_date: f.exam_date,
       grades: [...f.grades].sort((a, b) => a - b),
@@ -584,11 +717,135 @@ function ExamModal({ e, onClose, onSaved }: { e: Exam | null; onClose: () => voi
           </>
         )}
       </div>
+      <div className="stack" style={{ gap: 10, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+        <Switch on={f.other_org} onClick={flag('other_org')} title="Başka bir kurum adına (ör. kurs)" sub="Başvuru sayfasında, belgelerde ve mesajlarda okul yerine kurumun adı ve logosu görünür; kendi başvuru adresi olur." />
+        {f.other_org && (
+          <>
+            <div className="grid2">
+              <label className="field" htmlFor="sOrg">
+                Düzenleyen kurumun adı
+                <input id="sOrg" value={f.org_name} onChange={set('org_name')} maxLength={120} placeholder="ör. Küre Özel Öğretim Kursu" />
+              </label>
+              <label className="field" htmlFor="sOrgPhone">
+                Kurum telefonu
+                <input id="sOrgPhone" value={f.org_phone} onChange={set('org_phone')} maxLength={80} placeholder="0378 228 12 22 · 0505 573 27 31" />
+              </label>
+            </div>
+            <label className="field" htmlFor="sOrgAddr">
+              Kurum adresi
+              <input id="sOrgAddr" value={f.org_address} onChange={set('org_address')} maxLength={200} />
+            </label>
+            <div className="btns" style={{ alignItems: 'center' }}>
+              {f.org_logo && <img src={f.org_logo} alt="Kurum logosu" width={56} height={56} style={{ borderRadius: '50%', objectFit: 'contain', background: '#fff' }} />}
+              <label className="btn sm" style={{ cursor: 'pointer' }}>
+                <Icon name="image" size={15} /> {f.org_logo ? 'Logoyu değiştir' : 'Logo yükle'}
+                <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(ev) => pickLogo(ev.target.files?.[0])} />
+              </label>
+              {f.org_logo && (
+                <button type="button" className="btn sm ghost" onClick={() => setF((x) => ({ ...x, org_logo: null }))}>
+                  Logoyu kaldır
+                </button>
+              )}
+            </div>
+            <div className="grid2">
+              <label className="field" htmlFor="sSlug">
+                Başvuru adresi
+                <input id="sSlug" value={f.page_slug} onChange={set('page_slug')} maxLength={40} placeholder="kure-kurs" />
+                <span className="m" style={{ fontSize: 12 }}>
+                  {window.location.origin}/bursluluk/{f.page_slug.trim() || '…'}
+                </span>
+              </label>
+              <label className="field" htmlFor="sPrefix">
+                Takip kodu öneki
+                <input id="sPrefix" value={f.code_prefix} onChange={set('code_prefix')} maxLength={3} placeholder="KK" style={{ textTransform: 'uppercase' }} />
+                <span className="m" style={{ fontSize: 12 }}>
+                  Kodlar {f.code_prefix.trim().toLocaleUpperCase('en') || 'KK'}-XXXX-XXXX biçiminde olur.
+                </span>
+              </label>
+            </div>
+          </>
+        )}
+      </div>
+      <div className="stack" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+        <span className="label">Başvuru formu</span>
+        <Switch on={f.waitlist} onClick={flag('waitlist')} title="Seans dolunca yedek liste" sub="Dolu seansa başvuran yedek sıraya girer; iptal olunca ya da kontenjan artınca sıradaki kendiliğinden alınır." />
+        <Switch on={f.marketing_consent} onClick={flag('marketing_consent')} title="Tanıtım izni sor (isteğe bağlı kutu)" sub="Veli kampanya ve duyuru mesajlarına ayrıca izin verebilir; başvuru buna bağlı değildir." />
+        <Switch on={f.ask_source} onClick={flag('ask_source')} title={'"Bizi nereden duydunuz?" sor'} sub="İsteğe bağlı; raporda hangi duyurunun işe yaradığını gösterir." />
+      </div>
+      <label className="field" htmlFor="sRules">
+        Sınav günü kuralları (giriş belgesinde ve takip sayfasında, her satır bir madde)
+        <textarea id="sRules" rows={3} value={f.rules} onChange={set('rules')} maxLength={2000} placeholder={'Kimlik kartı ya da öğrenci belgesi getirin.\nKurşun kalem ve silgi getirin.'} />
+      </label>
+      <div className="stack" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+        <span className="label">Sonuç ve burs</span>
+        <div className="grid2">
+          <label className="field" htmlFor="sResDate">
+            Sonuç açıklama günü (isteğe bağlı)
+            <input id="sResDate" type="date" value={f.result_date} min={f.exam_date || undefined} onChange={set('result_date')} />
+          </label>
+          <label className="field" htmlFor="sEnroll">
+            Burslu kayıt için son gün (isteğe bağlı)
+            <input id="sEnroll" type="date" value={f.enroll_until} onChange={set('enroll_until')} />
+          </label>
+          <label className="field" htmlFor="sBase">
+            Sınava giren herkese en az burs (%)
+            <input id="sBase" type="number" min={0} max={100} value={f.base_rate} onChange={set('base_rate')} placeholder="ör. 20" />
+          </label>
+          <label className="field" htmlFor="sKeep">
+            Başvurular ne kadar saklansın
+            <select id="sKeep" value={f.retention_months} onChange={set('retention_months')}>
+              {[3, 6, 12, 24].map((m) => (
+                <option key={m} value={m}>
+                  Sınavdan {m} ay sonra silinsin
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <span className="m" style={{ fontSize: 12 }}>
+          Kayıt olan öğrencinin başvurusu silinmez. Silmede başvurunun işlem kaydındaki kişisel bilgiler de silinir.
+        </span>
+        <div className="stack" style={{ gap: 6 }} role="group" aria-label="Burs baremi">
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Burs baremi (puan → oran)</span>
+          {f.barem.map((b, i) => (
+            <div key={i} className="btns" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+              <label className="field" style={{ width: 120 }}>
+                <input aria-label={`Barem ${i + 1} en az puan`} inputMode="decimal" placeholder="En az puan" value={b.min} onChange={(ev) => setF((x) => ({ ...x, barem: x.barem.map((y, j) => (j === i ? { ...y, min: ev.target.value } : y)) }))} />
+              </label>
+              <span className="m">puan ve üstü →</span>
+              <label className="field" style={{ width: 80 }}>
+                <input aria-label={`Barem ${i + 1} burs oranı`} inputMode="numeric" placeholder="%" value={b.rate} onChange={(ev) => setF((x) => ({ ...x, barem: x.barem.map((y, j) => (j === i ? { ...y, rate: ev.target.value } : y)) }))} />
+              </label>
+              <span className="m">%</span>
+              <button type="button" className="btn sm" aria-label={`Barem ${i + 1} kaldır`} onClick={() => setF((x) => ({ ...x, barem: x.barem.filter((_, j) => j !== i) }))}>
+                <Icon name="trash" size={15} />
+              </button>
+            </div>
+          ))}
+          <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setF((x) => ({ ...x, barem: [...x.barem, { min: '', rate: '' }] }))}>
+            <Icon name="plus" size={15} /> Barem satırı ekle
+          </button>
+        </div>
+      </div>
       {err && (
         <div className="err" role="alert">
           {err}
         </div>
       )}
     </Modal>
+  )
+}
+
+function Switch({ on, onClick, title, sub }: { on: boolean; onClick: () => void; title: string; sub: string }) {
+  return (
+    <button type="button" className="check" role="switch" aria-checked={on} onClick={onClick}>
+      <span className={`box ${on ? 'on' : ''}`}>{on && <Icon name="check" size={13} stroke={3} />}</span>
+      <span style={{ flex: 1, fontSize: 14 }}>
+        <b>{title}</b>
+        <span className="m" style={{ display: 'block', fontSize: 12 }}>
+          {sub}
+        </span>
+      </span>
+    </button>
   )
 }
