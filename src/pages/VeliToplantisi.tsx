@@ -18,6 +18,7 @@ import { useSchoolInfo } from '@/lib/files'
 import { useAyar } from '@/lib/ayarlar'
 import { Icon } from '@/components/Icon'
 import { useToast } from '@/components/Toast'
+import { KURUM } from '@/lib/kurum'
 
 /** Gözlem maddeleri (anahtar veritabanında saklanır; metin değişebilir, anahtar değişmemeli). */
 export const GOZLEMLER: [string, string][] = [
@@ -211,7 +212,7 @@ export default function VeliToplantisi({ cls, grade, onBack }: { cls: string; gr
       const { veliToplantiPdfBlob } = await import('@/lib/pdf')
       const rs = hepsi ? A.satirlar : A.satirlar.filter((r) => r.student.id === sid)
       const blob = await veliToplantiPdfBlob({
-        school: info.data?.name ?? 'Buluş Küre Koleji',
+        school: info.data?.name ?? KURUM.ad,
         logo: ayar.bool('rapor.logo'),
         sinif: cls,
         tarih: trD(tarih),

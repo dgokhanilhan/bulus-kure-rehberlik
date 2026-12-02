@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ACIK_RIZA_VERSION } from '@/lib/kvkk'
+import { KURUM } from '@/lib/kurum'
 
 /** Açık rıza metni: aydınlatma metninden ayrı (KVKK Kurulu 2026/347). Onay sürümü kayıtta / ilk girişte saklanır (0057). */
 export default function AcikRizaPage() {
@@ -9,7 +10,7 @@ export default function AcikRizaPage() {
         <span className="label">Sürüm {ACIK_RIZA_VERSION}</span>
         <h1 className="hd">Açık Rıza Metni</h1>
         <p>
-          Veri sorumlusu BARTIN BULUŞ EĞİTİM ÖĞRETİM GIDA İNŞAAT TURİZM TARIM HAYVANCILIK SANAYİ VE TİCARET LİMİTED ŞİRKETİ (Buluş Küre Koleji), Rehberlik &amp; Mentörlük
+          Veri sorumlusu {KURUM.veriSorumlusu} ({KURUM.ad}), Rehberlik &amp; Mentörlük
           uygulamasında kişisel verilerinizi <Link to="/kvkk">Kişisel Verilerin Korunması Hakkında Aydınlatma Metni</Link>’nde açıklandığı şekilde işler. Aşağıdaki
           işlemler 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında açık rızanıza dayanır. Bu metni onaylayarak, aşağıda sayılan işlemlere kendi adınıza ve
           velisi ya da yasal temsilcisi olduğunuz öğrenci adına özgür iradenizle açık rıza verirsiniz.
@@ -55,7 +56,7 @@ export default function AcikRizaPage() {
 
         <h2 className="sec">Rızanın geri alınması</h2>
         <p>
-          Açık rızanızı dilediğiniz zaman <a href="mailto:kurebulus74@gmail.com">kurebulus74@gmail.com</a> adresine ya da veri sorumlusunun adresine başvurarak geri
+          Açık rızanızı dilediğiniz zaman <a href={`mailto:${KURUM.kvkkEposta}`}>{KURUM.kvkkEposta}</a> adresine ya da veri sorumlusunun adresine başvurarak geri
           alabilirsiniz. Geri alma, o tarihe kadar yapılan işlemleri etkilemez. Uygulamanın altyapısı yurt dışındaki sunuculara dayandığından, 3. maddedeki rızanın geri
           alınması halinde uygulama üyeliği sürdürülemeyebilir; okulun diğer bilgilendirme kanalları kullanılmaya devam eder. 2. maddedeki rızanın geri alınması halinde
           raporlar yapay zekâ kullanılmadan hazırlanır.

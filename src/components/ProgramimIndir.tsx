@@ -6,6 +6,7 @@ import { useBellTimes, useClasses } from '@/lib/data'
 import { useSchoolInfo } from '@/lib/files'
 import { ogretmenGirdisi, programDosyaAdi, type ProgramSatiri } from '@/lib/dersProgramiVeri'
 import { ProgramIndir, bugunUzun } from './ProgramIndir'
+import { KURUM } from '@/lib/kurum'
 
 export function useOgretmenProgrami(id?: string | null) {
   return useQuery({
@@ -34,7 +35,7 @@ export function ProgramimIndir({ kucuk, menu }: { kucuk?: boolean; menu?: boolea
       dosya={programDosyaAdi(profile.full_name)}
       girdi={() =>
         ogretmenGirdisi({
-          okul: okul.data?.name ?? 'Buluş Küre Koleji',
+          okul: okul.data?.name ?? KURUM.ad,
           zil: (bells.data ?? []).filter((b) => b.active !== false),
           tarih: bugunUzun(),
           rozet: true,

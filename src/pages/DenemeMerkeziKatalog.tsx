@@ -27,6 +27,7 @@ import { readGeneralFile } from '@/lib/genelEngine'
 import { PDF_OKUMA } from '@/lib/platform'
 import { mapSections, type GenelPack } from '@/lib/genelImport'
 import { outcomeCode, proposeOutcome, type OutcomeProposal } from '@/lib/outcomeMatching'
+import { KURUM } from '@/lib/kurum'
 
 const thisYear = () => Number(academicYear(new Date().toISOString().slice(0, 10)).slice(0, 4))
 const GRADES = [5, 6, 7, 8, 9, 10, 11, 12]
@@ -933,7 +934,7 @@ export function TestLaboratuvari() {
   if (!PDF_OKUMA)
     return (
       <p className="m a" data-testid="mobil-pdf-yok" style={{ fontSize: 14 }}>
-        Karne PDF'i okuma bilgisayardan, buluskurementor.com adresinde yapılır.
+        Karne PDF'i okuma bilgisayardan, {KURUM.alanAdi} adresinde yapılır.
       </p>
     )
   return (
@@ -1060,7 +1061,7 @@ export function KarneDene() {
   if (!PDF_OKUMA)
     return (
       <p className="m a" data-testid="mobil-pdf-yok" style={{ fontSize: 14 }}>
-        Karne PDF'i okuma bilgisayardan, buluskurementor.com adresinde yapılır.
+        Karne PDF'i okuma bilgisayardan, {KURUM.alanAdi} adresinde yapılır.
       </p>
     )
   const d = pack?.detection

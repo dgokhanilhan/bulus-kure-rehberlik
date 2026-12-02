@@ -27,6 +27,7 @@ import {
 } from '@/lib/webBildirim'
 import { Icon } from './Icon'
 import { useToast } from './Toast'
+import { KURUM } from '@/lib/kurum'
 
 // ---------- Durum deposu ----------
 interface Durum {
@@ -260,7 +261,7 @@ function AnaEkranAdimlari() {
       </li>
       <li>
         {h('Ana ekrandaki ', 'Ana ekrandaki ')}
-        <b>Buluş Küre Koleji</b>
+        <b>{KURUM.ekranAdi}</b>
         {h(' simgesinden aç; bildirim izni orada sorulur.', ' simgesinden açın; bildirim izni orada sorulur.')}
       </li>
     </ol>
@@ -313,7 +314,7 @@ export function BildirimYardim({ onKapat }: { onKapat: () => void }) {
               <ol className="bzn-adim">
                 {ios ? (
                   <li>
-                    <b>Ayarlar → Bildirimler → Buluş Küre Koleji</b>
+                    <b>Ayarlar → Bildirimler → {KURUM.ekranAdi}</b>
                     {h('’ye gir ve Bildirimlere İzin Ver’i aç.', '’ye girin ve Bildirimlere İzin Ver’i açın.')}
                   </li>
                 ) : (

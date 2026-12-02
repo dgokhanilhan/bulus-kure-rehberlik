@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { KVKK_VERSION } from '@/lib/kvkk'
+import { KURUM } from '@/lib/kurum'
 
 /** Aydınlatma metni sürümü, üyelik ve ilk giriş teyidiyle birlikte kaydedilir. */
 export default function KvkkPage() {
@@ -8,8 +9,8 @@ export default function KvkkPage() {
       <article className="card a" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <span className="label">Sürüm {KVKK_VERSION}</span>
         <h1 className="hd">Kişisel Verilerin Korunması Hakkında Aydınlatma Metni</h1>
-        <p>Bu metin, Buluş Küre Koleji’nin veri sorumlusu BARTIN BULUŞ EĞİTİM ÖĞRETİM GIDA İNŞAAT TURİZM TARIM HAYVANCILIK SANAYİ VE TİCARET LİMİTED ŞİRKETİ tarafından Rehberlik &amp; Mentörlük uygulamasında işlenen kişisel veriler hakkında 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında bilgilendirme amacıyla hazırlanmıştır.</p>
-        <p>Veri sorumlusu adresi: MERKEZ MEVKİİ MERKEZZ KÜME EVLER BULUŞ EĞİTİM NO: 2/1 İÇ KAPI NO: 1 TUZCULAR KÖYÜ MERKEZ/BARTIN.</p>
+        <p>Bu metin, {KURUM.adIyelik} veri sorumlusu {KURUM.veriSorumlusu} tarafından Rehberlik &amp; Mentörlük uygulamasında işlenen kişisel veriler hakkında 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında bilgilendirme amacıyla hazırlanmıştır.</p>
+        <p>Veri sorumlusu adresi: {KURUM.veriSorumlusuAdres}.</p>
         <h2 className="sec">İşlenen Veriler ve Toplama Yöntemleri</h2>
         <p>Uygulamaya üyelik ve kullanım kapsamında temel olarak ad, soyad ve e-posta adresi işlenmektedir. Telefon numarası zorunlu değildir ve mevcut üyelik sürecinde talep edilmemektedir.</p>
         <p>Öğrenci hesapları, okul tarafından oluşturulmuş ilgili öğrenci profiliyle eşleştirilebilir. Bu kapsamda öğrencinin deneme ve sınav sonuçları, doğru, yanlış, boş, net ve puan bilgileri ile ders, konu ve kazanım bazlı akademik analizleri uygulamada işlenebilir ve yetkili kullanıcılara gösterilebilir.</p>
@@ -33,7 +34,7 @@ export default function KvkkPage() {
         <h2 className="sec">Yeni Özellikler</h2>
         <p>Uygulamaya ileride yeni özellikler eklenebilir. Yeni bir özelliğin mevcut kapsam dışında kişisel veri işlenmesini gerektirmesi halinde kullanıcılar önceden bilgilendirilir; mevzuat gerektiriyorsa ilgili işlem için ayrıca açık rıza alınır.</p>
         <h2 className="sec">Haklarınız</h2>
-        <p>KVKK’nın 11. maddesi kapsamındaki kişisel verilerinize ilişkin bilgi alma, düzeltme, silme ve diğer haklarınıza yönelik başvurularınızı <a href="mailto:kurebulus74@gmail.com">kurebulus74@gmail.com</a> üzerinden veya veri sorumlusunun yukarıdaki adresine, Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ’deki usullere uygun şekilde iletebilirsiniz. E-posta başvurusunda daha önce okulumuza bildirdiğiniz ve sistemimizde kayıtlı adresinizi kullanın. Kimlik doğrulama ve başvuru için gerekli bilgiler talep edilebilir. Başvurular en geç otuz gün içinde sonuçlandırılır.</p>
+        <p>KVKK’nın 11. maddesi kapsamındaki kişisel verilerinize ilişkin bilgi alma, düzeltme, silme ve diğer haklarınıza yönelik başvurularınızı <a href={`mailto:${KURUM.kvkkEposta}`}>{KURUM.kvkkEposta}</a> üzerinden veya veri sorumlusunun yukarıdaki adresine, Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ’deki usullere uygun şekilde iletebilirsiniz. E-posta başvurusunda daha önce okulumuza bildirdiğiniz ve sistemimizde kayıtlı adresinizi kullanın. Kimlik doğrulama ve başvuru için gerekli bilgiler talep edilebilir. Başvurular en geç otuz gün içinde sonuçlandırılır.</p>
         <p className="m" style={{ fontSize: 13 }}>Son güncelleme: 20.10.2026 • Metin sürümü: {KVKK_VERSION}</p>
         <Link className="btn" to="/" style={{ alignSelf: 'flex-start' }}>Geri dön</Link>
       </article>

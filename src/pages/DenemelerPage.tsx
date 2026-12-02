@@ -19,6 +19,7 @@ import { useToast } from '@/components/Toast'
 import { ConfirmDelete } from '@/components/ConfirmDelete'
 import { adBenzerligi, yaklasanOner, type Plan } from '@/lib/yaklasan'
 import { useYaklasanlar, useYaklasanPlan, YaklasanListesi, type YaklasanRow } from './Yaklasan'
+import { KURUM } from '@/lib/kurum'
 
 const TopluRapor = lazy(() => import('./TopluRapor'))
 
@@ -278,7 +279,7 @@ export default function DenemelerPage() {
             <div className="card" data-testid="mobil-pdf-yok" style={{ padding: 16, textAlign: 'center' }}>
               <b>PDF ile deneme yükleme bilgisayardan yapılır</b>
               <p className="m" style={{ fontSize: 14, margin: '6px 0 0' }}>
-                Sonuç PDF'lerini buluskurementor.com adresinden yükleyebilirsin. Excel / CSV ya da elle giriş burada da kullanılabilir.
+                Sonuç PDF'lerini {KURUM.alanAdi} adresinden yükleyebilirsin. Excel / CSV ya da elle giriş burada da kullanılabilir.
               </p>
             </div>
           )}

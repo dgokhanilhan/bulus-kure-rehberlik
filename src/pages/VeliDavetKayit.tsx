@@ -123,6 +123,8 @@ function Form({ kod, b }: { kod: string; b: Extract<Bilgi, { gecerli: true }> })
       email: f.email.trim(),
       password: f.pass,
       options: {
+        // Doğrulama bağlantısı kaydın yapıldığı adrese döner (kolej ya da kurs; izinli adresler Supabase Auth Redirect URLs)
+        emailRedirectTo: `${window.location.origin}/`,
         data: {
           school: SCHOOL_SLUG,
           consent_version: KVKK_VERSION,

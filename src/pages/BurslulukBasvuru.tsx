@@ -13,6 +13,7 @@ import { useSchoolInfo } from '@/lib/files'
 import { Icon } from '@/components/Icon'
 import { Seg } from '@/components/Indicator'
 import { HEARD_FROM, TANITIM_VERSION, checkinUrl, dosyaAdi, icsEvent, indir } from '@/lib/bursluluk'
+import { KURUM } from '@/lib/kurum'
 
 interface OrgInfo {
   name: string
@@ -193,7 +194,7 @@ export default function BurslulukBasvuru({ page = null }: { page?: string | null
       ) : (
         <div className="stack a" style={{ gap: 4 }}>
           <span className="m" style={{ fontWeight: 500 }}>
-            {info.data?.name ?? 'Buluş Küre Koleji'}
+            {info.data?.name ?? KURUM.ad}
           </span>
           <h1 className="hd">Bursluluk sınavı</h1>
         </div>

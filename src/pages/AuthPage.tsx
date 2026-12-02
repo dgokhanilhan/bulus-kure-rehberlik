@@ -8,6 +8,7 @@ import okulLogo from '@/assets/okul-logo.jpg'
 import { useSchoolInfo } from '@/lib/files'
 import { Dropdown, Seg } from '@/components/Indicator'
 import { clearRoleChoice } from '@/auth/AuthProvider'
+import { KURUM } from '@/lib/kurum'
 
 export function AuthLayout({ children }: { children: ReactNode }) {
   const info = useSchoolInfo()
@@ -29,7 +30,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
         <span className="label a" style={{ color: 'var(--on-nav-muted)', position: 'relative' }}>
-          Buluş Küre Koleji
+          {KURUM.ad}
         </span>
         <h1 className="a" style={{ ['--d' as string]: 1 }}>
           {info.data?.altBaslik ?? 'Rehberlik & Mentörlük'}
@@ -43,7 +44,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <div className="a" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <SchoolLogo url={info.data?.logo} />
             <div>
-              <b style={{ fontFamily: 'var(--font-display)', fontSize: 21, display: 'block', lineHeight: 1.1 }}>{info.data?.name ?? 'Buluş Küre Koleji'}</b>
+              <b style={{ fontFamily: 'var(--font-display)', fontSize: 21, display: 'block', lineHeight: 1.1 }}>{info.data?.name ?? KURUM.ad}</b>
               <span className="m" style={{ fontSize: 13 }}>
                 {info.data?.altBaslik ?? 'Rehberlik & Mentörlük'}
               </span>
@@ -299,6 +300,8 @@ function RegisterForm({ onStep, onRegistered }: { onStep: (s: Step) => void; onR
       email: f.email.trim(),
       password: f.pass,
       options: {
+        // Doğrulama bağlantısı kaydın yapıldığı adrese döner (kolej ya da kurs; izinli adresler Supabase Auth Redirect URLs)
+        emailRedirectTo: `${window.location.origin}/`,
         data: {
           school: SCHOOL_SLUG,
           consent_version: KVKK_VERSION,

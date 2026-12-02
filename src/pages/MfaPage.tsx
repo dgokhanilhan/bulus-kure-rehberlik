@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { Icon } from '@/components/Icon'
 import { AuthLayout } from './AuthPage'
 import { GUVEN_GUN, guvenKaydet } from '@/lib/guvenilirCihaz'
+import { KURUM } from '@/lib/kurum'
 
 type State = { k: 'loading' } | { k: 'verify'; factorId: string } | { k: 'enroll'; factorId: string; qr: string; secret: string } | { k: 'error'; msg: string }
 
@@ -25,7 +26,7 @@ async function loadFactor(): Promise<State> {
   if (verified) return { k: 'verify', factorId: verified.id }
   // Yarım kalmış (doğrulanmamış) kurulumları temizle, yenisini başlat.
   for (const f of data.all.filter((f) => f.status !== 'verified')) await supabase.auth.mfa.unenroll({ factorId: f.id })
-  const { data: en, error: enErr } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Buluş Küre', issuer: 'Buluş Küre' })
+  const { data: en, error: enErr } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: KURUM.kisaAd, issuer: KURUM.kisaAd })
   if (enErr) return { k: 'error', msg: 'Kurulum başlatılamadı. Sayfayı yenile.' }
   return { k: 'enroll', factorId: en.id, qr: en.totp.qr_code, secret: en.totp.secret }
 }
@@ -114,7 +115,7 @@ export default function MfaPage({ embedded = false, onCancel }: { embedded?: boo
           <p className="m">
             {st.k === 'enroll'
               ? 'Ekledikten sonra uygulamada görünen 6 haneli kodu yaz.'
-              : `Telefonundaki Authenticator uygulamasında “Buluş Küre” hesabının 6 haneli kodunu yaz.`}
+              : `Telefonundaki Authenticator uygulamasında “${KURUM.kisaAd}” hesabının 6 haneli kodunu yaz.`}
           </p>
           <label className="field" htmlFor="tCode">
             Kod

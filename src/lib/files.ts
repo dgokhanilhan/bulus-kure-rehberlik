@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase, SCHOOL_SLUG } from './supabase'
 import { useSettings } from './data'
+import { KURUM } from './kurum'
 
 export type AttKind = 'message' | 'announcement' | 'homework' | 'submission'
 export interface Attachment {
@@ -136,7 +137,7 @@ export function useSchoolInfo() {
         if (res?.ok) logo = URL.createObjectURL(await res.blob())
       }
       return {
-        name: info.name ?? 'Buluş Küre Koleji',
+        name: info.name ?? KURUM.ad,
         logo,
         altBaslik: info.alt_baslik || 'Rehberlik & Mentörlük',
         slogan: info.slogan ?? 'Her deneme, öğrenciyi biraz daha iyi tanımak için.',

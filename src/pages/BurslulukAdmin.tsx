@@ -17,6 +17,7 @@ import { cleanBarem, csvHucre, logoToDataUrl, pageUrl, type BaremStep } from '@/
 import type { Org } from '@/lib/burslulukPdf'
 import { hm, SessionsPanel, sessionLabel, useSessions, type Session } from './BurslulukSeans'
 import { GunPanel, PaylasPanel, RaporPanel, SalonPanel, SonucPanel, TakipPanel, reminderLink } from './BurslulukAraclar'
+import { KURUM } from '@/lib/kurum'
 
 export interface Exam {
   id: string
@@ -202,7 +203,7 @@ function ExamPanel({ e, onEdit, onDelete }: { e: Exam; onEdit: () => void; onDel
   const info = useSchoolInfo()
   const org: Org = e.org_name
     ? { name: e.org_name, logo: e.org_logo, address: e.org_address, phone: e.org_phone }
-    : { name: info.data?.name ?? 'Buluş Küre Koleji', logo: null, address: null, phone: null, school: true }
+    : { name: info.data?.name ?? KURUM.ad, logo: null, address: null, phone: null, school: true }
   const days = [...new Set(sessions.map((x) => x.session_date))]
   const sesOf = (r: App) => sessions.find((x) => x.id === r.session_id)
   const all = apps.data ?? []

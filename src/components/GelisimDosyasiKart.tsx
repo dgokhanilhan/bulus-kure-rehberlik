@@ -10,6 +10,7 @@ import { fold } from '@/lib/format'
 import { Icon } from './Icon'
 import { Seg } from './Indicator'
 import { useToast } from './Toast'
+import { KURUM } from '@/lib/kurum'
 
 export function GelisimDosyasiKart({ ds, s }: { ds: Dataset; s: Student }) {
   const ayar = useAyar()
@@ -54,7 +55,7 @@ export function GelisimDosyasiKart({ ds, s }: { ds: Dataset; s: Student }) {
     setMesgul('wa')
     try {
       const blob = hazir ?? (await olustur())
-      const r = await whatsappPaylas(blob, dosya, 'Buluş Küre Koleji · gelişim dosyası')
+      const r = await whatsappPaylas(blob, dosya, `${KURUM.ad} · gelişim dosyası`)
       setHazir(r === 'izin' ? blob : null)
       if (r === 'izin') toast('PDF hazır; paylaşmak için "WhatsApp"a yeniden bas.', 'doc')
       if (r === 'indirildi') toast('PDF indirildi; WhatsApp’ta kişiyi seçip dosyayı ekle.', 'doc')

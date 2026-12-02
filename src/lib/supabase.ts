@@ -1,5 +1,6 @@
 import { createClient, type SupportedStorage } from '@supabase/supabase-js'
 import { passwordLinkUser } from './authLink'
+import { KURUM } from './kurum'
 import { MOBIL } from './platform'
 import { sureliFetch } from './sureliFetch'
 
@@ -22,7 +23,7 @@ try {
   /* depolama kapalı: şifre ekranı gösterilmez, kişi "Şifremi unuttum" ile belirleyebilir */
 }
 
-export const SCHOOL_SLUG = import.meta.env.VITE_SCHOOL_SLUG ?? 'bulus-kure'
+export const SCHOOL_SLUG = KURUM.slug
 
 /**
  * Mobil uygulamada oturum (yenileme anahtarı dahil) WebView'in localStorage'ında değil, iOS Keychain / Android Keystore

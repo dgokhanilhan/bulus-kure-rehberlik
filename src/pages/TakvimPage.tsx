@@ -17,6 +17,7 @@ import { TakvimKonuKutusu, TakvimKonuPenceresi } from './Yaklasan'
 import type { ClassRow } from '@/lib/types'
 import { SABLON_BASLIK, takvimTablosuOku, type OkunanSatir } from '@/lib/takvimExcel'
 import { cakisanlar, egitimYili, haftaBantlari, seviyeDegistir, seviyeyeUyar, sinifEtiketi } from '@/lib/takvim'
+import { KURUM } from '@/lib/kurum'
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 const TYPES = Object.keys(EVENT_TR) as EventType[]
@@ -799,7 +800,7 @@ function SinifSecici({ clsOpts, secili, onChange }: { clsOpts: ClassRow[]; secil
 
 function useOkulAdi() {
   const q = useQuery({ queryKey: ['school-name'], queryFn: async () => (await supabase.from('schools').select('name').maybeSingle()).data?.name as string | undefined })
-  return q.data || 'Buluş Küre Koleji'
+  return q.data || KURUM.ad
 }
 
 function dosyaIndir(blob: Blob, ad: string) {

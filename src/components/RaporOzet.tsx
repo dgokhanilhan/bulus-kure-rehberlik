@@ -3,6 +3,7 @@
 // Sınıf sıralaması yok: öğrenci yalnız kendi önceki denemeleriyle karşılaştırılır (CLAUDE.md §3).
 import { fmt } from '@/lib/analiz'
 import type { RaporOzet } from '@/lib/rapor'
+import { KURUM } from '@/lib/kurum'
 
 export type OzetMod = 'veli' | 'ogrenci'
 
@@ -73,7 +74,7 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
         <h2>
           {ad} · {deneme}
         </h2>
-        <p>Buluş Küre Koleji · {tarih} · Gelişim özeti</p>
+        <p>{KURUM.ad} · {tarih} · Gelişim özeti</p>
       </header>
       <div className="oz-ust">
         <div className="oz-net">

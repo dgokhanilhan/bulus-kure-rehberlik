@@ -23,6 +23,7 @@ import { CevrimdisiKuyruk } from './CevrimdisiKuyruk'
 import { AcilisPenceresi } from './AcilisPenceresi'
 import { ProgramimIndir } from './ProgramimIndir'
 import { BildirimDugmesi, BildirimIzni } from './BildirimIzni'
+import { KURUM } from '@/lib/kurum'
 
 function Brand() {
   const info = useSchoolInfo()
@@ -31,7 +32,7 @@ function Brand() {
     <div className="brandline">
       <SchoolLogo url={info.data?.logo} />
       <div>
-        <b>{info.data?.name ?? 'Buluş Küre Koleji'}</b>
+        <b>{info.data?.name ?? KURUM.ad}</b>
         <small>{String(settings.data?.['genel.alt_baslik'] ?? 'Rehberlik & Mentörlük')}</small>
       </div>
     </div>

@@ -11,6 +11,7 @@ import type { ProgramGirdisi } from '@/lib/dersProgramiCizim'
 import { bugunUzun } from './ProgramIndir'
 import { Icon } from './Icon'
 import { useToast } from './Toast'
+import { KURUM } from '@/lib/kurum'
 
 type Kim = 'sinif' | 'ogretmen'
 type Tur = 'png' | 'pdf'
@@ -28,7 +29,7 @@ export function ProgramTopluIndir({ classes, profiles }: { classes: ClassRow[]; 
         supabase.from('timetable').select('class_id, weekday, period, subject, teacher_id').order('class_id').order('weekday').order('period').range(a, b),
       )
       const ortak = {
-        okul: info.data?.name ?? 'Buluş Küre Koleji',
+        okul: info.data?.name ?? KURUM.ad,
         zil: (bells.data ?? []).filter((z) => z.active !== false),
         tarih: bugunUzun(),
         rozet: false,

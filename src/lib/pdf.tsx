@@ -9,6 +9,7 @@ import monoMedium from '@ibm/plex-mono/fonts/complete/woff/IBMPlexMono-Medium.wo
 import type { RaporOzet, YolHaritasi } from './rapor'
 import type { GelisimDosyasi } from './gelisimDosyasi'
 import { yaziTipiAilesi } from './pdfFont'
+import { KURUM } from './kurum'
 
 // Her belge yazı tiplerini yeni aile adlarıyla kaydeder (bkz. pdfFont.ts); adlar bağlamla sayfalara ve sayı hücrelerine iner.
 const sansAile = yaziTipiAilesi('Plex', [{ src: sansRegular }, { src: sansSemi, fontWeight: 600 }])
@@ -268,7 +269,7 @@ function OzetSayfa({ d }: { d: PdfVeli }) {
         <View style={s.brandRow}>
           {d.logo !== false && <Image src={logo} style={s.logo} />}
           <View>
-            <Text style={s.brand}>Buluş Küre Koleji</Text>
+            <Text style={s.brand}>{KURUM.ad}</Text>
             <Text style={s.sub}>{ogr ? 'Rehberlik & Mentörlük · Sonuç kartın' : 'Rehberlik & Mentörlük · Gelişim özeti'}</Text>
           </View>
         </View>
@@ -364,14 +365,14 @@ function Report(d: PdfVeli | PdfOgretmen) {
   const V = d.kind === 'veli'
   const baslik = d.baslik || (V ? 'Veli Gelişim Raporu' : 'Öğretmen Bilgilendirme Raporu')
   return (
-    <Document title={`${baslik} · ${d.student} · ${d.exam}`} author="Buluş Küre Koleji" language="tr">
+    <Document title={`${baslik} · ${d.student} · ${d.exam}`} author={KURUM.ad} language="tr">
       {V && d.ozet && <OzetSayfa d={d} />}
       <Sayfa size="A4" style={s.page}>
         <View style={s.head}>
           <View style={s.brandRow}>
             {d.logo !== false && <Image src={logo} style={s.logo} />}
             <View>
-              <Text style={s.brand}>Buluş Küre Koleji</Text>
+              <Text style={s.brand}>{KURUM.ad}</Text>
               <Text style={s.sub}>Rehberlik & Mentörlük · {baslik}</Text>
             </View>
           </View>
@@ -515,13 +516,13 @@ function YolDoc(d: PdfYol) {
   const sik = { lineHeight: 1.3 }
   const tr = [s.tr, { paddingVertical: 2 }]
   return (
-    <Document title={`Konu yol haritası · ${d.student} · ${d.exam}`} author="Buluş Küre Koleji" language="tr">
+    <Document title={`Konu yol haritası · ${d.student} · ${d.exam}`} author={KURUM.ad} language="tr">
       <Sayfa size="A4" style={s.page}>
         <View style={s.head}>
           <View style={s.brandRow}>
             {d.logo !== false && <Image src={logo} style={s.logo} />}
             <View>
-              <Text style={s.brand}>Buluş Küre Koleji</Text>
+              <Text style={s.brand}>{KURUM.ad}</Text>
               <Text style={s.sub}>Rehberlik & Mentörlük · Konu yol haritası</Text>
             </View>
           </View>
@@ -666,13 +667,13 @@ function GelisimDoc(d: PdfGelisim) {
     </View>
   )
   return (
-    <Document title={`Gelişim dosyası · ${d.student}`} author="Buluş Küre Koleji" language="tr">
+    <Document title={`Gelişim dosyası · ${d.student}`} author={KURUM.ad} language="tr">
       <Sayfa size="A4" style={s.page}>
         <View style={s.head}>
           <View style={s.brandRow}>
             {d.logo !== false && <Image src={logo} style={s.logo} />}
             <View>
-              <Text style={s.brand}>Buluş Küre Koleji</Text>
+              <Text style={s.brand}>{KURUM.ad}</Text>
               <Text style={s.sub}>Rehberlik & Mentörlük · Gelişim dosyası</Text>
             </View>
           </View>

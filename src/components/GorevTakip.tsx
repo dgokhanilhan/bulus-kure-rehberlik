@@ -14,6 +14,7 @@ import type { FormOgrenci } from '@/lib/gorevTakipPdf'
 import { SUBJECT_SHORT } from './Tasks'
 import { useToast } from './Toast'
 import { Icon } from './Icon'
+import { KURUM } from '@/lib/kurum'
 
 export interface TakipOgrenci {
   id: string
@@ -89,7 +90,7 @@ export function useOkulAdi() {
     queryKey: ['school-name'],
     queryFn: async () => (await supabase.from('schools').select('name').maybeSingle()).data?.name as string | undefined,
   })
-  return q.data || 'Buluş Küre Koleji'
+  return q.data || KURUM.ad
 }
 
 export function dosyaIndir(blob: Blob, ad: string) {

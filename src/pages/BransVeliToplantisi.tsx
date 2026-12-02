@@ -30,6 +30,7 @@ import { useSchoolInfo } from '@/lib/files'
 import { useAyar } from '@/lib/ayarlar'
 import { Icon } from '@/components/Icon'
 import { useToast } from '@/components/Toast'
+import { KURUM } from '@/lib/kurum'
 
 interface BransForm {
   student_id: string
@@ -166,7 +167,7 @@ export default function BransVeliToplantisi({ cls, grade, onBack }: { cls: strin
       const rs = hepsi ? sinif : sinif.filter((s) => s.id === sid)
       const soru = (q: Soru) => ({ k: q.k, metin: q.metin, ...(q.tur === 'secim' ? { secenekler: q.secenekler.map(([a, b]) => [a, b] as [string, string]) } : {}) })
       const blob = await bransToplantiPdfBlob({
-        school: info.data?.name ?? 'Buluş Küre Koleji',
+        school: info.data?.name ?? KURUM.ad,
         logo: ayar.bool('rapor.logo'),
         sinif: cls,
         tarih: trD(tarih),
