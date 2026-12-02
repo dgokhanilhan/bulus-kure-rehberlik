@@ -530,3 +530,73 @@ export function PendingPage() {
     </main>
   )
 }
+
+/** Başka kurumun hesabıyla giriş (ör. kurs hesabıyla kolej adresi): hiçbir ekran açılmaz; kişi kendi kurumunun adresine yönlendirilir. */
+export function KurumUyariPage() {
+  const { yanlisKurum, session, signOut } = useAuth()
+  const toast = useToast()
+  const marka = yanlisKurum?.marka ?? null
+  return (
+    <main className="view enter" style={{ maxWidth: 640, margin: '0 auto', width: '100%' }}>
+      <section className="card a" style={{ padding: 36, display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'flex-start' }}>
+        <span
+          className="floaty"
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: 18,
+            background: 'var(--highlight)',
+            color: 'var(--ink-fixed)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="warn" size={30} />
+        </span>
+        <h1 className="hd">Bu hesap başka bir kuruma kayıtlı</h1>
+        <p className="m">
+          Bu adres {KURUM.ad} içindir.{' '}
+          {marka ? (
+            <>
+              Hesabın şu kuruma kayıtlı: <b>{marka.ad}</b>. Kendi kurumunun adresinden giriş yap: <b>{marka.alanAdi}</b>
+            </>
+          ) : (
+            'Kendi kurumunun adresinden giriş yap.'
+          )}
+        </p>
+        <p className="m">İki kurumda da çalışıyorsan, {KURUM.ad} için ayrı bir e-posta adresiyle kaydolman gerekir.</p>
+        <div className="card" style={{ padding: '14px 16px', width: '100%' }}>
+          <div className="kv">
+            <span className="m">E-posta</span>
+            <b>{session?.user.email}</b>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {marka && (
+            <button
+              className="btn pri"
+              onClick={async () => {
+                await signOut()
+                window.location.assign(`https://${marka.alanAdi}/`)
+              }}
+            >
+              <Icon name="right" size={18} />
+              {marka.alanAdi} adresine git
+            </button>
+          )}
+          <button
+            className="btn"
+            onClick={async () => {
+              await signOut()
+              toast('Çıkış yapıldı', 'out')
+            }}
+          >
+            <Icon name="out" size={18} />
+            Çıkış yap
+          </button>
+        </div>
+      </section>
+    </main>
+  )
+}

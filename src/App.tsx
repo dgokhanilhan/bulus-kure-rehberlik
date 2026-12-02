@@ -5,7 +5,7 @@ import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { gateOf, useAuth } from '@/auth/AuthProvider'
 import { navItems, type PageId } from '@/lib/roles'
-import { AppShell, PendingPage, TopBar } from '@/components/Shell'
+import { AppShell, KurumUyariPage, PendingPage, TopBar } from '@/components/Shell'
 import AuthPage from '@/pages/AuthPage'
 import MfaPage from '@/pages/MfaPage'
 import { ConsentPage, RolePickPage, SetPasswordPage, StudentPickPage } from '@/pages/HesapPages'
@@ -173,6 +173,7 @@ export default function App() {
         </main>
       )}
       {gate === 'login' && <AuthPage />}
+      {gate === 'kurum' && <KurumUyariPage />}
       {gate === 'password' && <SetPasswordPage />}
       {gate === 'consent' && <ConsentPage />}
       {gate === 'mfa' && <MfaPage />}

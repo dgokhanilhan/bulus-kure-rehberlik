@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { ACIK_RIZA_VERSION } from '@/lib/kvkk'
 import type { Session } from '@supabase/supabase-js'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { PW_FLAG, supabase } from '@/lib/supabase'
+import { PW_FLAG, SCHOOL_SLUG, supabase } from '@/lib/supabase'
+import { kurumUyusmazligi, type KurumMarka } from '@/lib/kurumMarka'
 import type { Profile, Role } from '@/lib/types'
 import { roleOf, type SwitchRole } from '@/lib/roles'
 import type { DbRole } from '@/lib/types'
@@ -73,6 +74,8 @@ interface AuthState {
   mfaAt: number | null
   /** Okul ayarıyla öğretmene de iki adımlı doğrulama zorunlu (yöneticide her zaman) */
   mfaRequired?: boolean
+  /** Hesap başka bir kurumun hesabı (ör. kurs hesabıyla kolej adresinden giriş): uyarı ekranı, hiçbir ekran açılmaz. */
+  yanlisKurum: { slug: string; marka: KurumMarka | null } | null
   /** Davet/sıfırlama bağlantısıyla gelindi: önce şifre belirlenir. */
   needPassword: boolean
   passwordSet: () => void
@@ -155,12 +158,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     enabled: !!uid,
     staleTime: 30_000,
     queryFn: async () => {
-      const [{ data: profile, error }, { data: aal }, { data: roles }, { data: mfa }] = await Promise.all([
+      const [{ data: profile, error }, { data: aal }, { data: roles }, { data: mfa }, { data: okul }] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', uid!).maybeSingle<Profile>(),
         supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
         supabase.from('profile_roles').select('role').eq('profile_id', uid!),
         // Öğretmenlere iki adımlı doğrulama zorunlu mu (okul ayarı guvenlik.ogretmen_mfa; veritabanı da aynı kuralı uygular)
         supabase.rpc('requires_mfa'),
+        // Hesabın kurumu: onaylı ve (gerekiyorsa) iki adımlı doğrulamalı hesapta okunur (RLS, my_school); öncesinde boş döner
+        supabase.from('schools').select('slug').maybeSingle<{ slug: string }>(),
       ])
       if (error) throw error
       const list = (roles ?? []).map((r) => r.role as DbRole)
@@ -169,7 +174,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         typeof m === 'object' && (m.method === 'totp' || m.method === 'mfa/totp') ? [m.timestamp] : [],
       )
       const mfaAt = totp.length ? Math.max(...totp) * 1000 : null
+      // Okul satırı henüz okunamıyorsa (onay/doğrulama öncesi) kayıtta yazılan kurum (user_metadata.school) kullanılır.
+      // Yalnız ekran kararı: kişi kendi metadata'sını değiştirse de veri yetkisi veritabanında kalır.
+      const meta = session?.user.user_metadata?.school
+      const kurum = okul?.slug ?? (typeof meta === 'string' ? meta : null)
       return {
+        yanlisKurum: kurumUyusmazligi(kurum, SCHOOL_SLUG),
         profile: profile ? { ...profile, roles: list.length ? list : [profile.role] } : null,
         nextAal: aal?.nextLevel === 'aal2' ? ('aal2' as const) : ('aal1' as const),
         aal: (aal?.currentLevel ?? 'aal1') as 'aal1' | 'aal2',
@@ -245,6 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'my-children' })
       setPicked({ uid, role: r })
     },
+    yanlisKurum: me.data?.yanlisKurum ?? null,
     aal: me.data?.aal ?? null,
     nextAal: me.data?.nextAal ?? 'aal1',
     mfaAt: me.data?.mfaAt ?? null,
@@ -280,10 +291,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 /** Oturumun nereye gitmesi gerektiği: tek yerde karar verilir. */
-export type Gate = 'loading' | 'login' | 'password' | 'consent' | 'mfa' | 'pending' | 'rol' | 'cocuk' | 'app'
+export type Gate = 'loading' | 'login' | 'kurum' | 'password' | 'consent' | 'mfa' | 'pending' | 'rol' | 'cocuk' | 'app'
 export function gateOf(a: AuthState): Gate {
   if (!a.ready) return 'loading'
   if (!a.session) return 'login'
+  // Başka kurumun hesabı: KVKK onayı, doğrulama ya da veri ekranı bu adreste açılmaz; doğru adrese yönlendirilir
+  if (a.yanlisKurum) return 'kurum'
   if (a.needPassword) return 'password'
   if (!a.profile) return 'pending' // profil okunamıyorsa hiçbir veri gösterilmez
   if (a.profile.status !== 'approved') return 'pending'
