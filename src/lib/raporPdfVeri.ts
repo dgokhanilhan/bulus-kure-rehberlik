@@ -76,32 +76,4 @@ export function veliPdfVerisi(a: {
 export const veliPdfDosyaAdi = (ad: string, deneme: string) =>
   `Veli-Raporu_${fold(ad).replace(/\s+/g, '-')}_${deneme.replace(/[^\p{L}\d-]+/gu, '-')}.pdf`
 
-/**
- * PDF'i WhatsApp'ta paylaşır: telefonda paylaşım menüsü (dosyayla) açılır, kişi orada seçilir. Dosya paylaşımı
- * desteklenmiyorsa (çoğu masaüstü tarayıcı) PDF indirilir ve WhatsApp açılır; dosya sohbete elle eklenir.
- * Dönüş: 'paylasildi' | 'iptal' | 'indirildi' | 'izin' (tarayıcı kullanıcı dokunuşu istedi; tekrar basılmalı)
- */
-export async function whatsappPaylas(blob: Blob, dosya: string, metin: string): Promise<'paylasildi' | 'iptal' | 'indirildi' | 'izin'> {
-  const file = new File([blob], dosya, { type: 'application/pdf' })
-  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
-  if (nav.share && nav.canShare?.({ files: [file] })) {
-    try {
-      await nav.share({ files: [file], text: metin })
-      return 'paylasildi'
-    } catch (e) {
-      const n = (e as DOMException)?.name
-      if (n === 'AbortError') return 'iptal'
-      if (n === 'NotAllowedError') return 'izin'
-      // başka bir hata: indirme yoluna düş
-    }
-  }
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = dosya
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
-  window.open(`https://wa.me/?text=${encodeURIComponent(metin)}`, '_blank', 'noopener')
-  return 'indirildi'
-}
+export { iosMu, whatsappPaylas } from './paylas'
