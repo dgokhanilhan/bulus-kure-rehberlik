@@ -63,6 +63,15 @@ export const KURUMLAR: Record<string, KurumMarka> = {
   },
 }
 
+/**
+ * Giriş yapan hesap başka bir kurumun hesabıysa o kurum (adı ve adresi biliniyorsa marka, değilse null); hesap bu sitenin
+ * kurumundansa ya da hesabın kurumu okunamıyorsa null. Yalnız ekran uyarısı içindir: veri ayrımı veritabanında (RLS, my_school).
+ */
+export function kurumUyusmazligi(hesap: string | null | undefined, site: string): { slug: string; marka: KurumMarka | null } | null {
+  if (!hesap || hesap === site) return null
+  return { slug: hesap, marka: Object.hasOwn(KURUMLAR, hesap) ? KURUMLAR[hesap]! : null }
+}
+
 /** Bilinmeyen slug derlemeyi düşürür: yanlış kurum adıyla yayın yapılmasın. */
 export function kurumBul(slug: string | undefined): KurumMarka {
   const s = slug || VARSAYILAN_KURUM

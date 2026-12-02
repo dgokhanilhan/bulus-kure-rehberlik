@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { kurumBul, KURUMLAR, VARSAYILAN_KURUM } from '../src/lib/kurumMarka'
+import { kurumBul, KURUMLAR, kurumUyusmazligi, VARSAYILAN_KURUM } from '../src/lib/kurumMarka'
 import { KURUM_SIMGELERI, kurumAlias, kurumBildirimSw, kurumIndexHtml, kurumManifest, kurumMarkasi } from '../deploy/kurum-marka'
 
 const html = readFileSync('index.html', 'utf8')
@@ -80,5 +80,22 @@ describe('kurum markası', () => {
   it('kaynak değişip eşleşme kaybolursa kurs derlemesi düşer (yanlış adla yayın çıkmaz)', () => {
     expect(() => kurumIndexHtml(html.replace('<title>', '<title>X'), kurs)).toThrow(/bulunamadı/)
     expect(() => kurumBildirimSw('showNotification(d.baslik)', kurs)).toThrow(/bulunamadı/)
+  })
+})
+
+describe('Başka kurumun hesabıyla giriş', () => {
+  it('aynı kurum ya da okunamayan kurum uyarı vermez', () => {
+    expect(kurumUyusmazligi('bulus-kure', 'bulus-kure')).toBeNull()
+    expect(kurumUyusmazligi(null, 'kure-kurs')).toBeNull()
+    expect(kurumUyusmazligi(undefined, 'bulus-kure')).toBeNull()
+    expect(kurumUyusmazligi('', 'bulus-kure')).toBeNull()
+  })
+  it('kolej hesabı kurs adresinde, kurs hesabı kolej adresinde uyarı alır', () => {
+    expect(kurumUyusmazligi('bulus-kure', 'kure-kurs')).toEqual({ slug: 'bulus-kure', marka: KURUMLAR['bulus-kure'] })
+    expect(kurumUyusmazligi('kure-kurs', 'bulus-kure')?.marka?.alanAdi).toBe('kurs.buluskurementor.com')
+  })
+  it('listede olmayan kurum adsız uyarı alır', () => {
+    expect(kurumUyusmazligi('baska-okul', 'bulus-kure')).toEqual({ slug: 'baska-okul', marka: null })
+    expect(kurumUyusmazligi('__proto__', 'bulus-kure')).toEqual({ slug: '__proto__', marka: null })
   })
 })
