@@ -44,6 +44,7 @@ import {
   type Uygunluk,
 } from '@/lib/gozetmen'
 import './Gozetmen.css'
+import { KURUM } from '@/lib/kurum'
 
 const TITLES: Record<ExamType, string> = { ortaokul: 'Ortaokul Deneme Sınavı', tyt: 'TYT Denemesi', ayt: 'AYT Denemesi', diger: 'Deneme Sınavı' }
 const newKey = () => Math.random().toString(36).slice(2, 10)
@@ -194,11 +195,11 @@ export default function GozetmenPage() {
           bells={bells.data ?? []}
           lessons={lessons.data ?? []}
           saved={saved.data ?? []}
-          school={school.data?.name ?? 'Buluş Küre Koleji'}
+          school={school.data?.name ?? KURUM.ad}
           gradesOfType={gradesOfType}
         />
       ) : (
-        <GecmisView rows={saved.data ?? []} teachers={teachers} onOpen={openSaved} school={school.data?.name ?? 'Buluş Küre Koleji'} onNew={() => { setForm(null); setTab('plan') }} />
+        <GecmisView rows={saved.data ?? []} teachers={teachers} onOpen={openSaved} school={school.data?.name ?? KURUM.ad} onNew={() => { setForm(null); setTab('plan') }} />
       )}
     </div>
   )

@@ -53,6 +53,7 @@ import { EtutIceAktar } from './EtutIceAktar'
 import { EtutGruplariBolum } from './EtutGruplari'
 import { useEtutGruplari } from '@/lib/etutData'
 import './Etut.css'
+import { KURUM } from '@/lib/kurum'
 
 const kademeOf = (grade?: number | null): Kademe | null => (!grade ? null : grade >= 9 ? 'lise' : grade >= 5 ? 'ortaokul' : null)
 const DURUM_TR: Record<EtutTalep['durum'], string> = { bekliyor: 'Bekliyor', planlandi: 'Programa yerleştirildi', reddedildi: 'Reddedildi', iptal: 'İptal edildi' }
@@ -230,7 +231,7 @@ function PlanView() {
       for (const s of kadOgr) siniflar.set(s.class_name, [...(siniflar.get(s.class_name) ?? []), s.id])
       const kisaAd = (id: string) => (stName.get(id) ?? '').replace(/ \(.*/, '')
       const blob = await etutPdf({
-        school: school.data?.name ?? 'Buluş Küre Koleji',
+        school: school.data?.name ?? KURUM.ad,
         title: `${KADEME_TR[kademe]} · ${new Date(`${tarih}T12:00:00Z`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long', timeZone: 'UTC' })}`,
         durum: gun?.durum === 'yayinda' ? 'Yayında' : 'Taslak',
         saatler: draft!.saatler,

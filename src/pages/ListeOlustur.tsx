@@ -22,6 +22,7 @@ import {
   type ParentContact,
 } from '@/lib/schoolLists'
 import './ListeOlustur.css'
+import { KURUM } from '@/lib/kurum'
 
 const errorText = (e: unknown) =>
   e && typeof e === 'object' && 'message' in e ? String(e.message) : 'İşlem tamamlanamadı. Tekrar dene.'
@@ -126,7 +127,7 @@ export function ListeOlustur() {
         p_count: projected.length,
       })
       if (auth.error) throw auth.error
-      const school = source.data?.school || 'Buluş Küre'
+      const school = source.data?.school || KURUM.kisaAd
       const blob =
         format === 'xlsx'
           ? await (await import('@/lib/listExcel')).listExcel(config, projected, school)

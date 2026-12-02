@@ -46,6 +46,7 @@ import { useAyar } from '@/lib/ayarlar'
 import { ProgramIndir, bugunUzun } from '@/components/ProgramIndir'
 import { programDosyaAdi, sinifGirdisi } from '@/lib/dersProgramiVeri'
 import { useSchoolInfo } from '@/lib/files'
+import { KURUM } from '@/lib/kurum'
 
 /** Veli birden çok çocuğa bağlı olabilir: aktif öğrenci merkezi (AuthProvider; yalnız ekran seçimi, yetki parent_links'te). */
 export function useMyStudent() {
@@ -490,7 +491,7 @@ export function OkulPage() {
                       dosya={programDosyaAdi(s.class_name ?? 'Sinif')}
                       girdi={() =>
                         sinifGirdisi({
-                          okul: okul.data?.name ?? 'Buluş Küre Koleji',
+                          okul: okul.data?.name ?? KURUM.ad,
                           zil: (bells.data ?? []).filter((b) => b.active !== false),
                           tarih: bugunUzun(),
                           rozet: true,

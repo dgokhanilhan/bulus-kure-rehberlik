@@ -11,6 +11,7 @@ import type { Student } from '@/lib/types'
 import { Modal } from './Modal'
 import { Icon } from './Icon'
 import { useToast } from './Toast'
+import { KURUM } from '@/lib/kurum'
 
 export interface LimitItem {
   key: 'donem1' | 'donem2' | 'yillik' | 'toplam'
@@ -195,7 +196,7 @@ function ReportModal({ s, rows, onClose }: { s: Student; rows: Attendance[]; onC
     ['İzinli', c('izinli')],
     ['Geç kalma', c('gec')],
   ] as const
-  const school = info.data?.name ?? 'Buluş Küre Koleji'
+  const school = info.data?.name ?? KURUM.ad
   const ayar = useAyar()
 
   async function pdf() {

@@ -16,6 +16,7 @@ import { trD } from '@/lib/format'
 import { Icon } from '@/components/Icon'
 import { Check, useOpenReport } from '@/components/Report'
 import { useToast } from '@/components/Toast'
+import { KURUM } from '@/lib/kurum'
 
 export interface TopluExam {
   id: string
@@ -165,7 +166,7 @@ export default function TopluRapor({ exam, onClose }: { exam: TopluExam; onClose
     setMesgul(r.s.id + 'wa')
     try {
       const blob = hazir?.sid === r.s.id ? hazir.blob : await pdfOlustur(r)
-      const sonuc = await whatsappPaylas(blob, veliPdfDosyaAdi(r.s.full_name, exam.name), `Buluş Küre Koleji · ${exam.name} gelişim raporu`)
+      const sonuc = await whatsappPaylas(blob, veliPdfDosyaAdi(r.s.full_name, exam.name), `${KURUM.ad} · ${exam.name} gelişim raporu`)
       setHazir(sonuc === 'izin' ? { sid: r.s.id, blob } : null)
       if (sonuc === 'izin') toast('PDF hazır; paylaşmak için "WhatsApp"a yeniden bas.', 'doc')
       if (sonuc === 'indirildi') toast('PDF indirildi; WhatsApp’ta kişiyi seçip dosyayı ekle.', 'doc')

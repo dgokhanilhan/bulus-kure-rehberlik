@@ -16,6 +16,11 @@ describe('safeRedirect', () => {
     expect(safeRedirect('https://buluskurementor.com')).toBe('https://buluskurementor.com')
     expect(safeRedirect('https://buluskurementor.com/')).toBe('https://buluskurementor.com')
   })
+  it('kursun adresi (aynı veritabanındaki ikinci kurum) kabul edilir', () => {
+    expect(safeRedirect('https://kurs.buluskurementor.com/')).toBe('https://kurs.buluskurementor.com')
+    for (const bad of ['http://kurs.buluskurementor.com', 'https://kurs.buluskurementor.com.evil.example', 'https://x.kurs.buluskurementor.com', 'https://kurs.buluskurementor.com/yol'])
+      expect(safeRedirect(bad), bad).toBe(SITE_ORIGIN)
+  })
   it('başka alan adı ve benzeri adresler kabul edilmez', () => {
     for (const bad of [
       'https://example.com',

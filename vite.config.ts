@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
 import { checkDist, headerRule } from './deploy/dist-kontrol.ts'
 import { checkMobil, MOBIL_DISI } from './deploy/mobil-kontrol.ts'
+import { kurumAlias, kurumMarkasi } from './deploy/kurum-marka.ts'
 
 /** Derleme ortamındaki Supabase adresinden CSP'deki köken ve websocket adresi. */
 function supabaseOrigin(mode: string) {
@@ -81,9 +82,11 @@ function distIntegrity(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const mobil = mode === 'mobil'
+  // Kurum (VITE_SCHOOL_SLUG): varsayılan kurumda boş liste döner, derleme değişmez (deploy/kurum-marka.ts)
+  const slug = loadEnv(mode, process.cwd(), '').VITE_SCHOOL_SLUG
   return {
-    plugins: [react(), tailwindcss(), ...(mobil ? [mobilePackage(mode)] : [securityHeaders(mode), distIntegrity()])],
-    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    plugins: [react(), tailwindcss(), ...kurumMarkasi(slug), ...(mobil ? [mobilePackage(mode)] : [securityHeaders(mode), distIntegrity()])],
+    resolve: { alias: [...kurumAlias(slug), { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) }] },
     // Mobil derlemede PDF okuma ekranları derleme anında kapanır (src/lib/platform.ts).
     define: {
       'import.meta.env.VITE_MOBIL': JSON.stringify(mobil ? '1' : ''),

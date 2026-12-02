@@ -33,6 +33,7 @@ import { useAyar } from '@/lib/ayarlar'
 import okulLogo from '@/assets/okul-logo.jpg'
 import { useToast } from './Toast'
 import type { PdfOgretmen, PdfVeli } from '@/lib/pdf'
+import { KURUM } from '@/lib/kurum'
 
 type Target = { id: string } | { type: 'veli' | 'ogretmen'; sid: string; eid: string }
 const Ctx = createContext<(t: Target) => void>(() => {})
@@ -485,7 +486,7 @@ function ReportView({
   async function whatsapp(hazir?: Blob) {
     try {
       const blob = hazir ?? (await pdfOlustur())
-      const r = await whatsappPaylas(blob, veliPdfDosyaAdi(s.full_name, exam.name), `Buluş Küre Koleji · ${exam.name} gelişim raporu`)
+      const r = await whatsappPaylas(blob, veliPdfDosyaAdi(s.full_name, exam.name), `${KURUM.ad} · ${exam.name} gelişim raporu`)
       setWaHazir(r === 'izin' ? blob : null)
       if (r === 'izin') toast('PDF hazır; paylaşmak için "WhatsApp"a yeniden bas.', 'doc')
       if (r === 'indirildi') toast('PDF indirildi; WhatsApp’ta kişiyi seçip dosyayı ekle.', 'doc')
@@ -678,9 +679,9 @@ function ReportView({
       <article className={`paper${ai === 'run' ? ' ai-yaz' : ''}`} data-testid="report-paper">
         <div className="rh">
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <img src={okulLogo} alt="Buluş Küre Koleji logosu" width={44} height={44} style={{ borderRadius: '50%' }} />
+            <img src={okulLogo} alt={`${KURUM.ad} logosu`} width={44} height={44} style={{ borderRadius: '50%' }} />
             <div>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 21, fontWeight: 600, lineHeight: 1.2 }}>Buluş Küre Koleji</div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 21, fontWeight: 600, lineHeight: 1.2 }}>{KURUM.ad}</div>
               <div style={{ color: '#56636a', fontSize: 13 }}>Rehberlik &amp; Mentörlük · {V ? ayar.text('rapor.veli_baslik') : ayar.text('rapor.ogretmen_baslik')}</div>
             </div>
           </div>
@@ -943,7 +944,7 @@ function ReportView({
             })}
             <div className="foot">
               <span>{ayar.text('rapor.veli_alt_bilgi')}</span>
-              <span>Buluş Küre Koleji Rehberlik &amp; Mentörlük</span>
+              <span>{KURUM.ad} Rehberlik &amp; Mentörlük</span>
             </div>
           </>
         ) : (
@@ -1023,7 +1024,7 @@ function ReportView({
             </div>
             <div className="foot">
               <span>{ayar.text('rapor.ogretmen_alt_bilgi')}</span>
-              <span>Buluş Küre Koleji Rehberlik &amp; Mentörlük</span>
+              <span>{KURUM.ad} Rehberlik &amp; Mentörlük</span>
             </div>
           </>
         )}

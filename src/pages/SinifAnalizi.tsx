@@ -15,6 +15,7 @@ import { Dropdown, Seg } from '@/components/Indicator'
 import { useToast } from '@/components/Toast'
 import { DenemeSecici, useDenemeSecimi } from '@/components/DenemeSecici'
 import { bransDersleri, denemeSuz, dersSuz, kapsamDenemeleri } from '@/lib/denemeSecimi'
+import { KURUM } from '@/lib/kurum'
 
 export const heatStyle = (p: number | null): React.CSSProperties =>
   p === null
@@ -179,7 +180,7 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
     try {
       const { sinifPdfBlob } = await import('@/lib/pdf')
       const blob = await sinifPdfBlob({
-        school: info.data?.name ?? 'Buluş Küre Koleji',
+        school: info.data?.name ?? KURUM.ad,
         logo: ayar.bool('rapor.logo'),
         title: `${cls} · Sınıf analizi${dersBaslik ? ` · ${dersBaslik}` : ''}`,
         sub: `${dsq.title} · ${A.denemeler.length} deneme${sonD ? ` · son deneme: ${sonD.name}` : ''}`,
