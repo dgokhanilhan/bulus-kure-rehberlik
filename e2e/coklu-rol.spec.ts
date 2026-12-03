@@ -103,6 +103,8 @@ test.describe.serial('Çoklu rol', () => {
     const forbidden = inserted.data!.find(e => e.title === 'Rol denemesi 8/A')!
     await page.goto(`/takvim?etkinlik=${forbidden.id}`)
     await expect(page.getByRole('dialog',{name:'Rol denemesi 8/A',exact:true})).toHaveCount(0)
+    // Takvim görünmeyen etkinliğin bağlantısını temizleyene kadar bekle; yoksa temizlik Okul geçişini geri alır
+    await expect(page).toHaveURL(/\/takvim$/)
     await page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'Okul', exact: true }).click()
     await expect(page.getByRole('heading', { name: "Kerem'in okul günü" })).toBeVisible() // yalnız kendi çocuğu
     await page.reload()
