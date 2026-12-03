@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TEMALAR, VARSAYILAN_TEMA, temaGecerli } from './tema'
+import { ESKI_TEMA, TEMALAR, VARSAYILAN_TEMA, temaGecerli } from './tema'
 
 describe('tema', () => {
   it('bilinmeyen ya da boş tema varsayılana (Buluş Küre) döner', () => {
@@ -8,6 +8,14 @@ describe('tema', () => {
     expect(temaGecerli('')).toBe('buluskure')
     expect(temaGecerli('silinmis-tema')).toBe('buluskure')
     expect(temaGecerli('gece')).toBe('gece')
+  })
+  it('4 tema kalır; kaldırılan temayı seçmiş kişi en yakın temaya geçer (koyu → koyu)', () => {
+    expect(TEMALAR.map((t) => t.id)).toEqual(['buluskure', 'defter', 'gece', 'uzay'])
+    expect(temaGecerli('neon')).toBe('gece')
+    expect(temaGecerli('noir')).toBe('gece')
+    expect(temaGecerli('sakura')).toBe('buluskure')
+    for (const hedef of Object.values(ESKI_TEMA)) expect(TEMALAR.some((t) => t.id === hedef)).toBe(true)
+    for (const eski of Object.keys(ESKI_TEMA)) expect(TEMALAR.some((t) => t.id === eski)).toBe(false)
   })
   it('kimlikler benzersiz ve veritabanı biçimine uyar; ilk tema varsayılan', () => {
     const ids = TEMALAR.map((t) => t.id)

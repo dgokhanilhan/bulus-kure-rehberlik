@@ -117,7 +117,7 @@ export function TaskList({ tasks, mode, onEdit, etki }: { tasks: Task[]; mode: M
               aria-valuenow={t.solved}
               aria-label={`${t.topic} ilerlemesi`}
             >
-              <i className="bar-g" style={{ width: `${Math.min(100, (t.solved / t.question_count) * 100)}%`, ...(done ? { background: '#7cc2b5' } : {}) }} />
+              <i className="bar-g" style={{ width: `${Math.min(100, (t.solved / t.question_count) * 100)}%`, ...(done ? { background: 'color-mix(in srgb, var(--primary) 55%, var(--surface))' } : {}) }} />
             </div>
             <span className="mono" style={{ fontSize: 13 }}>
               {t.solved} / {t.question_count}

@@ -121,9 +121,9 @@ export default function BugunPage() {
             </div>
             {c > 0 && (
               <div style={{ display: 'flex', height: 10, borderRadius: 99, overflow: 'hidden', gap: 2 }} aria-hidden="true">
-                <i className="bar-g" style={{ width: `${(up / c) * 100}%`, background: '#7cc2b5' }} />
-                <i className="bar-g" style={{ width: `${(eq / c) * 100}%`, background: '#c9d2d4' }} />
-                <i className="bar-g" style={{ width: `${(dn / c) * 100}%`, background: '#f0a36b' }} />
+                <i className="bar-g" style={{ width: `${(up / c) * 100}%`, background: 'color-mix(in srgb, var(--primary) 55%, var(--surface))' }} />
+                <i className="bar-g" style={{ width: `${(eq / c) * 100}%`, background: 'var(--line-strong)', opacity: 0.45 }} />
+                <i className="bar-g" style={{ width: `${(dn / c) * 100}%`, background: 'color-mix(in srgb, var(--signal) 65%, var(--surface))' }} />
               </div>
             )}
             <div className="kv m" style={{ fontSize: 12 }}>

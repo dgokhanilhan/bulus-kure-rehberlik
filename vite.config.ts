@@ -1,5 +1,5 @@
-import { defineConfig, loadEnv, type Plugin } from 'vite'
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { defineConfig, loadEnv, searchForWorkspaceRoot, type Plugin } from 'vite'
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -94,6 +94,11 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_SURUM': JSON.stringify((process.env.CF_PAGES_COMMIT_SHA ?? '').slice(0, 7) || new Date().toISOString().slice(0, 10)),
     },
     build: mobil ? { outDir: 'dist-mobil', emptyOutDir: true } : {},
-    server: { port: 5173, strictPort: true },
+    server: {
+      port: 5173,
+      strictPort: true,
+      // Çalışma ağacında node_modules başka klasöre bağlantı olabilir: yazı tipleri yine sunulsun
+      fs: { allow: [searchForWorkspaceRoot(process.cwd()), ...(existsSync('node_modules') ? [realpathSync('node_modules')] : [])] },
+    },
   }
 })

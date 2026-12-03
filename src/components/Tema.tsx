@@ -55,19 +55,19 @@ export function TemaSecici() {
       </button>
       {acik && (
         <div className="tema-sec" id="tema-panel">
-          {(['sade', 'konsept'] as const).map((g) => (
-            <div key={g} className="tema-grid" role="radiogroup" aria-label={g === 'sade' ? 'Sade temalar' : 'Konsept temalar'}>
-              <span className="tema-grup m">{g === 'sade' ? 'Sade' : 'Konsept'}</span>
-              {TEMALAR.filter((t) => t.grup === g).map((t) => (
-                <button key={t.id} type="button" role="radio" aria-checked={secili === t.id} aria-label={t.ad} className="tema-k" onClick={() => void sec(t.id)}>
-                  <span className="tema-ornek" style={{ background: t.zemin }} aria-hidden="true">
-                    <span style={{ background: t.vurgu }} />
-                  </span>
-                  <span className="tema-ad" aria-hidden="true">{t.ad}</span>
-                </button>
-              ))}
-            </div>
-          ))}
+          <div className="tema-grid" role="radiogroup" aria-label="Temalar">
+            {TEMALAR.map((t) => (
+              <button key={t.id} type="button" role="radio" aria-checked={secili === t.id} aria-label={t.ad} className="tema-k" onClick={() => void sec(t.id)}>
+                <span className="tema-ornek" style={{ background: t.zemin }} aria-hidden="true">
+                  <span style={{ background: t.vurgu }} />
+                </span>
+                <span className="tema-ad" aria-hidden="true">
+                  {t.ad}
+                  <small className="m">{t.aciklama}</small>
+                </span>
+              </button>
+            ))}
+          </div>
           {hata && (
             <span role="alert" className="m" style={{ fontSize: 12 }}>
               Tema bu cihazda uygulandı ama hesabına kaydedilemedi. Bağlantını kontrol edip yeniden seç.
