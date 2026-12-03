@@ -1,7 +1,7 @@
 // Faz D · Takvim ve bildirim merkezi: etkinlikler + ödev teslim günleri, öğretmen sınav ekler, bildirim listesi, ayarlar, mobil "Daha".
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { DEMO, login, loginAdmin, logout, resetAdminMfa, service, shot } from './helpers'
+import { DEMO, login, loginAdmin, logout, menuSayfa, resetAdminMfa, service, shot } from './helpers'
 
 async function axe(page: Page, label: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -27,7 +27,7 @@ test.describe.serial('Takvim ve bildirimler', () => {
 
   test('veli takvimi: etkinlikler, sınav ve ödev teslim günü; etkinlik ayrıntısı', async ({ page }) => {
     await login(page, ...DEMO.veli)
-    await page.getByRole('link', { name: 'Takvim' }).click()
+    await menuSayfa(page, 'Takvim')
     await expect(page.getByRole('heading', { name: 'Takvim' })).toBeVisible()
     const up = page.getByRole('complementary', { name: 'Yaklaşanlar' })
     await expect(up.getByText('Matematik 1. yazılı')).toBeVisible()
@@ -101,12 +101,13 @@ test.describe.serial('Takvim ve bildirimler', () => {
     await login(page, ...DEMO.veli)
     await inApp(page)
     const nav = page.getByRole('navigation', { name: 'Ana menü' })
-    await expect(nav.getByRole('link', { name: 'Görevler' })).toBeHidden()
+    await expect(nav.getByRole('link', { name: 'Duyurular' })).toBeHidden()
     await nav.getByRole('button', { name: 'Daha' }).click()
     const menu = page.getByRole('menu', { name: 'Diğer sayfalar' })
     await expect(nav.getByRole('link', { name: 'Ödevler' })).toBeVisible()
-    await expect(menu.getByRole('menuitem')).toHaveText(['Hedefim', 'Etüt', 'Takvim', 'Duyurular', /^İletişim/, 'Görevler', 'Raporlar', 'Görüşmeler'])
-    await menu.getByRole('menuitem', { name: 'Görüşmeler' }).click()
+    await expect(menu.getByRole('menuitem')).toHaveText(['Duyurular', /^İletişim/])
+    await menu.getByRole('menuitem', { name: /^İletişim/ }).click()
+    await page.getByRole('navigation', { name: 'Bölüm sayfaları' }).getByRole('link', { name: 'Görüşmeler' }).click()
     await expect(page).toHaveURL(/\/gorusmeler$/)
     await expect(menu).toBeHidden()
     await shot(page, 'd3-mobil-daha', false)

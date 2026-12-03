@@ -1,6 +1,6 @@
 // Görüşmeler (tasarım 6): yaklaşan / geçmiş ayrı; geçmiş görüşmenin sonucunu rehber işaretler, veli yalnız işaretleneni görür.
 import { test, expect } from '@playwright/test'
-import { DEMO, ELIF, login, logout, openStudent, service } from './helpers'
+import { DEMO, ELIF, login, logout, menuSayfa, openStudent, service } from './helpers'
 
 const REHBER_ID = '00000000-0000-4000-8003-000000000002'
 const svc = service()
@@ -29,7 +29,7 @@ test('rehber geçmiş görüşmeyi "Yapıldı" işaretler; veli Geçmiş bölüm
   await logout(page)
 
   await login(page, ...DEMO.veli)
-  await page.getByRole('link', { name: 'Görüşmeler', exact: true }).click()
+  await menuSayfa(page, 'Görüşmeler')
   const vRow = page.getByTestId('gorusme-gecmis').getByTestId('meeting-row').filter({ hasText: 'E2E sonuç görüşmesi' })
   await expect(vRow.getByTestId('gorusme-durum')).toHaveText('Yapıldı')
   await expect(page.getByText('Sonuç girilmedi')).toHaveCount(0)

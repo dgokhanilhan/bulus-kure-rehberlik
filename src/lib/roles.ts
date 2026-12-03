@@ -146,6 +146,31 @@ export function navItems(r: Role, mods: Modules = MODULE_DEFAULTS, fam: { lgs: b
     .map((n) => (n.id === 'ozet' && !(fam.lgs && mods.lgs) ? { ...n, label: 'Özet' } : n))
 }
 
+/**
+ * Veli / öğrenci menüsü görünümde 6 gruptur (S44): yan menüde grubun ilk sayfası, grubun öteki sayfaları sayfanın üstünde
+ * alt sekme olarak. Erişim değişmez: navItems hâlâ bütün sayfaları verir (izin listesi ondan üretilir).
+ */
+const AILE_GRUPLARI: PageId[][] = [['panel'], ['ozet', 'hedefim', 'raporlar'], ['odevler', 'gorevler'], ['okul', 'takvim', 'etut', 'galeri'], ['duyurular'], ['iletisim', 'gorusmeler']]
+export interface MenuGrubu {
+  bas: NavItem
+  uyeler: NavItem[]
+}
+export function menuGruplari(items: NavItem[], r: Role): MenuGrubu[] {
+  if (r !== 'veli' && r !== 'ogrenci') return items.map((i) => ({ bas: i, uyeler: [i] }))
+  const byId = new Map(items.map((i) => [i.id, i]))
+  const kullanilan = new Set<PageId>()
+  const gruplar: MenuGrubu[] = []
+  for (const g of AILE_GRUPLARI) {
+    const uyeler = g.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
+    if (!uyeler.length) continue
+    uyeler.forEach((u) => kullanilan.add(u.id))
+    gruplar.push({ bas: uyeler[0]!, uyeler })
+  }
+  // Gruba girmeyen sayfa (ileride eklenen) kendi başına kalır; kaybolmaz
+  for (const i of items) if (!kullanilan.has(i.id)) gruplar.push({ bas: i, uyeler: [i] })
+  return gruplar
+}
+
 export const ROLE_HINT: Record<Role, string> = {
   admin: 'Tam yetki: okul yönetimi ve kayıt onayları.',
   rehber: 'Tam yetki: görev, görüşme, rapor.',

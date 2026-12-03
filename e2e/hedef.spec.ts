@@ -56,9 +56,9 @@ test("öğrenci ve veli seçilen hedefleri Hedefim sayfasında görür; Özet'te
   await svc.from('ogrenci_hedefleri').insert({ school_id: p.school_id, student_id: ELIF, program_id: p.id })
   await login(page, ...DEMO.ogrenci)
   await expect(page.getByRole('navigation', { name: 'Ana menü' })).toBeVisible()
-  // Menüde Hedefim; Özet'te yalnız bağlantı kartı
-  await expect(page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'Hedefim' })).toBeVisible()
+  // Hedefim LGS özeti grubunun alt sekmesi; Özet'te yalnız bağlantı kartı
   await page.goto('/ozet')
+  await expect(page.getByRole('navigation', { name: 'Bölüm sayfaları' }).getByRole('link', { name: 'Hedefim' })).toBeVisible()
   await expect(page.getByTestId('aile-hedefler')).toHaveCount(0)
   await page.getByTestId('hedefim-baglanti').click()
   await expect(page).toHaveURL(/\/hedefim$/)
