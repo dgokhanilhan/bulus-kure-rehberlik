@@ -1914,3 +1914,13 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
 @media (max-width:860px){.nav-grup{display:none}}
 .bg-ogr-bas{flex-wrap:wrap;gap:8px}
 @media (max-width:520px){.bg-ogr-bas .segm{width:100%}.bg-ogr-bas .segm button{flex:1}}
+
+/* Sınıf ısı haritası (S25–S28): eğilim sütunu, konu adı iki satır, ilk sütun yatay kaydırmada sabit */
+.heat-kap{overflow-x:auto;padding:4px 2px 4px 0}
+.heat.egilimli{grid-template-columns:minmax(180px,1.4fr) repeat(var(--n,5),minmax(58px,1fr)) 76px}
+.heat-ilk{position:sticky;left:0;z-index:1;background:var(--surface);min-width:0;align-self:stretch;display:flex;align-items:center;box-shadow:6px 0 6px -6px rgba(0,0,0,.18)}
+.heat-ad{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.3}
+.heat-bas{text-align:center;min-width:0}
+.heat-bas .heat-ad{font-size:12px}
+.enzor{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:15px;max-width:420px}
+.enzor b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

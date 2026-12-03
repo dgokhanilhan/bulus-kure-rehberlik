@@ -82,11 +82,11 @@ test('branş öğretmeni: Sınıflar yalnız derse girdiği şubeler ve kendi de
   for (const n of baska) await expect(secici.getByText(n, { exact: true })).toHaveCount(0)
   // Yalnız kendi dersi
   await expect(page.getByRole('group', { name: 'Ders' }).getByRole('button')).toHaveText(['Matematik'])
-  // Deneme netleri tablosu ve kapsam seçimi
-  await expect(page.getByTestId('deneme-netleri').locator('tbody tr').first()).toBeVisible()
-  const satir = await page.getByTestId('deneme-netleri').locator('tbody tr').count()
+  // Isı haritasının deneme sütunları (sınıf neti başlıkta) ve kapsam seçimi
+  await expect(page.getByTestId('heat-deneme').first()).toBeVisible()
+  const satir = await page.getByTestId('heat-deneme').count()
   await page.getByRole('group', { name: 'Analiz kapsamı' }).getByRole('button', { name: 'Son deneme' }).click()
-  await expect(page.getByTestId('deneme-netleri').locator('tbody tr')).toHaveCount(1)
+  await expect(page.getByTestId('heat-deneme')).toHaveCount(1)
   expect(satir).toBeGreaterThan(1)
   await shot(page, 'siniflar-brans')
   // Sınıf analizi: başlıkta ders; puan yok, netler var

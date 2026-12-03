@@ -7,7 +7,7 @@ test.describe.serial('§7 Sınıflar ve etüt', () => {
   test('7.1 8/B · Matematik → en zor konu → yanlış yapanlar → öğrenciye git', async ({ page }) => {
     await login(page, ...DEMO.rehber)
     await page.getByRole('link', { name: 'Sınıflar', exact: true }).click()
-    await page.getByRole('group', { name: 'Şube' }).getByRole('button', { name: '8/B' }).click()
+    await page.locator('#clsPick').selectOption('8/B')
     await page.getByRole('group', { name: 'Ders' }).getByRole('button', { name: 'Matematik' }).click()
     await expect(page.getByRole('table', { name: '8/B Matematik konu doğru oranları' })).toBeVisible()
     await shot(page, '23-siniflar')

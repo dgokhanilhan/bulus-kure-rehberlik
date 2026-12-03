@@ -96,9 +96,8 @@ test.describe.serial('Okul geneli deneme (5–12)', () => {
     await shot(page, 'g3-ogrenci-genel')
 
     await page.getByRole('link', { name: 'Sınıflar', exact: true }).click()
-    // Şube seçici: az şubede düğmeler, çok şubede açılır liste
-    if (await page.locator('#clsPick').count()) await page.locator('#clsPick').selectOption('6/A')
-    else await page.getByRole('group', { name: 'Şube' }).getByRole('button', { name: '6/A' }).click()
+    // Şube seçici: açılır liste
+    await page.locator('#clsPick').selectOption('6/A')
     await expect(page.getByTestId('sinav-baglami')).toContainText('Deneme Özeti')
     await expect(page.getByRole('columnheader', { name: 'E2E Genel CSV' })).toBeVisible()
     await axe(page, 'sınıflar genel')
