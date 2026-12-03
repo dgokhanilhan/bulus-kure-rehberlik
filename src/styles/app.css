@@ -1883,3 +1883,9 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
 
 /* Öğrenci dosyası · Konular: ders başlık satırı (S15) */
 .konu-tbl tr.ders-satiri th{background:var(--surface-2,var(--bg));font-size:13px;font-weight:700;color:var(--ink-muted);text-align:left;padding-block:8px;letter-spacing:.02em}
+.net-chart-lejant{display:flex;align-items:center;gap:8px;font-size:13px}
+/* Öğrenci dosyası grupları telefonda tek satıra sığar (S51) */
+@media (max-width:520px){
+  .tabs.ogr-gruplar{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:0}
+  .tabs.ogr-gruplar button{padding:4px 6px;font-size:14px;white-space:normal;line-height:1.2;text-align:center}
+}

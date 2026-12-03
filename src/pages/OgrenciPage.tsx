@@ -306,7 +306,7 @@ export default function OgrenciPage() {
         const aktif = gruplar.find((g) => g.id === grupId)
         return (
           <>
-            <div className="tabs a" style={{ ['--d' as string]: 3 }} role="tablist" aria-label="Öğrenci dosyası" ref={tabs.ref}>
+            <div className="tabs ogr-gruplar a" style={{ ['--d' as string]: 3 }} role="tablist" aria-label="Öğrenci dosyası" ref={tabs.ref}>
               {tabs.ind}
               {gruplar.map((g) => (
                 <button key={g.id} role="tab" aria-selected={g.id === grupId} onClick={() => g.id !== grupId && setTab(g.sekmeler[0]!)}>
@@ -501,7 +501,6 @@ export default function OgrenciPage() {
                 <thead>
                   <tr>
                     <th>Konu</th>
-                    <th>Ders</th>
                     <th>Denemeler (eski → yeni)</th>
                     <th>Tekrar</th>
                     {F && <th />}
@@ -512,7 +511,7 @@ export default function OgrenciPage() {
                     <Fragment key={k.outcome.code}>
                       {(i === 0 || l[i - 1]!.outcome.subject !== k.outcome.subject) && (
                         <tr className="ders-satiri">
-                          <th colSpan={F ? 5 : 4} scope="colgroup">
+                          <th colSpan={F ? 4 : 3} scope="colgroup">
                             {subjectOf(ds, k.outcome.subject).ad}
                           </th>
                         </tr>
@@ -527,8 +526,7 @@ export default function OgrenciPage() {
                             {outcomeCode(k.outcome)}
                           </span>
                         </td>
-                        <td>{subjectOf(ds, k.outcome.subject).short}</td>
-                        <td>
+                          <td>
                           <div className="hist">
                             {k.hist.map((h, i) => (
                               <i

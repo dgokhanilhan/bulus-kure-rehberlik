@@ -88,7 +88,7 @@ test.describe.serial('Profil · genel deneme entegrasyonu', () => {
     await ogrenciSekme(page, 'Konular')
     const row = page.getByRole('row').filter({ hasText: 'MAT.6.1.1' })
     await expect(row).toContainText('2 denemede yanlış')
-    await expect(row).toContainText('Matematik')
+    await expect(page.locator('tr.ders-satiri').filter({ hasText: 'Matematik' })).toBeVisible() // konular derse göre gruplu
     await expect(page.locator('.stats')).toContainText('1') // tekrar eden hata kartı
     await axe(page, '6 konular')
     await row.getByRole('button', { name: 'Görev ata' }).click()

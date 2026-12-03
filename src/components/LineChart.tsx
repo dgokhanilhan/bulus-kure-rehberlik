@@ -57,6 +57,13 @@ export function LineChart({
   const mean = values.reduce((a, b) => a + b, 0) / values.length
   return (
     // Tıklanabilir deneme adları varsa "group" (img rolü içindeki düğmeleri ekran okuyucu görmez).
+    <>
+    {avg && (
+      <div className="m net-chart-lejant" data-testid="ortalama-cizgisi">
+        <svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="var(--ink-muted)" strokeDasharray="5 5" /></svg>
+        Kendi ortalaması {fmt(mean)}
+      </div>
+    )}
     <div ref={container} className="net-chart" tabIndex={0} role="region" aria-label="Net gelişim grafiği, yana kaydırılabilir"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: W, height: H }} role={onSelect ? 'group' : 'img'} aria-label={`Toplam net: ${values.map((v) => fmt(v)).join(', ')}`}>
       {grid.map((v) => (
         <g key={v}>
@@ -66,14 +73,7 @@ export function LineChart({
           </text>
         </g>
       ))}
-      {avg && (
-        <g data-testid="ortalama-cizgisi">
-          <line x1="42" x2={W - 10} y1={Y(mean)} y2={Y(mean)} stroke="var(--ink-muted)" strokeDasharray="5 5" />
-          <text x={W - 10} y={Y(mean) - 6} textAnchor="end" fill="var(--ink-muted)" fontSize="12">
-            Kendi ortalaması {fmt(mean)}
-          </text>
-        </g>
-      )}
+      {avg && <line x1="42" x2={W - 10} y1={Y(mean)} y2={Y(mean)} stroke="var(--ink-muted)" strokeDasharray="5 5" />}
       <polygon points={`${X(0)},${bot} ${pts} ${X(values.length - 1)},${bot}`} fill="var(--primary)" opacity=".08" />
       <polyline className="draw" pathLength={1} points={pts} fill="none" stroke="var(--primary)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       {values.map((v, i) => (
@@ -98,5 +98,6 @@ export function LineChart({
         </g>
       ))}
     </svg></div>
+    </>
   )
 }
