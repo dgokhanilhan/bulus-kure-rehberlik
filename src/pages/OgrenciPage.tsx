@@ -9,6 +9,7 @@ import { useAyar } from '@/lib/ayarlar'
 import {
   fmt,
   gorevEtkiOzeti,
+  denemeKisaAd,
   gorevEtkisi,
   indexResults,
   outcomeCode,
@@ -337,7 +338,7 @@ export default function OgrenciPage() {
               </span>
             </div>
             {ex.length ? (
-              <LineChart values={nets} labels={ex.map((x) => x.exam.name)} avg onSelect={(i) => setModal({ t: 'exam', eid: ex[i]!.exam.id })} />
+              <LineChart values={nets} labels={ex.map((x) => denemeKisaAd(x.exam))} avg onSelect={(i) => setModal({ t: 'exam', eid: ex[i]!.exam.id })} />
             ) : (
               <div className="empty">{none}</div>
             )}
@@ -624,7 +625,6 @@ export default function OgrenciPage() {
           name={s.full_name}
           denemeler={denemeler}
           tasks={myTasks}
-          onPlan={() => setModal({ t: 'meeting' })}
           onChange={(g) => setModal({ t: 'meeting', edit: g })}
           onGoreve={(k) =>
             setModal({
@@ -714,7 +714,6 @@ function MeetingsTab({
   name,
   denemeler,
   tasks,
-  onPlan,
   onChange,
   onGoreve,
 }: {
@@ -723,7 +722,6 @@ function MeetingsTab({
   name: string
   denemeler: DenemeSatiri[]
   tasks: Task[]
-  onPlan: () => void
   onChange: (g: Meeting) => void
   onGoreve: (k: Karar) => void
 }) {
@@ -736,10 +734,6 @@ function MeetingsTab({
     )
   return (
     <>
-      <button className="btn pri a" style={{ alignSelf: 'flex-start' }} onClick={onPlan}>
-        <Icon name="plus" size={18} stroke={2} />
-        Görüşme planla
-      </button>
       {q.data && <GorusmeHazirlik sid={sid} denemeler={denemeler} tasks={tasks} meetings={q.data} />}
       {q.data && <MeetingList meetings={q.data} studentName={() => name} canManage onChange={onChange} />}
       {q.data && <GorusmeKararlari sid={sid} meetings={q.data} tasks={tasks} onGoreve={onGoreve} />}

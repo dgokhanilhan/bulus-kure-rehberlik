@@ -75,6 +75,25 @@ test.describe.serial('İletişim', () => {
     await shot(page, 'i2-mesaj-veli')
   })
 
+
+  test('yazan duyuruyu düzenler, en üste sabitler ve kaç kişinin okuduğunu görür', async ({ page }) => {
+    await login(page, ...DEMO.rehber)
+    await page.getByRole('link', { name: 'Duyurular', exact: true }).click()
+    const kart = page.getByRole('article', { name: 'E2E Veli toplantısı' })
+    // Veli bir önceki adımda sayfayı açtı: okundu sayılır
+    await expect(kart.getByTestId('duyuru-okunma')).toContainText(/[1-9]\d* \/ \d+ kişi okudu/)
+    await kart.getByRole('button', { name: 'E2E Veli toplantısı duyurusu işlemleri' }).click()
+    await page.getByRole('menuitem', { name: 'Düzenle' }).click()
+    const dlg = page.getByRole('dialog', { name: 'Duyuruyu düzenle' })
+    await dlg.getByLabel('Metin').fill('Cuma 17.30, konferans salonunda.')
+    await dlg.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(kart).toContainText('Cuma 17.30')
+    await expect(kart).toContainText('düzenlendi')
+    await kart.getByRole('button', { name: 'E2E Veli toplantısı duyurusu işlemleri' }).click()
+    await page.getByRole('menuitem', { name: 'En üste sabitle' }).click()
+    await expect(kart.getByTestId('duyuru-sabit')).toBeVisible()
+    await expect(page.getByRole('article').first()).toHaveAccessibleName('E2E Veli toplantısı')
+  })
   test('öğretmen: menüde okunmamış sayısı, yazışmayı açar ve cevaplar', async ({ page }) => {
     await login(page, ...DEMO.matematik)
     await expect(page.getByRole('link', { name: /İletişim/ }).getByLabel('1 okunmamış mesaj')).toBeVisible()

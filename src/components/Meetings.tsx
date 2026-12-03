@@ -8,9 +8,12 @@ import { Modal } from './Modal'
 import { Seg } from './Indicator'
 import { useToast } from './Toast'
 import { Icon } from './Icon'
+import { Cip, EylemMenusu } from './ui'
 
 export const WITH_TR = { veli: 'Veli görüşmesi', ogrenci: 'Öğrenci görüşmesi', ikisi: 'Veli ve öğrenci' } as const
 export const WITH_SHORT = { veli: 'Veli', ogrenci: 'Öğrenci', ikisi: 'Veli ve öğrenci' } as const
+/** Geçmiş görüşmenin sonucu: yalnız rehberin işaretlediği gösterilir, tahmin edilmez. */
+export const DURUM_TR = { yapildi: 'Yapıldı', gelinmedi: 'Yapılamadı', ertelendi: 'Ertelendi' } as const
 
 /** Görüşme satırları (prototipteki meetList). */
 export function MeetingList({
@@ -45,70 +48,117 @@ export function MeetingList({
     refresh('meetings')
   }
 
-  return (
-    <section className="card a" style={{ ['--d' as string]: 3, overflow: 'hidden' }}>
-      {meetings.map((g) => {
-        const d = localDate(g.starts_at)
-        const past = d < today
-        return (
-          <div className="row" key={g.id} data-testid="meeting-row" style={{ flexWrap: 'wrap' }}>
-            <span
-              style={{
-                width: 64,
-                textAlign: 'center',
-                fontSize: 12,
-                fontWeight: 600,
-                color: past ? 'var(--ink-muted)' : 'var(--primary)',
-                background: past ? 'var(--surface-sunken)' : 'var(--primary-soft)',
-                borderRadius: 10,
-                padding: '6px 0',
-                lineHeight: 1.3,
-                flexShrink: 0,
-              }}
-            >
-              {trDM(d)}
-              <br />
-              {localHM(g.starts_at)}
-            </span>
-            <span style={{ flex: 1, minWidth: 180 }}>
-              <b style={{ display: 'block' }}>
-                {studentName(g.student_id)} · {WITH_TR[g.with_whom]}
-              </b>
-              <span className="m" style={{ fontSize: 13 }}>
-                {trDW(d)}
-                {g.note ? ` · ${g.note}` : ''}
-                {g.reply && (
-                  <>
-                    {' · '}
-                    <b style={{ color: g.reply === 'ok' ? 'var(--primary)' : 'var(--signal)' }}>{g.reply === 'ok' ? 'Katılım onaylandı' : 'Başka zaman istendi'}</b>
-                  </>
-                )}
-              </span>
-            </span>
-            {canManage && !past && (
-              <div className="btns">
-                <button className="btn sm" onClick={() => onChange?.(g)}>
-                  Değiştir
-                </button>
-                <button className="btn sm ghost" style={{ color: 'var(--signal)' }} onClick={() => cancel(g)}>
-                  İptal
-                </button>
-              </div>
+  const isaretle = async (g: Meeting, durum: Meeting['durum']) => {
+    const { error } = await supabase.from('meetings').update({ durum }).eq('id', g.id)
+    if (error) return toast('Kaydedilemedi.', 'warn')
+    toast(durum ? `Görüşme "${DURUM_TR[durum]}" olarak işaretlendi` : 'İşaret kaldırıldı')
+    refresh('meetings')
+  }
+
+  // Yaklaşan (en yakın önce) ve geçmiş (en yeni önce) ayrı (S34)
+  const yaklasan = meetings.filter((g) => localDate(g.starts_at) >= today).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+  const gecmis = meetings.filter((g) => localDate(g.starts_at) < today).sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+  const satir = (g: Meeting) => {
+    const d = localDate(g.starts_at)
+    const past = d < today
+    return (
+      <div className="row" key={g.id} data-testid="meeting-row" style={{ flexWrap: 'wrap' }}>
+        <span
+          style={{
+            width: 64,
+            textAlign: 'center',
+            fontSize: 12,
+            fontWeight: 600,
+            color: past ? 'var(--ink-muted)' : 'var(--primary)',
+            background: past ? 'var(--surface-sunken)' : 'var(--primary-soft)',
+            borderRadius: 10,
+            padding: '6px 0',
+            lineHeight: 1.3,
+            flexShrink: 0,
+          }}
+        >
+          {trDM(d)}
+          <br />
+          {localHM(g.starts_at)}
+        </span>
+        <span style={{ flex: 1, minWidth: 180 }}>
+          <b style={{ display: 'block' }}>
+            {studentName(g.student_id)} · {WITH_TR[g.with_whom]}
+          </b>
+          <span className="m" style={{ fontSize: 13 }}>
+            {trDW(d)}
+            {g.note ? ` · ${g.note}` : ''}
+            {g.reply && (
+              <>
+                {' · '}
+                <b style={{ color: g.reply === 'ok' ? 'var(--primary)' : 'var(--signal)' }}>{g.reply === 'ok' ? 'Katılım onaylandı' : 'Başka zaman istendi'}</b>
+              </>
             )}
-            {canRespond && !past && (
-              <div className="btns">
-                <button className="btn sm soft" aria-pressed={g.reply === 'ok'} onClick={() => reply(g, 'ok')}>
-                  Katılacağım
-                </button>
-                <button className="btn sm" aria-pressed={g.reply === 'no'} onClick={() => reply(g, 'no')}>
-                  Başka zaman
-                </button>
-              </div>
-            )}
+          </span>
+        </span>
+        {past && (g.durum || canManage) && (
+          <Cip tur={g.durum ? 'bilgi' : 'notr'} data-testid="gorusme-durum">
+            {g.durum ? DURUM_TR[g.durum] : 'Sonuç girilmedi'}
+          </Cip>
+        )}
+        {canManage && past && (
+          <EylemMenusu
+            kucuk
+            etiket={`${trDM(d)} görüşmesinin sonucu`}
+            ogeler={[
+              ...(['yapildi', 'gelinmedi', 'ertelendi'] as const).map((k) => ({
+                etiket: `${DURUM_TR[k]} olarak işaretle`,
+                ikon: 'check' as const,
+                gizli: g.durum === k,
+                onClick: () => isaretle(g, k),
+              })),
+              { etiket: 'İşareti kaldır', gizli: !g.durum, onClick: () => isaretle(g, null) },
+            ]}
+          />
+        )}
+        {canManage && !past && (
+          <div className="btns">
+            <button className="btn sm" onClick={() => onChange?.(g)}>
+              Değiştir
+            </button>
+            <button className="btn sm ghost" style={{ color: 'var(--signal)' }} onClick={() => cancel(g)}>
+              İptal
+            </button>
           </div>
-        )
-      })}
-    </section>
+        )}
+        {canRespond && !past && (
+          <div className="btns">
+            <button className="btn sm soft" aria-pressed={g.reply === 'ok'} onClick={() => reply(g, 'ok')}>
+              Katılacağım
+            </button>
+            <button className="btn sm" aria-pressed={g.reply === 'no'} onClick={() => reply(g, 'no')}>
+              Başka zaman
+            </button>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {yaklasan.length > 0 && (
+        <section className="card a" style={{ ['--d' as string]: 3, overflow: 'hidden' }} aria-labelledby="gor-yaklasan" data-testid="gorusme-yaklasan">
+          <h2 id="gor-yaklasan" className="gor-bolum">
+            Yaklaşan
+          </h2>
+          {yaklasan.map(satir)}
+        </section>
+      )}
+      {gecmis.length > 0 && (
+        <section className="card a" style={{ ['--d' as string]: 4, overflow: 'hidden' }} aria-labelledby="gor-gecmis" data-testid="gorusme-gecmis">
+          <h2 id="gor-gecmis" className="gor-bolum">
+            Geçmiş
+          </h2>
+          {gecmis.map(satir)}
+        </section>
+      )}
+    </>
   )
 }
 

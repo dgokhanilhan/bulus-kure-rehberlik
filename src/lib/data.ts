@@ -438,7 +438,12 @@ export interface Announcement {
   created_by: string | null
   author_name: string | null
   created_at: string
+  pinned_at?: string | null
+  updated_at?: string | null
 }
+/** Sabitlenen duyurular üstte (en son sabitlenen önce), sonra yeniden eskiye. */
+export const duyuruSirala = (l: Announcement[]) =>
+  [...l].sort((a, b) => (b.pinned_at ?? '').localeCompare(a.pinned_at ?? '') || b.created_at.localeCompare(a.created_at))
 export function useAnnouncements() {
   const { profile } = useAuth()
   const dual = useDualMode()
@@ -446,7 +451,7 @@ export function useAnnouncements() {
   return useQuery({
     queryKey: ['announcements', profile?.id, profile?.role],
     select: (l: Announcement[]) =>
-      l.filter(
+      duyuruSirala(l).filter(
         (a) =>
           calendarInScope({ ...a, target: a.scope, student_id: null }, profile?.role, profile?.id, students.data ?? []) &&
           (!dual || dual.as !== 'ogretmen' || a.created_by === dual.uid || a.audience.includes('ogretmen')),
@@ -455,7 +460,7 @@ export function useAnnouncements() {
       all<Announcement>(
         supabase
           .from('announcements')
-          .select('id, title, body, scope, level, class_id, audience, created_by, author_name, created_at')
+          .select('id, title, body, scope, level, class_id, audience, created_by, author_name, created_at, pinned_at, updated_at')
           .order('created_at', { ascending: false })
           .limit(200),
       ),
@@ -535,7 +540,7 @@ export function useDataset(enabled = true) {
         all<Exam>(
           supabase
             .from('exams')
-            .select('id, name, publisher, exam_date')
+            .select('id, name, publisher, exam_date, short_name')
             .not('published_at', 'is', null)
             .eq('exam_type', 'LGS')
             .eq('status', 'yayinda')
@@ -551,7 +556,7 @@ export function useDataset(enabled = true) {
             .order('q_no')
             .range(a, b),
         ),
-        all<Outcome & { full_text?: string | null }>(supabase.from('outcomes').select('code, subject, title, full_text').order('code')).then((l) =>
+        all<Outcome & { full_text?: string | null }>(supabase.from('outcomes').select('code, subject, title, full_text, short_name').order('code')).then((l) =>
           // Kısa adı "Hz" gibi kesik kalan eski kazanımlar her yerde tam metinle; "…" ile kısaltılanların tam metni raporlarda (fullTitle)
           katalogKazanimlari(l),
         ),
@@ -632,6 +637,8 @@ export interface Meeting {
   reply: 'ok' | 'no' | null
   canceled_at: string | null
   created_by: string
+  /** Rehberin işaretlediği sonuç; null: işaretlenmedi (uydurulmaz) */
+  durum?: 'yapildi' | 'gelinmedi' | 'ertelendi' | null
 }
 
 export function useMeetings(sid?: string) {
@@ -640,7 +647,7 @@ export function useMeetings(sid?: string) {
     queryFn: () => {
       let q = supabase
         .from('meetings')
-        .select('id, student_id, with_whom, starts_at, note, reply, canceled_at, created_by')
+        .select('id, student_id, with_whom, starts_at, note, reply, canceled_at, created_by, durum')
         .is('canceled_at', null)
         .order('starts_at', { ascending: false })
       if (sid) q = q.eq('student_id', sid)

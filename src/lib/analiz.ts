@@ -37,7 +37,11 @@ export interface Exam {
   name: string
   publisher: string | null
   exam_date: string
+  /** Grafik ve tablo başlığı için kısa ad (okul girer); yoksa tam ad kısaltılmadan gösterilir. */
+  short_name?: string | null
 }
+/** Deneme kısa adı: girilmişse o, yoksa tam ad (kısaltma uydurulmaz). */
+export const denemeKisaAd = (e: Pick<Exam, 'name' | 'short_name'>) => e.short_name?.trim() || e.name
 export interface SubjectResult {
   d: number
   y: number
@@ -82,13 +86,17 @@ export interface Outcome {
   outcomeId?: string
   source?: 'official' | 'pdf'
   outcomeType?: 'KAZANIM' | 'OGRENME_CIKTISI'
+  /** Okulun girdiği kısa Türkçe konu adı (ekranda öncelikli). */
+  short_name?: string | null
 }
 // 8. sınıf İngilizce (MEB programı) ünite adları ve kazanım kodundaki beceri harfleri (E8.<ünite>.<beceri><sıra>)
 const ING8_UNITE = ['Friendship', 'Teen Life', 'In the Kitchen', 'On the Phone', 'The Internet', 'Adventures', 'Tourism', 'Chores', 'Science', 'Natural Forces']
 const ING_BECERI: Record<string, string> = { L: 'dinleme', R: 'okuma', SI: 'karşılıklı konuşma', SP: 'sözlü anlatım', W: 'yazma' }
 /** Ekranda kısa konu adı. İngilizce kazanım metni uzun bir İngilizce cümledir; kodundaki ünite ve beceriden "Friendship ünitesi · okuma"
- *  yazılır. Kod tanınmazsa ya da başka dersse kazanımın kendi adı (uydurma ad yok). Kısa Türkçe ad aşama 6'da veritabanından gelecek. */
-export function kisaKonu(o: Pick<Outcome, 'code' | 'title' | 'subject'>): string {
+ *  yazılır. Kod tanınmazsa ya da başka dersse kazanımın kendi adı (uydurma ad yok). Okul kısa Türkçe ad girdiyse (outcomes.short_name) her zaman o önce gelir. */
+export function kisaKonu(o: Pick<Outcome, 'code' | 'title' | 'subject' | 'short_name'>): string {
+  const k = o.short_name?.trim()
+  if (k) return k
   const m = o.subject === 'ING' ? /^E8\.(\d+)\.([A-Z]+)\d*$/.exec(o.code) : null
   const u = m ? ING8_UNITE[Number(m[1]) - 1] : undefined
   const b = m ? ING_BECERI[m[2]!] : undefined

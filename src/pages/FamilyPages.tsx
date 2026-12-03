@@ -5,7 +5,7 @@ import { VeriDurumu } from '@/components/VeriDurumu'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
-import { fmt, gorevEtkisi, indexResults, studentExams, totalNet } from '@/lib/analiz'
+import { denemeKisaAd, fmt, gorevEtkisi, indexResults, studentExams, totalNet } from '@/lib/analiz'
 import { Cozemedim, YanlisDefteri } from '@/components/OgrenciDestek'
 import { SUBJECT_SHORT } from '@/components/Tasks'
 import {
@@ -188,7 +188,7 @@ export function OzetPage() {
             <div style={{ overflowX: 'auto' }}>
               <div style={{ minWidth: 460 }}>
                 {ex.length ? (
-                  <LineChart values={nets} labels={ex.map((x) => x.exam.name)} onSelect={(i) => setExam(ex[i]!.exam.id)} />
+                  <LineChart values={nets} labels={ex.map((x) => denemeKisaAd(x.exam))} onSelect={(i) => setExam(ex[i]!.exam.id)} />
                 ) : (
                   <div className="empty">Henüz deneme yok.</div>
                 )}
