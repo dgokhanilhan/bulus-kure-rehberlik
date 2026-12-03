@@ -1889,3 +1889,28 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
   .tabs.ogr-gruplar{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:0}
   .tabs.ogr-gruplar button{padding:4px 6px;font-size:14px;white-space:normal;line-height:1.2;text-align:center}
 }
+
+/* Bu hafta okulda (S6): gün kutusunda nokta + sayı, etkinlik adları altta tam */
+.bg-hafta li{min-height:0}
+.bg-nokta{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--primary)}
+.bg-nokta i{width:7px;height:7px;border-radius:99px;background:currentColor}
+.bg-hafta-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px}
+.bg-hafta-liste li{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:baseline}
+.bg-hafta-liste li .m{font-size:12px;white-space:nowrap}
+
+/* Yan menü (S7): yönetim bölümü başlığı, alçak ekranda sıkı aralık, kaydırılabilirken altta gölge */
+.nav-grup{display:block;margin:10px 12px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--on-nav-muted);opacity:.8}
+@media (min-width:861px){
+  .side[data-asagi]::after{content:"";position:sticky;bottom:-18px;flex:none;height:36px;margin:-36px -12px -18px;background:linear-gradient(to bottom,transparent,var(--nav) 85%);pointer-events:none;z-index:2}
+}
+@media (min-width:861px) and (max-height:900px){
+  .side{gap:10px;padding-top:12px;padding-bottom:12px}
+  .side .rolebox{display:none}
+  .nav{gap:2px}
+  .nav .navbtn{min-height:40px}
+  .nav .ind{height:40px}
+  .nav-grup{margin-top:6px}
+}
+@media (max-width:860px){.nav-grup{display:none}}
+.bg-ogr-bas{flex-wrap:wrap;gap:8px}
+@media (max-width:520px){.bg-ogr-bas .segm{width:100%}.bg-ogr-bas .segm button{flex:1}}

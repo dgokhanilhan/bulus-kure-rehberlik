@@ -83,6 +83,17 @@ export interface Outcome {
   source?: 'official' | 'pdf'
   outcomeType?: 'KAZANIM' | 'OGRENME_CIKTISI'
 }
+// 8. sınıf İngilizce (MEB programı) ünite adları ve kazanım kodundaki beceri harfleri (E8.<ünite>.<beceri><sıra>)
+const ING8_UNITE = ['Friendship', 'Teen Life', 'In the Kitchen', 'On the Phone', 'The Internet', 'Adventures', 'Tourism', 'Chores', 'Science', 'Natural Forces']
+const ING_BECERI: Record<string, string> = { L: 'dinleme', R: 'okuma', SI: 'karşılıklı konuşma', SP: 'sözlü anlatım', W: 'yazma' }
+/** Ekranda kısa konu adı. İngilizce kazanım metni uzun bir İngilizce cümledir; kodundaki ünite ve beceriden "Friendship ünitesi · okuma"
+ *  yazılır. Kod tanınmazsa ya da başka dersse kazanımın kendi adı (uydurma ad yok). Kısa Türkçe ad aşama 6'da veritabanından gelecek. */
+export function kisaKonu(o: Pick<Outcome, 'code' | 'title' | 'subject'>): string {
+  const m = o.subject === 'ING' ? /^E8\.(\d+)\.([A-Z]+)\d*$/.exec(o.code) : null
+  const u = m ? ING8_UNITE[Number(m[1]) - 1] : undefined
+  const b = m ? ING_BECERI[m[2]!] : undefined
+  return u && b ? `${u} ünitesi · ${b}` : o.title
+}
 export const outcomeCode = (o: Outcome) => (o.isTopic ? '—' : o.outcomeId ? (o.display ?? '—') : o.code)
 export const outcomeSourceLabel = (o: Pick<Outcome, 'source' | 'isTopic'>) => (o.isTopic ? 'PDF konu analizi' : o.source === 'pdf' ? 'Okulun PDF’den eklediği hedef' : 'Resmî program hedefi')
 
@@ -344,7 +355,7 @@ export function attention(
       continue
     }
     const rep = repeats(ds, s.id, undefined, idx).filter((r) => r.count >= st.repeatMin && r.lastWrong)
-    if (rep[0]) out.push({ sid: s.id, kind: 'down', tag: 'Tekrar eden hata', short: `${rep[0].outcome.title}: ${rep[0].count} denemede yanlış`, pr: 2 })
+    if (rep[0]) out.push({ sid: s.id, kind: 'down', tag: 'Tekrar eden hata', short: `${subjectOf(ds, rep[0].outcome.subject).short} · ${kisaKonu(rep[0].outcome)} · ${rep[0].count} denemede yanlış`, pr: 2 })
     else if (b && d >= st.netRise) out.push({ sid: s.id, kind: 'up', tag: 'Gelişim', short: `Toplam net ${f0(totalNet(b))} → ${f0(totalNet(a))}`, pr: 6 })
   }
   for (const t of tasks) {

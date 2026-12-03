@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { hataRol } from '@/lib/hataKaydi'
 import { HataSiniri } from './HataSiniri'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -144,7 +144,13 @@ function ProfileMenu() {
             </Link>
           )}
           {etkYetki.data && (
-            <Link className="pitem" role="menuitem" to="/etkinlik" onClick={() => setOpen(false)} style={{ color: 'var(--ink)', fontWeight: 500, textDecoration: 'none' }}>
+            <Link
+              className="pitem"
+              role="menuitem"
+              to="/etkinlik"
+              onClick={() => setOpen(false)}
+              style={{ color: 'var(--ink)', fontWeight: 500, textDecoration: 'none' }}
+            >
               <Icon name="lock" size={18} />
               Etkinlik günlüğü
             </Link>
@@ -334,6 +340,8 @@ function Bell({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void 
   )
 }
 
+const YONETIM_SAYFA = new Set<string>(['yonetim', 'gozetmen', 'onaylar'])
+
 export function AppShell() {
   const { role, session } = useAuth()
   hataRol(role)
@@ -379,34 +387,64 @@ export function AppShell() {
   // Telefonda alt çubukta ilk 4 sayfa + "Daha" (menü 5'ten uzunsa); geniş ekranda hepsi yan menüde.
   const overflow = items.length > 5
   const extra = overflow ? items.slice(4) : []
+  // Yan menü (S7): yönetim sayfaları (art arda duruyorsa) "Okul yönetimi" başlığıyla ayrılır; menü kaydırılabiliyorsa altta gölge görünür.
+  const yonIlk = (() => {
+    const ix = items.flatMap((x, i) => (YONETIM_SAYFA.has(x.id) ? [i] : []))
+    return ix.length >= 2 && ix.at(-1)! - ix[0]! === ix.length - 1 && ix[0]! > 0 ? ix[0]! : -1
+  })()
+  const sideRef = useRef<HTMLElement>(null)
+  const [asagi, setAsagi] = useState(false)
+  useEffect(() => {
+    const el = sideRef.current
+    if (!el) return
+    const f = () => setAsagi(el.scrollHeight - el.scrollTop - el.clientHeight > 4)
+    f()
+    el.addEventListener('scroll', f, { passive: true })
+    const ro = new ResizeObserver(f)
+    ro.observe(el)
+    if (el.firstElementChild) ro.observe(el.firstElementChild)
+    return () => {
+      el.removeEventListener('scroll', f)
+      ro.disconnect()
+    }
+  }, [])
   const extraBadge =
-    (extra.some((x) => x.id === 'iletisim') ? unread : 0) + (extra.some((x) => x.id === 'onaylar') ? pending : 0) + (extra.some((x) => x.id === 'ogretmenler-odasi') ? oda : 0)
+    (extra.some((x) => x.id === 'iletisim') ? unread : 0) +
+    (extra.some((x) => x.id === 'onaylar') ? pending : 0) +
+    (extra.some((x) => x.id === 'ogretmenler-odasi') ? oda : 0)
 
   return (
     <div className="app">
-      <nav className="side" aria-label="Ana menü">
+      <nav className="side" aria-label="Ana menü" ref={sideRef} data-asagi={asagi || undefined}>
         <div className="nav" ref={ref}>
           {ind}
           {items.map((it, i) => (
-            <NavLink key={it.id} to={`/${it.id}`} className={`navbtn${overflow && i >= 4 ? ' over' : ''}`}>
-              <Icon name={it.icon} />
-              <span className="lbl">{it.label}</span>
-              {it.id === 'iletisim' && unread > 0 && (
-                <span className="badge" aria-label={`${unread} okunmamış mesaj`}>
-                  {unread}
+            <Fragment key={it.id}>
+              {i === yonIlk && (
+                <span className="nav-grup" aria-hidden="true">
+                  Okul yönetimi
                 </span>
               )}
-              {it.id === 'onaylar' && pending > 0 && (
-                <span className="badge" aria-label={`${pending} bekleyen`}>
-                  {pending}
-                </span>
-              )}
-              {it.id === 'ogretmenler-odasi' && oda > 0 && (
-                <span className="badge" aria-label={`${oda} okunmamış sohbet mesajı`}>
-                  {oda > 99 ? '99+' : oda}
-                </span>
-              )}
-            </NavLink>
+              <NavLink to={`/${it.id}`} className={`navbtn${overflow && i >= 4 ? ' over' : ''}`}>
+                <Icon name={it.icon} />
+                <span className="lbl">{it.label}</span>
+                {it.id === 'iletisim' && unread > 0 && (
+                  <span className="badge" aria-label={`${unread} okunmamış mesaj`}>
+                    {unread}
+                  </span>
+                )}
+                {it.id === 'onaylar' && pending > 0 && (
+                  <span className="badge" aria-label={`${pending} bekleyen`}>
+                    {pending}
+                  </span>
+                )}
+                {it.id === 'ogretmenler-odasi' && oda > 0 && (
+                  <span className="badge" aria-label={`${oda} okunmamış sohbet mesajı`}>
+                    {oda > 99 ? '99+' : oda}
+                  </span>
+                )}
+              </NavLink>
+            </Fragment>
           ))}
           {overflow && (
             <button
