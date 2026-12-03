@@ -385,7 +385,7 @@ export function TaskModal({
               return (
                 <button type="button" key={o.code} aria-pressed={on} onClick={() => konuSec(o.code)}>
                   <span style={{ flex: 1 }}>{o.title}</span>
-                  {r && <span className="chip down">Tekrar eden hata · {r.count} deneme</span>}
+                  {r && <span className="chip n">Tekrar eden hata · {r.count} deneme</span>}
                   {on && <Icon name="check" size={18} stroke={2.6} />}
                 </button>
               )

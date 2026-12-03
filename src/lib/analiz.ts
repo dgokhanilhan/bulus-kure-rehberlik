@@ -430,3 +430,11 @@ export function classHeat(ds: Dataset, studentIds: string[], subject: Subject, e
     }),
   }))
 }
+
+/** Öğrenci listesinde "tekrar eden hata" sayısının uyarı (turuncu) sayılacağı eşik: listenin ortalamasının 1,5 katı, en az 3.
+ *  Böylece neredeyse herkes turuncu görünmez; yalnız belirgin biçimde öne çıkanlar uyarı alır. */
+export function tekrarUyariEsigi(sayilar: number[]): number {
+  if (!sayilar.length) return 3
+  const ort = sayilar.reduce((a, b) => a + b, 0) / sayilar.length
+  return Math.max(3, Math.ceil(ort * 1.5))
+}

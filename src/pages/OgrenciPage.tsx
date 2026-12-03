@@ -471,7 +471,7 @@ export default function OgrenciPage() {
                         </div>
                       </td>
                       <td>
-                        <span className="chip down">{k.count} denemede yanlış</span>
+                        <span className="chip n">{k.count} denemede yanlış</span>
                       </td>
                       {F && (
                         <td>
@@ -762,8 +762,8 @@ function NotesTab({ sid, F }: { sid: string; F: boolean }) {
                     {a.sub ? `· ${a.sub}` : ''}
                   </span>
                 </b>
-                <span className={`chip ${n.visibility === 'veli' ? 'down' : n.visibility === 'rehber' ? 'dark' : 'n'}`}>
-                  {n.visibility === 'rehber' && <Icon name="lock" size={12} stroke={2} />}
+                <span className={`chip ${n.visibility === 'rehber' ? 'dark' : 'n'}`}>
+                  <Icon name={n.visibility === 'rehber' ? 'lock' : n.visibility === 'veli' ? 'user' : 'users'} size={12} stroke={2} />
                   {VIS_TR[n.visibility]}
                 </span>
               </div>

@@ -2,6 +2,7 @@
 // Eski /iletisim?sekme=duyurular bağlantıları /duyurular'a yönlenir (App).
 // Kim neyi görür ve kime yazar veritabanında (RLS + fonksiyonlar) zorlanır; bu ekran yalnız arayüzdür.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { BosDurum, SayfaBasligi } from '@/components/ui'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -34,10 +35,8 @@ export default function IletisimPage() {
   if (sp.get('sekme') === 'duyurular' || sp.get('tab') === 'duyurular') return <Navigate to="/duyurular" replace />
   return (
     <>
-      <div className="head a">
-        <h1 className="hd">İletişim</h1>
-      </div>
-      {canMessage ? <Mesajlar convs={convs.data ?? []} loading={convs.isLoading} /> : <div className="empty">Bu bölüm okul yönetimince kapatıldı.</div>}
+      <SayfaBasligi baslik="İletişim" />
+      {canMessage ? <Mesajlar convs={convs.data ?? []} loading={convs.isLoading} /> : <BosDurum ikon="lock">Bu bölüm okul yönetimince kapatıldı.</BosDurum>}
     </>
   )
 }
@@ -47,9 +46,7 @@ export function DuyurularPage() {
   const { role } = useAuth()
   return (
     <>
-      <div className="head a">
-        <h1 className="hd">Duyurular</h1>
-      </div>
+      <SayfaBasligi baslik="Duyurular" />
       {role === 'admin' && <AcilisYonetim />}
       <Yenilikler />
       <Duyurular />

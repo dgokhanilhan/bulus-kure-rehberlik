@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { VeriDurumu } from '@/components/VeriDurumu'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { fmt, indexResults, repeats, totalNet } from '@/lib/analiz'
+import { fmt, indexResults, repeats, tekrarUyariEsigi, totalNet } from '@/lib/analiz'
 import { useClasses, useDataset, useStudents } from '@/lib/data'
 import { useGenelDataset } from '@/lib/denemeData'
 import { lastExamDelta } from '@/lib/denemeGenel'
@@ -92,6 +92,7 @@ const genel = useGenelDataset()
   const visible = new Set((students.data ?? []).map((s) => s.class_name))
   const needle = fold(q)
   const list = rows.filter(({ s }) => (cls === 'all' || s.class_name === cls) && (!needle || fold(s.full_name).includes(needle) || (s.school_no ?? '').includes(needle)))
+  const tekrarEsik = tekrarUyariEsigi(rows.filter((r) => r.net != null).map((r) => r.rep))
 
   // Veli toplantısı görünümü (?gorunum=veli-toplantisi): seçili sınıfın her öğrencisi için özet ve görüşme formu
   const grade = (classes.data ?? []).find((c) => c.name === cls)?.grade ?? null
@@ -167,6 +168,7 @@ const genel = useGenelDataset()
               </thead>
               <tbody>
                 {list.map(({ s, net, d, rep }) => {
+                  // Turuncu yalnız listedeki öğrencilerin belirgin üstündekilerde (uyarı körlüğü olmasın); diğerleri nötr sayı
                   const open = () => nav(`/ogrenciler/${s.id}`, { state: { liste: sp.toString() } })
                   return (
                     <tr
@@ -194,7 +196,7 @@ const genel = useGenelDataset()
                         {d == null ? '—' : `${d > 0 ? '↑ ' : d < 0 ? '↓ ' : ''}${fmt(Math.abs(d))}`}
                       </td>
                       <td className="ogr-durum">
-                        {net == null ? <span className="chip n">{s.grade === 8 && dsq.data?.exams.length ? 'Girmedi' : 'Henüz sonuç yok'}</span> : rep ? <span className="chip down">{rep} tekrar eden hata</span> : <span className="chip up">Takipte</span>}
+                        {net == null ? <span className="chip n">{s.grade === 8 && dsq.data?.exams.length ? 'Girmedi' : 'Henüz sonuç yok'}</span> : rep ? <span className={`chip ${rep >= tekrarEsik ? 'down' : 'n'}`}>{rep} tekrar eden hata</span> : <span className="chip up">Takipte</span>}
                       </td>
                     </tr>
                   )
