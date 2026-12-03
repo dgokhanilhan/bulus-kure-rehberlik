@@ -1739,18 +1739,11 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
 .oneri-gorev .btn{min-height:44px}
 
 /* ───────── Raporlar (rapor merkezi, öğretmen tarafı) ───────── */
-.rm-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:24px;padding:28px 30px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:center;color:var(--on-primary);background:linear-gradient(135deg,var(--primary) 0%,color-mix(in srgb,var(--primary) 72%,var(--ink-fixed)) 100%);box-shadow:0 18px 40px color-mix(in srgb,var(--primary) 28%,transparent)}
-.rm-hero::before{content:"";position:absolute;z-index:-1;width:340px;height:340px;right:-90px;top:-150px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--highlight) 55%,transparent) 0%,transparent 70%)}
-.rm-hero::after{content:"";position:absolute;z-index:-1;width:260px;height:260px;left:-80px;bottom:-170px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--on-primary) 16%,transparent) 0%,transparent 70%)}
-.rm-hero-metin{display:flex;flex-direction:column;gap:8px;min-width:0}
-.rm-ust{display:inline-flex;align-items:center;gap:6px;width:fit-content;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:5px 11px;border-radius:99px;background:color-mix(in srgb,var(--on-primary) 14%,transparent);border:1px solid color-mix(in srgb,var(--on-primary) 22%,transparent)}
-.rm-baslik{font-family:var(--font-display);font-size:38px;font-weight:500;letter-spacing:-.6px;line-height:1.08;margin:2px 0 0}
-.rm-hero-metin p{margin:0;font-size:15px;line-height:1.55;opacity:.92;max-width:52ch}
-.rm-sayilar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.rm-sayi{display:flex;flex-direction:column;gap:4px;padding:14px 14px 13px;border-radius:16px;background:color-mix(in srgb,var(--on-primary) 12%,transparent);border:1px solid color-mix(in srgb,var(--on-primary) 20%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);min-width:0}
-.rm-sayi b{font-family:var(--font-display);font-size:30px;font-weight:600;line-height:1.05;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-serit{display:flex;flex-wrap:wrap;gap:10px}
+.rm-sayi{flex:1 1 160px;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);min-width:0}
+.rm-sayi b{font-family:var(--font-display);font-size:26px;font-weight:600;line-height:1.05;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rm-sayi b.yazi{font-size:21px;padding:5px 0 4px}
-.rm-sayi span{font-size:12.5px;line-height:1.3;opacity:.9}
+.rm-sayi span{font-size:12.5px;line-height:1.3;color:var(--ink-muted)}
 .rm-bilgi{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);color:var(--ink-2);font-size:13.5px}
 .rm-bilgi svg{flex-shrink:0;color:var(--primary);margin-top:1px}
 
@@ -1814,7 +1807,6 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
 .rm-gelisim-secim select{flex:1 1 160px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 12px;font:inherit;font-size:14px}
 
 @media (max-width:900px){
-  .rm-hero{grid-template-columns:minmax(0,1fr);padding:22px 20px;gap:18px}
   .rm-odak{grid-template-columns:minmax(0,1fr);gap:14px}
   .rm-odak-btn{width:100%}
   .rm-satir{grid-template-columns:42px minmax(0,1fr) auto;gap:8px 12px}
@@ -1823,9 +1815,6 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
   .rm-satir-btn{grid-column:2/-1;grid-row:3;justify-content:flex-start}
 }
 @media (max-width:640px){
-  .rm-baslik{font-size:30px}
-  .rm-hero-metin p{font-size:14px}
-  .rm-sayilar{gap:8px}
   .rm-sayi{padding:11px 10px}
   .rm-sayi b{font-size:24px}
   .rm-sayi span{font-size:11.5px}
@@ -1945,3 +1934,7 @@ tr.sinif-ayirici th{background:var(--paper);font-size:13px;font-weight:700;color
 .as-grup .pgrid>.card{height:100%}
 /* Öğrenci (S47): telefonda "Bugünün 3 konusu" en üstte */
 @media (max-width:980px){.as-ust>[data-testid="bugunun-konulari"]{order:-1}}
+.sb-filtre{align-items:flex-end}
+/* Takvim (S36): geniş ekranda araç çubuğu tek satır */
+@media (min-width:1100px){.caltool{flex-wrap:nowrap}.calfilt{flex-wrap:nowrap}.calfilt .field{min-width:140px}.calfilt .btn{white-space:nowrap}}
+.oda-giris>.oda-takip{flex-direction:row;align-self:flex-start;width:auto;height:auto;padding:10px 16px;white-space:normal}
