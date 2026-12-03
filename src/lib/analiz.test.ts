@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { attention, DEFAULT_TODAY, fmt, konuStatus, repeats, totalNet, wrongOutcomes, type Dataset, type Question, type Result } from './analiz'
+import { attention, DEFAULT_TODAY, kisaKonu, fmt, konuStatus, repeats, totalNet, wrongOutcomes, type Dataset, type Question, type Result } from './analiz'
 import { SUBJECTS } from './analiz'
 
 const q = (exam_id: string, q_no: number, code: string | null, match: Question['match'] = 'code_exact', correct = 'A'): Question => ({
@@ -79,6 +79,15 @@ describe('repeats / wrongOutcomes', () => {
   })
 })
 
+describe('kisaKonu', () => {
+  it('İngilizce kodu ünite + beceri olur; tanınmayan kod ve diğer dersler kendi adıyla kalır', () => {
+    expect(kisaKonu({ code: 'E8.1.R2', subject: 'ING', title: 'Students will be able to understand short and simple invitation letters' })).toBe('Friendship ünitesi · okuma')
+    expect(kisaKonu({ code: 'E8.10.SI1', subject: 'ING', title: 'x' })).toBe('Natural Forces ünitesi · karşılıklı konuşma')
+    expect(kisaKonu({ code: 'E8.11.R1', subject: 'ING', title: 'Uzun metin' })).toBe('Uzun metin')
+    expect(kisaKonu({ code: 'M.8.1.2.2', subject: 'MAT', title: 'Üslü ifadeler' })).toBe('Üslü ifadeler')
+  })
+})
+
 describe('attention (Bugün)', () => {
   it('düşüş, kalıcı hata, gelişim, eksik ve gecikme kuralları', () => {
     const d = ds()
@@ -105,7 +114,7 @@ describe('attention (Bugün)', () => {
     // a: −3, e: −6 → ortalama −4,5; ikisi de sınıfa göre belirgin düşmedi (a'nın kalıcı hatası yine görünür)
     d.results.push(res('e2', 'e', 'AA', 10), res('e3', 'e', 'AA', 4))
     const ae = attention(d, [{ id: 'a' }, { id: 'e' }], [], '2026-09-10', DEFAULT_TODAY, { goreli: true })
-    expect(by(ae, 'a')).toEqual(['Tekrar eden hata: Üslü ifadeler: 3 denemede yanlış'])
+    expect(by(ae, 'a')).toEqual(['Tekrar eden hata: Matematik · Üslü ifadeler · 3 denemede yanlış'])
     expect(by(ae, 'e')).toEqual([])
     expect(attention(d, [{ id: 'a' }, { id: 'e' }], [], '2026-09-10').filter((x) => x.tag === 'Düşüş')).toHaveLength(2)
     // tek öğrenci: ham değişim

@@ -77,7 +77,10 @@ function useGununAkisi(): AkisOge[] {
           saat: e.starts_at?.slice(0, 5) ?? null,
           sira: e.starts_at?.slice(0, 5) ?? '00:00',
           ad: e.title,
-          alt: [EVENT_TR[e.type], e.location].filter(Boolean).join(' · '),
+          // Tür adı başlıkla aynıysa ikinci kez yazılmaz ("Nöbet / Nöbet")
+          alt: [EVENT_TR[e.type]?.toLocaleLowerCase('tr') === e.title.trim().toLocaleLowerCase('tr') ? null : EVENT_TR[e.type], e.location]
+            .filter(Boolean)
+            .join(' · '),
           git: '/takvim',
         })
       }
@@ -225,7 +228,7 @@ export function Yapilacaklar() {
   )
 }
 
-/** Bu hafta okulda: takvimden Pazartesi–Cuma, gün başına en çok 2 etkinlik. */
+/** Bu hafta okulda: takvimden Pazartesi–Cuma. Gün kutusunda yalnız nokta + sayı (ad kesilmez); etkinlikler altta tarih sırasıyla listelenir. */
 export function BuHafta() {
   const mods = useModules()
   const nav = useNavigate()
@@ -235,7 +238,13 @@ export function BuHafta() {
   const takvim = useCalendar(pzt, cum)
   if (!mods.takvim) return null
   const gunler = [0, 1, 2, 3, 4].map((i) => addDays(pzt, i))
+  const GUN = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum']
   const ev = (takvim.data ?? []).filter((e) => !e.taslak)
+  const liste = [...ev].sort((a, b) => a.starts_on.localeCompare(b.starts_on) || (a.starts_at ?? '').localeCompare(b.starts_at ?? ''))
+  const gunAdi = (d: string) => {
+    const i = gunler.indexOf(d < pzt ? pzt : d)
+    return i < 0 ? trDM(d) : `${GUN[i]} ${Number(d.slice(8))}`
+  }
   return (
     <section className="card a" style={{ ['--d' as string]: 2, padding: 16, display: 'grid', gap: 8 }} aria-labelledby="bg-hafta-b" data-testid="bu-hafta">
       <div className="kv">
@@ -248,21 +257,38 @@ export function BuHafta() {
       </div>
       <ol className="bg-hafta">
         {gunler.map((g, i) => {
-          const o = ev.filter((e) => e.starts_on <= g && e.ends_on >= g)
+          const n = ev.filter((e) => e.starts_on <= g && e.ends_on >= g).length
           return (
             <li key={g} className={g === bugun ? 'bugun' : ''} aria-current={g === bugun ? 'date' : undefined}>
-              <span className="m">{['Pzt', 'Sal', 'Çar', 'Per', 'Cum'][i]}</span>
+              <span className="m">{GUN[i]}</span>
               <b>{Number(g.slice(8))}</b>
-              {o.slice(0, 2).map((e) => (
-                <span key={e.id} className="bg-ev">
-                  {e.title}
+              {n > 0 ? (
+                <span className="bg-nokta">
+                  <i aria-hidden="true" />
+                  {n}
+                  <span className="sr-only"> etkinlik</span>
                 </span>
-              ))}
-              {o.length > 2 && <span className="m bg-ev">+{o.length - 2}</span>}
+              ) : (
+                <span className="sr-only">etkinlik yok</span>
+              )}
             </li>
           )
         })}
       </ol>
+      {liste.length > 0 && (
+        <ul className="bg-hafta-liste">
+          {liste.map((e) => (
+            <li key={e.id}>
+              <span className="m">
+                {gunAdi(e.starts_on)}
+                {e.ends_on > e.starts_on ? `–${gunAdi(e.ends_on > cum ? cum : e.ends_on)}` : ''}
+                {e.starts_at ? ` · ${e.starts_at.slice(0, 5)}` : ''}
+              </span>
+              <span>{e.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
