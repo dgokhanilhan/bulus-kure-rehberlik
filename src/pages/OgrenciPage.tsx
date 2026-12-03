@@ -624,7 +624,6 @@ export default function OgrenciPage() {
           name={s.full_name}
           denemeler={denemeler}
           tasks={myTasks}
-          onPlan={() => setModal({ t: 'meeting' })}
           onChange={(g) => setModal({ t: 'meeting', edit: g })}
           onGoreve={(k) =>
             setModal({
@@ -714,7 +713,6 @@ function MeetingsTab({
   name,
   denemeler,
   tasks,
-  onPlan,
   onChange,
   onGoreve,
 }: {
@@ -723,7 +721,6 @@ function MeetingsTab({
   name: string
   denemeler: DenemeSatiri[]
   tasks: Task[]
-  onPlan: () => void
   onChange: (g: Meeting) => void
   onGoreve: (k: Karar) => void
 }) {
@@ -736,10 +733,6 @@ function MeetingsTab({
     )
   return (
     <>
-      <button className="btn pri a" style={{ alignSelf: 'flex-start' }} onClick={onPlan}>
-        <Icon name="plus" size={18} stroke={2} />
-        Görüşme planla
-      </button>
       {q.data && <GorusmeHazirlik sid={sid} denemeler={denemeler} tasks={tasks} meetings={q.data} />}
       {q.data && <MeetingList meetings={q.data} studentName={() => name} canManage onChange={onChange} />}
       {q.data && <GorusmeKararlari sid={sid} meetings={q.data} tasks={tasks} onGoreve={onGoreve} />}

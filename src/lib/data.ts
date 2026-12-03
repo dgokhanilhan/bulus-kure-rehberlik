@@ -637,6 +637,8 @@ export interface Meeting {
   reply: 'ok' | 'no' | null
   canceled_at: string | null
   created_by: string
+  /** Rehberin işaretlediği sonuç; null: işaretlenmedi (uydurulmaz) */
+  durum?: 'yapildi' | 'gelinmedi' | 'ertelendi' | null
 }
 
 export function useMeetings(sid?: string) {
@@ -645,7 +647,7 @@ export function useMeetings(sid?: string) {
     queryFn: () => {
       let q = supabase
         .from('meetings')
-        .select('id, student_id, with_whom, starts_at, note, reply, canceled_at, created_by')
+        .select('id, student_id, with_whom, starts_at, note, reply, canceled_at, created_by, durum')
         .is('canceled_at', null)
         .order('starts_at', { ascending: false })
       if (sid) q = q.eq('student_id', sid)
