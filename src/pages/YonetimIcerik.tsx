@@ -296,7 +296,7 @@ export function GuvenlikOzeti() {
           Yönetici dahil mevcut hesapların rollerini aşağıdaki <b>Hesap rolleri ve yönetici atama</b> bölümünden düzenleyebilirsin. Yönetici rolü zorunlu Authenticator doğrulaması ister. Ders ataması: <b>Ders atamaları</b> ya da öğretmenin Düzenle penceresi.
         </span>
         <span>
-          Kim neyi değiştirdi: <Link to="/ayarlar">Sistem ayarları → İşlem kayıtları</Link>.
+          Kim neyi değiştirdi: <Link to="/ayarlar">Okul ayarları → İşlem kayıtları</Link>.
         </span>
         <span className="m" style={{ fontSize: 13 }}>
           Bilerek burada olmayanlar: gizli anahtarlar ve API anahtarları, SQL düzenleyici, veritabanı yedeği ve toplu silme. Bunlar yalnız sunucu tarafında, teknik sorumlu tarafından yönetilir.

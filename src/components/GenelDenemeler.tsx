@@ -249,9 +249,12 @@ function Analiz({ exam, result, profile, sections }: { exam: GenelExam; result: 
                   <tr key={r.id}>
                     <td style={{ fontSize: 13 }}>
                       <span className="mono">{r.code ?? ''}</span> {r.title} <span className="m">· {r.sections.map(label).join(', ')}</span>
-                      <div className="m" style={{ fontSize: 12 }}>
-                        {r.source === 'pdf' ? 'Okulun PDF’den eklediği hedef' : 'Resmî program hedefi'}
-                      </div>
+                      {/* Kaynak yalnız resmî programdan farklıysa yazılır (her satırda tekrar etmesin) */}
+                      {r.source === 'pdf' && (
+                        <div className="m" style={{ fontSize: 12 }}>
+                          Okulun PDF’den eklediği hedef
+                        </div>
+                      )}
                     </td>
                     <td className="num">{r.n}</td>
                     <td className="num">{r.d}</td>

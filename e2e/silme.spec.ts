@@ -10,13 +10,15 @@ test('rehber öğrenciyi siler; branş öğretmeni silme düğmesini görmez', a
     .single()
   await login(page, ...DEMO.matematik)
   await openStudent(page, ELIF) // branş öğretmeni yalnız ders verdiği sınıfı (8/A) açabilir (0023)
-  await expect(page.getByRole('button', { name: 'Öğrenciyi sil' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Öğrenci işlemleri' })).toHaveCount(0)
   await page.getByRole('button', { name: /^Profil:/ }).click()
   await page.getByRole('menuitem', { name: 'Çıkış yap' }).click()
 
   await login(page, ...DEMO.rehber)
   await openStudent(page, st!.id)
-  await page.getByRole('button', { name: 'Öğrenciyi sil' }).click()
+  // Silme ana düğmelerin yanında değil, "⋯" menüsünde (tasarım dalgası 3)
+  await page.getByRole('button', { name: 'Öğrenci işlemleri' }).click()
+  await page.getByRole('menuitem', { name: 'Öğrenciyi sil' }).click()
   const dlg = page.getByRole('dialog', { name: 'Öğrenciyi sil' })
   await dlg.getByLabel(/Onaylamak için/).fill('e2e silinecek öğrenci') // büyük/küçük harf fark etmez
   await dlg.getByRole('button', { name: 'Kalıcı olarak sil' }).click()

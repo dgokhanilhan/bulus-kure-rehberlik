@@ -34,6 +34,7 @@ import {
 } from '@/lib/data'
 import { ago, initials, todayISO, trD } from '@/lib/format'
 import { Icon } from '@/components/Icon'
+import { EylemMenusu } from '@/components/ui'
 import { Seg, useIndicator } from '@/components/Indicator'
 import { LineChart } from '@/components/LineChart'
 import { TaskList, TaskModal } from '@/components/Tasks'
@@ -183,9 +184,7 @@ export default function OgrenciPage() {
               <Icon name="task" size={18} />
               Görev ata
             </button>
-            <button className="btn ghost" style={{ color: 'var(--signal-ink)' }} onClick={() => setDelOpen(true)} aria-label="Öğrenciyi sil">
-              <Icon name="trash" size={18} />
-            </button>
+            <EylemMenusu etiket="Öğrenci işlemleri" ogeler={[{ etiket: 'Öğrenciyi sil', ikon: 'trash', tehlikeli: true, onClick: () => setDelOpen(true) }]} />
           </div>
         )}
       </div>
@@ -575,7 +574,7 @@ export default function OgrenciPage() {
       )}
       {tab === 'notlar' && <NotesTab sid={s.id} F={F} />}
       {tab === 'devamsizlik' && <DevamsizlikTab s={s} />}
-      {tab === 'gunluk-kontrol' && <GunlukKontrolSekme sid={s.id} />}
+      {tab === 'gunluk-kontrol' && <GunlukKontrolSekme sid={s.id} sinif={s.class_name} />}
       {tab === 'hedef' && <HedefTab sid={s.id} grade={sGrade} />}
       {tab === 'etut' && mods.etut && (
         <EtutTab

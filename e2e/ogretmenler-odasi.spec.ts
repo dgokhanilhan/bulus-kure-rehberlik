@@ -149,7 +149,9 @@ test('rehber: Oda, Öğrenci Takip ve Sohbet; matematik öğretmeni anılınca b
   expect(bild).toHaveLength(1)
   expect(bild![0]!.link).toMatchObject({ page: 'ogretmenler-odasi', tab: 'sohbet', kanal: 'genel' })
   await odaAc(p2)
-  await expect(p2.getByRole('heading', { level: 1 })).toHaveText(/^(Ortaokul|Lise|İlkokul)(\/(Ortaokul|Lise))* Öğretmenler Odası$/)
+  // Başlık sade; kademeler altında küçük yazılır
+  await expect(p2.getByRole('heading', { level: 1 })).toHaveText('Öğretmenler Odası')
+  await expect(p2.locator('.sayfa-basligi .sb-alt')).toHaveText(/^(Ortaokul|Lise|İlkokul)( · (Ortaokul|Lise))*$/)
   await p2.getByRole('tab', { name: /Sohbet/ }).click()
   await expect(p2.locator('.oda-mesaj', { hasText: `${IZ} toplantı` })).toHaveClass(/anildi/)
   // Canlı: rehberin yeni mesajı sayfa yenilenmeden gelir

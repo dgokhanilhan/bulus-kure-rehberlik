@@ -6,6 +6,7 @@ import { useRefresh } from '@/lib/data'
 import { addDays, nextDow, todayISO, trD, trDShort, trDW } from '@/lib/format'
 import type { Student } from '@/lib/types'
 import { Icon } from './Icon'
+import { EylemMenusu } from './ui'
 import { Modal } from './Modal'
 import { Seg } from './Indicator'
 import { useToast } from './Toast'
@@ -144,10 +145,7 @@ export function TaskList({ tasks, mode, onEdit, etki }: { tasks: Task[]; mode: M
                   <Icon name="pen" size={14} />
                   Düzenle
                 </button>
-                <button className="btn sm ghost" style={done ? undefined : { color: 'var(--signal)' }} onClick={() => remove(t)}>
-                  <Icon name="trash" size={14} />
-                  Sil
-                </button>
+                <EylemMenusu kucuk etiket={`${t.topic} görev işlemleri`} ogeler={[{ etiket: 'Görevi sil', ikon: 'trash', tehlikeli: true, onClick: () => void remove(t) }]} />
               </div>
             )}
           </article>

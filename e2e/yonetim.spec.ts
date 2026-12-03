@@ -67,7 +67,8 @@ test.describe.serial('Yönetim paneli', () => {
 
     // Dolu sınıf silinmez
     await tab(page, 'Sınıflar').click()
-    await page.getByRole('button', { name: '5/Y sınıfını sil' }).click()
+    await page.getByRole('button', { name: '5/Y sınıfı işlemleri' }).click()
+    await page.getByRole('menuitem', { name: '5/Y sınıfını sil' }).click()
     let del = page.getByRole('dialog', { name: '5/Y sınıfını sil' })
     await del.getByLabel('Onaylamak için “5/Y” yaz').fill('5/Y')
     await del.getByRole('button', { name: 'Kalıcı olarak sil' }).click()
@@ -81,14 +82,16 @@ test.describe.serial('Yönetim paneli', () => {
     await ed.getByLabel('Sınıf').selectOption({ label: '3/A' })
     await ed.getByRole('button', { name: 'Kaydet' }).click()
     await expect(row).toContainText('3/A')
-    await page.getByRole('button', { name: 'Deniz Yönetim sil' }).click()
+    await page.getByRole('button', { name: 'Deniz Yönetim işlemleri' }).click()
+    await page.getByRole('menuitem', { name: 'Deniz Yönetim sil' }).click()
     del = page.getByRole('dialog', { name: 'Öğrenciyi sil' })
     await del.getByLabel('Onaylamak için “Deniz Yönetim” yaz').fill('deniz yönetim')
     await del.getByRole('button', { name: 'Kalıcı olarak sil' }).click()
     await expect(row).toHaveCount(0)
 
     await tab(page, 'Sınıflar').click()
-    await page.getByRole('button', { name: '5/Y sınıfını sil' }).click()
+    await page.getByRole('button', { name: '5/Y sınıfı işlemleri' }).click()
+    await page.getByRole('menuitem', { name: '5/Y sınıfını sil' }).click()
     del = page.getByRole('dialog', { name: '5/Y sınıfını sil' })
     await del.getByLabel('Onaylamak için “5/Y” yaz').fill('5/Y')
     await del.getByRole('button', { name: 'Kalıcı olarak sil' }).click()
