@@ -104,6 +104,16 @@ export function EylemMenusu({ etiket, ogeler, kucuk, metin }: { etiket: string; 
   const acik = konum !== null
   useEffect(() => {
     if (!acik) return
+    const yerlestir = () => {
+      const l = liste.current
+      const d = dugme.current
+      if (!l || !d) return
+      const h = l.getBoundingClientRect().height
+      const r = d.getBoundingClientRect()
+      const ust = r.bottom + 6 + h > window.innerHeight - 8 && r.top - 6 - h >= 8
+      l.style.top = `${ust ? r.top - 6 - h : r.bottom + 6}px`
+      l.style.right = `${Math.max(8, window.innerWidth - r.right)}px`
+    }
     const dis = (e: MouseEvent) => {
       const h = e.target as Node
       if (!liste.current?.contains(h) && !dugme.current?.contains(h)) setKonum(null)
@@ -113,17 +123,25 @@ export function EylemMenusu({ etiket, ogeler, kucuk, metin }: { etiket: string; 
       setKonum(null)
       dugme.current?.focus()
     }
+    // Sayfa kayarsa (ör. yüklenince bölüm görünür alana kayar) menü düğmeyi izler; düğme ekrandan çıkınca kapanır
+    const izle = () => {
+      const r = dugme.current?.getBoundingClientRect()
+      if (!r || r.bottom < 0 || r.top > window.innerHeight) return setKonum(null)
+      yerlestir()
+    }
     const kapat = () => setKonum(null)
     document.addEventListener('mousedown', dis)
     document.addEventListener('keydown', tus)
     window.addEventListener('resize', kapat)
-    window.addEventListener('scroll', kapat, true)
-    liste.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+    window.addEventListener('scroll', izle, true)
+    // Ekranın altına taşan menü düğmenin üstüne açılır; odak sayfayı kaydırmaz
+    yerlestir()
+    liste.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true })
     return () => {
       document.removeEventListener('mousedown', dis)
       document.removeEventListener('keydown', tus)
       window.removeEventListener('resize', kapat)
-      window.removeEventListener('scroll', kapat, true)
+      window.removeEventListener('scroll', izle, true)
     }
   }, [acik])
   const gorunen = ogeler.filter((o) => !o.gizli)
