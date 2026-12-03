@@ -1851,3 +1851,15 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
 /* İki adımlı doğrulama: "Bu cihaza 30 gün güven" seçimi (dokunma hedefi tüm satır) */
 .guven-sec{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer;text-align:left}
 .guven-sec input{width:22px;height:22px;min-height:0;margin:1px 0 0;flex:none;accent-color:var(--primary)}
+
+/* ——— Ortak bileşenler (src/components/ui.tsx, tasarım dalgası 2) ——— */
+.btn.tehlike{background:transparent;color:var(--signal-ink,var(--signal));border-color:var(--signal-line,var(--line));font-weight:600}
+.btn.tehlike:hover{background:var(--signal-soft)}
+.chip.bilgi{background:var(--surface-sunken);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.sayfa-basligi .sb-metin{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sayfa-basligi .sb-alt{margin:0;font-size:14px;max-width:72ch}
+.bos-durum{display:flex;flex-direction:column;align-items:center;gap:10px}
+.bos-durum .bd-ikon{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--ink-muted);box-shadow:inset 0 0 0 1px var(--line)}
+.bos-durum.kucuk{padding:18px 16px;gap:8px}
+.bos-durum .btn{min-height:44px}
+.kart{padding:20px;display:flex;flex-direction:column;gap:10px;min-width:0}

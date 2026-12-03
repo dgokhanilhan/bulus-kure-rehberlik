@@ -353,7 +353,7 @@ export default function OdaOgrenciTakip() {
                       <td>
                         {r.s.grade === 8 ? (
                           r.tekrar.length ? (
-                            <span className="chip down">{r.tekrar.length} konu</span>
+                            <span className="chip n">{r.tekrar.length} konu</span>
                           ) : (
                             <span className="m">—</span>
                           )

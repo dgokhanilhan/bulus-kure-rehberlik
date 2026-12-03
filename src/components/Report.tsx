@@ -533,7 +533,7 @@ function ReportView({
         </div>
         <div className="rbar-eylem" role="toolbar" aria-label="Rapor işlemleri">
         {E && V && ayar.bool('rapor.ai') && (
-          <button className={`btn sm ${ai === 'run' ? '' : 'gold'}`} onClick={writeAi} disabled={ai === 'run'}>
+          <button className={`btn sm ${ai === 'run' ? '' : 'soft'}`} onClick={writeAi} disabled={ai === 'run'}>
             {ai === 'run' ? (
               <>
                 <span className="spinner" aria-hidden="true" /> Yazıyor… {sure} sn

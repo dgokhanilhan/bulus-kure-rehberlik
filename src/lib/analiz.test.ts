@@ -172,3 +172,13 @@ describe('görevin etkisi (işe yaradı mı?)', () => {
     expect(gorevEtkisi(d, 'c', gorev('M.1', '2026-09-01'))!.durum).toBe('bekliyor')
   })
 })
+
+describe('tekrarUyariEsigi', () => {
+  it('listenin ortalamasının 1,5 katı, en az 3', async () => {
+    const { tekrarUyariEsigi } = await import('./analiz')
+    expect(tekrarUyariEsigi([])).toBe(3)
+    expect(tekrarUyariEsigi([0, 1, 1])).toBe(3)
+    expect(tekrarUyariEsigi([4, 4, 4, 4])).toBe(6)
+    expect(tekrarUyariEsigi([2, 3, 4, 3])).toBe(5)
+  })
+})

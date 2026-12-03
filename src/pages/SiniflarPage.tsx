@@ -286,13 +286,13 @@ export default function SiniflarPage() {
           </button>
         ))}
         {kademe && worst.length > 0 && (
-          <button className="btn gold" style={{ alignSelf: 'flex-start' }} onClick={() => setEtut({ secili: worst.map((w) => w.outcome.code), son: Math.max(1, ex.length) })}>
+          <button className="btn pri" style={{ alignSelf: 'flex-start' }} onClick={() => setEtut({ secili: worst.map((w) => w.outcome.code), son: Math.max(1, ex.length) })}>
             <Icon name="cal" size={18} />
             Etüt planla
           </button>
         )}
         {talepAcik && worst.length > 0 && (
-          <button className="btn gold" style={{ alignSelf: 'flex-start' }} onClick={() => setTalep(worst.map((w) => w.outcome.code))}>
+          <button className={`btn${kademe ? '' : ' pri'}`} style={{ alignSelf: 'flex-start' }} onClick={() => setTalep(worst.map((w) => w.outcome.code))}>
             <Icon name="cal" size={18} />
             Etüt talep et
           </button>
@@ -401,7 +401,7 @@ function KonuStudents({
             Kapat
           </button>
           {onEtut && wrong.length > 0 && (
-            <button className="btn gold" onClick={onEtut}>
+            <button className="btn pri" onClick={onEtut}>
               <Icon name="cal" size={16} /> {etutMetni}
             </button>
           )}
@@ -422,7 +422,7 @@ function KonuStudents({
                     {rp ? `${rp.count} denemede yanlış` : 'Yanlış yaptı'}
                   </span>
                 </span>
-                {rp && rp.count >= 2 && <span className="chip down">↓ Tekrar</span>}
+                {rp && rp.count >= 2 && <span className="chip n">Tekrar · {rp.count}</span>}
                 <Icon name="right" size={18} stroke={2} />
               </button>
             )

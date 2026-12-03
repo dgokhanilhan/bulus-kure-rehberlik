@@ -654,7 +654,7 @@ function Planla(p: {
           <span className="chip n">{f.gorevler.length} görev</span>
         </div>
         <div className="gz-tools">
-          <button className="btn gold" onClick={autoFill} disabled={!siniflar.length}>
+          <button className="btn pri" onClick={autoFill} disabled={!siniflar.length}>
             <Icon name="spark" size={16} /> Akıllı dağıt
           </button>
           <button className="btn" onClick={lessonTeachers} disabled={!siniflar.length}>

@@ -77,7 +77,7 @@ export function ExamModal({ ds, exam, result, prev, studentName, onClose, onRepo
             {[...new Set(targets.map(o => o.subject))].map(subject => {
               const group = targets.filter(o => o.subject === subject)
               return <details className="outcome-group" key={subject}>
-                <summary><strong>{subjectOf(ds, subject).ad}</strong><span className="chip down">{group.length} konu</span></summary>
+                <summary><strong>{subjectOf(ds, subject).ad}</strong><span className="chip n">{group.length} konu</span></summary>
                 <ul>{group.map(o => {
                   const t=result.topics?.find(t=>pdfTopicKey(t)===o.code)
                   return <li key={o.code}><span>{o.title}</span><small className="m">{outcomeSourceLabel(o)}{t && ` · ${t.n} soru · ${t.d} doğru · ${t.y} yanlış · ${t.b} boş`}</small></li>

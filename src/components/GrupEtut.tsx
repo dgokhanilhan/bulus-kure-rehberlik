@@ -143,7 +143,7 @@ export function GrupEtut(p: {
           <button className="btn" onClick={p.onClose} disabled={busy}>
             Vazgeç
           </button>
-          <button className="btn gold" onClick={kaydet} disabled={busy}>
+          <button className="btn pri" onClick={kaydet} disabled={busy}>
             {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="cal" size={16} />} Programa ekle
           </button>
         </>
@@ -209,7 +209,7 @@ export function GrupEtut(p: {
                 >
                   <span className={`box ${on ? 'on' : ''}`}>{on && <Icon name="check" size={13} stroke={3} />}</span>
                   <span style={{ flex: 1 }}>{p.ogrenciAdi(x.sid)}</span>
-                  {x.kez > 1 && <span className="chip down">↓ {x.kez} denemede</span>}
+                  {x.kez > 1 && <span className="chip n">{x.kez} denemede</span>}
                   {ck && on && <span className="chip n">bu saatte başka etüdü var</span>}
                 </button>
               )

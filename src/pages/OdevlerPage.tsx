@@ -1,6 +1,7 @@
 // Ödevler (Faz B · 0013). Öğretmen: ödev ver, kontrol et (Yaptı / Yapmadı / Eksik / Gelmedi / İzinli + not).
 // Veli ve öğrenci: bekleyen / geciken / tamamlanan ödevler. Yetki veritabanında (RLS + fonksiyonlar) zorlanır.
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Dugme, SayfaBasligi } from '@/components/ui'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -113,12 +114,14 @@ function OgretmenOdev() {
 
   return (
     <>
-      <div className="head a">
-        <h1 className="hd">Ödevler</h1>
-        <button className="btn pri" onClick={() => setEdit('new')} disabled={!assignable.size} title={assignable.size ? undefined : settings.teacherCan ? 'Ders atamanız yok' : 'Ödev verme yönetim tarafından kapatıldı'}>
-          <Icon name="plus" size={18} stroke={2} /> Ödev ver
-        </button>
-      </div>
+      <SayfaBasligi
+        baslik="Ödevler"
+        eylem={
+          <Dugme tur="birincil" ikon="plus" onClick={() => setEdit('new')} disabled={!assignable.size} title={assignable.size ? undefined : settings.teacherCan ? 'Ders atamanız yok' : 'Ödev verme yönetim tarafından kapatıldı'}>
+            Ödev ver
+          </Dugme>
+        }
+      />
       {profile?.role !== 'admin' && <Seg label="Ödev kapsamı" value={scope} onChange={setScope} options={[[ 'mine', 'Verdiğim ödevler' ], [ 'others', 'Diğer verilen ödevler' ]]} />}
       {profile?.role !== 'admin' && scope === 'others' && <p className="m">Ders verdiğin sınıfların diğer ödevlerini görebilirsin. Kontrol ve düzenleme ödevi veren öğretmene aittir.</p>}
       <div className="btns a" style={{ ['--d' as string]: 1, alignItems: 'flex-end' }}>

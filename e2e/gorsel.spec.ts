@@ -4,7 +4,7 @@ import { DEMO, ELIF, login, loginAdmin, resetAdminMfa } from './helpers'
 // Görsel güvenlik ağı (tasarım dalgaları için): ana ekranların görüntüsü kaydedilip sonraki değişikliklerle karşılaştırılır.
 // Yalnız elle çalışır, CI'da atlanır (görüntüler işletim sistemine, yazı tipi çizimine ve güne bağlı).
 //   Taban:       GORSEL=1 npx playwright test e2e/gorsel.spec.ts --update-snapshots
-//   Karşılaştır: GORSEL=1 npx playwright test e2e/gorsel.spec.ts
+//   Karşılaştır: GORSEL=1 npx playwright test e2e/gorsel.spec.ts  (en küçük farkı da görmek için GORSEL_ESIK=0)
 // Görüntüler gorsel-taban/ klasöründe durur (repoya girmez); farklar test-results/ altında yan yana görülür.
 test.skip(process.env.GORSEL !== '1', 'Görsel karşılaştırma yalnız GORSEL=1 ile çalışır')
 test.use({ reducedMotion: 'reduce' })
@@ -28,8 +28,8 @@ async function bekle(page: Page) {
 const ad = (yol: string) => yol.replace(/^\//, '').replace(/[/?=]/g, '_').replace(ELIF, 'elif') || 'ana'
 
 async function karsilastir(page: Page, etiket: string) {
-  await expect(page).toHaveScreenshot(`${etiket}.png`, {
-    fullPage: true, animations: 'disabled', maxDiffPixelRatio: 0.01,
+  await expect.soft(page).toHaveScreenshot(`${etiket}.png`, {
+    fullPage: true, animations: 'disabled', maxDiffPixelRatio: Number(process.env.GORSEL_ESIK ?? 0.01),
     // Saat ve "x dk önce" gibi zamana bağlı alanlar maskelenir
     mask: [page.locator('time'), page.locator('[data-gorsel-maske]')],
   })

@@ -492,7 +492,7 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
                     <b>
                       {outcomeCode(k.outcome)} {k.outcome.title}
                     </b>{' '}
-                    <span className="chip down">
+                    <span className="chip n">
                       {k.yanlis.length}/{k.soruldu} öğrenci yanlış
                     </span>
                     <div className="m" style={{ fontSize: 13 }}>

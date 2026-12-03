@@ -47,7 +47,7 @@ export function EtutTab(p: { sid: string; ad: string; className: string; grade: 
           Etütler
         </h2>
         {p.planlar && kademe && (
-          <button className="btn gold" onClick={() => setPlan(true)}>
+          <button className="btn pri" onClick={() => setPlan(true)}>
             <Icon name="cal" size={16} /> Etüt planla
           </button>
         )}
