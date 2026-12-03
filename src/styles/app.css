@@ -1924,3 +1924,10 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
 .heat-bas .heat-ad{font-size:12px}
 .enzor{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:15px;max-width:420px}
 .enzor b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Öğrenciler (S10): sıralanabilir sütun başlığı ve sınıf ayırıcı satırı */
+.th-sirala{all:unset;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;font:inherit;color:inherit}
+.th-sirala:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
+th.num .th-sirala{justify-content:flex-end}
+tr.sinif-ayirici th{background:var(--paper);font-size:13px;font-weight:700;color:var(--ink-2);text-align:left;padding:8px 16px}
+@media (max-width:640px){.ogr-tbl tr.sinif-ayirici th{grid-column:1/-1}}
