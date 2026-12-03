@@ -15,6 +15,8 @@ export default defineConfig({
   fullyParallel: false,
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  // Görsel karşılaştırma (e2e/gorsel.spec.ts) görüntüleri repoya girmez
+  snapshotPathTemplate: 'gorsel-taban/{arg}{ext}',
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: BASE,

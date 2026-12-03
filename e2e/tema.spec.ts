@@ -7,13 +7,7 @@ import { DEMO, login, logout, service, shot } from './helpers'
 // Giriş animasyonu ortasında renkler yarı saydam ölçülmesin
 test.use({ reducedMotion: 'reduce' })
 
-const TEMALAR = [
-  ['gece', 'Gece Mavisi'], ['defter', 'Okul Defteri'], ['gunbatimi', 'Gün Batımı'], ['lavanta', 'Lavanta'],
-  ['grafit', 'Grafit'], ['neon', 'Neon'], ['akademi', 'Akademi'],
-  ['ag', 'Ağ Kahramanı'], ['zaman', 'Zaman Yolcusu'], ['uzay', 'Uzay Üssü'], ['piksel', 'Piksel Oyun'],
-  ['sakura', 'Sakura'], ['kutup', 'Kutup Işığı'], ['noir', 'Dedektif'],
-] as const
-const KONSEPT = ['ag', 'zaman', 'uzay', 'piksel', 'sakura', 'kutup', 'noir']
+const TEMALAR = [['defter', 'Okul Defteri'], ['gece', 'Gece Mavisi'], ['uzay', 'Uzay Üssü']] as const
 
 async function temaSec(page: Page, ad: string) {
   await page.getByRole('button', { name: /^Profil:/ }).click()
@@ -60,7 +54,7 @@ test('tema seçimi: varsayılan Buluş Küre, seçim kaydedilir, yenilemede ve y
 })
 
 test('her temada öğrenci ekranları okunur (kontrast) ve hata yok', async ({ page }) => {
-  test.setTimeout(300_000) // 14 tema × birkaç ekran
+  test.setTimeout(300_000) // 3 tema × birkaç ekran
   const hatalar: string[] = []
   page.on('pageerror', (e) => hatalar.push(e.message))
   await login(page, ...DEMO.ogrenci)
@@ -85,7 +79,7 @@ test('her temada öğrenci ekranları okunur (kontrast) ve hata yok', async ({ p
 })
 
 test('her temada rehber öğretmen ekranları okunur (tablolar, sınıf analizi)', async ({ page }) => {
-  test.setTimeout(300_000) // 14 tema × birkaç ekran
+  test.setTimeout(300_000) // 3 tema × birkaç ekran
   const hatalar: string[] = []
   page.on('pageerror', (e) => hatalar.push(e.message))
   await login(page, ...DEMO.rehber)
@@ -105,19 +99,34 @@ test('her temada rehber öğretmen ekranları okunur (tablolar, sınıf analizi)
   expect(hatalar).toEqual([])
 })
 
-test('konsept temalarda giriş ekranı süsü görünür ve form okunur; cihazdaki son tema girişte uygulanır', async ({ page }) => {
-  for (const id of KONSEPT) {
-    await page.goto('/')
-    await page.evaluate((t) => localStorage.setItem('bk-tema', t), id)
-    await page.reload()
-    await expect(page.locator('html')).toHaveAttribute('data-skin', id)
-    // Kutup Işığı'nda süs yok, yalnız renkli zemin
-    if (id !== 'kutup') await expect(page.locator('.login-art .tema-sus')).toBeVisible()
-    await page.waitForTimeout(300)
-    await shot(page, `tema-${id}-giris`, false)
-    await kontrast(page, `${id} giriş`)
-  }
+test('Uzay Üssü giriş ekranı süsü görünür ve form okunur; cihazdaki son tema girişte uygulanır', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('bk-tema', 'uzay'))
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'uzay')
+  await expect(page.locator('.login-art .tema-sus')).toBeVisible()
+  await page.waitForTimeout(300)
+  await shot(page, 'tema-uzay-giris', false)
+  await kontrast(page, 'uzay giriş')
   await page.evaluate(() => localStorage.removeItem('bk-tema'))
+})
+
+test('kaldırılan temayı seçmiş kişi en yakın temayla açılır (koyu → Gece Mavisi, açık → Buluş Küre)', async ({ page }) => {
+  await service().from('profiles').update({ tema: 'neon' }).eq('email', DEMO.ogrenci[0])
+  await login(page, ...DEMO.ogrenci)
+  await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'gece')
+  await logout(page)
+  await service().from('profiles').update({ tema: 'sakura' }).eq('email', DEMO.ogrenci[0])
+  await login(page, ...DEMO.ogrenci)
+  await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
+  await expect(page.locator('html')).not.toHaveAttribute('data-skin')
+  // Seçicide 4 tema var
+  await page.getByRole('button', { name: /^Profil:/ }).click()
+  await page.getByRole('button', { name: /^Temalar/ }).click()
+  await expect(page.getByRole('radiogroup', { name: 'Temalar' }).getByRole('radio')).toHaveCount(4)
+  await page.keyboard.press('Escape')
+  await service().from('profiles').update({ tema: null }).eq('email', DEMO.ogrenci[0])
 })
 
 test('tema yalnız geçerli biçimde ve yalnız kendi profiline kaydedilir', async () => {
@@ -126,10 +135,10 @@ test('tema yalnız geçerli biçimde ve yalnız kendi profiline kaydedilir', asy
   await c.auth.signInWithPassword({ email: DEMO.ogrenci[0], password: DEMO.ogrenci[1] })
   const kotu = await c.rpc('tema_kaydet', { p_tema: "x'; drop table profiles;--" })
   expect(kotu.error?.message).toMatch(/Geçersiz tema/)
-  expect((await c.rpc('tema_kaydet', { p_tema: 'neon' })).error).toBeNull()
+  expect((await c.rpc('tema_kaydet', { p_tema: 'defter' })).error).toBeNull()
   const svc = service()
   const { data } = await svc.from('profiles').select('email, tema').in('email', [DEMO.ogrenci[0], DEMO.rehber[0]])
-  expect(Object.fromEntries((data ?? []).map((r) => [r.email, r.tema]))).toEqual({ [DEMO.ogrenci[0]]: 'neon', [DEMO.rehber[0]]: null })
+  expect(Object.fromEntries((data ?? []).map((r) => [r.email, r.tema]))).toEqual({ [DEMO.ogrenci[0]]: 'defter', [DEMO.rehber[0]]: null })
   // Oturumsuz çağrı reddedilir
   const anon = createClient(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_ANON_KEY!, { auth: { persistSession: false } })
   expect((await anon.rpc('tema_kaydet', { p_tema: 'gece' })).error).not.toBeNull()
