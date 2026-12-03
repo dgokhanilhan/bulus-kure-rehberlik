@@ -1,6 +1,6 @@
 // Aşama 2 bitti şartı: docs/test-senaryolari.md §2 Yetkiler, §3 Görevler, §4 Görüşmeler ve notlar.
 import { test, expect } from '@playwright/test'
-import { DEMO, ELIF, KEREM, expectNotification, login, loginAdmin, logout, menu, openStudent, resetAdminMfa, service, shot , ogrenciSekme } from './helpers'
+import { DEMO, ELIF, KEREM, expectNotification, login, loginAdmin, logout, menu, openStudent, resetAdminMfa, service, shot , ogrenciSekme, menuSayfa } from './helpers'
 
 test.describe('§2 Yetkiler', () => {
   test('2.1 matematik öğretmeni: yalnız Öğrenciler; dosyada görev/rapor/görüşme düğmesi yok; not ekleyebilir', async ({ page }) => {
@@ -81,7 +81,7 @@ test.describe.serial('§3 Görevler', () => {
     await login(page, ...DEMO.ogrenci)
     await expectNotification(page, /^Yeni görev: E2E karışık deneme testi · 20 soru · son gün .* · her hafta$/)
     await expectNotification(page, /^Yeni görev: Kareköklü ifadeler/)
-    await menu(page).getByText('Görevler', { exact: true }).click()
+    await menuSayfa(page, 'Görevler')
     const card = page.getByTestId('task-card').filter({ hasText: 'E2E karışık deneme testi' })
     await card.getByRole('button', { name: '+5 soru' }).click()
     await expect(card).toContainText('5 / 20')
@@ -158,7 +158,7 @@ test.describe.serial('§4 Görüşmeler ve notlar', () => {
 
   test('4.3 veli "Katılacağım" → rehbere bildirim', async ({ page }) => {
     await login(page, ...DEMO.veli)
-    await page.getByRole('link', { name: 'Görüşmeler', exact: true }).click()
+    await menuSayfa(page, 'Görüşmeler')
     const row = page.getByTestId('meeting-row').filter({ hasText: 'E2E deneme değerlendirmesi' })
     await row.getByRole('button', { name: 'Katılacağım' }).click()
     await expect(row).toContainText('Katılım onaylandı')

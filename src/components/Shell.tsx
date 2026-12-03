@@ -5,7 +5,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase, SOURCE_URL } from '@/lib/supabase'
 import { gateOf, useAuth } from '@/auth/AuthProvider'
-import { navItems, ROLE_HINT, ROLE_TR, SWITCH_TR } from '@/lib/roles'
+import { menuGruplari, navItems, ROLE_HINT, ROLE_TR, SWITCH_TR, type NavItem } from '@/lib/roles'
 import { menuAyarla, useAyar } from '@/lib/ayarlar'
 import { useEtkinlikKaydi, useEtkinlikYetki } from '@/lib/etkinlik'
 import { useOdaOkunmamis } from '@/lib/odaData'
@@ -351,15 +351,20 @@ export function AppShell() {
   const mods = useModules()
   const fam = useFamilyTracks(role === 'veli' || role === 'ogrenci')
   const ayar = useAyar()
-  const items = menuAyarla(navItems(role!, mods, fam), role!, ayar)
+  const tumu = menuAyarla(navItems(role!, mods, fam), role!, ayar)
+  // Veli / öğrenci: menüde grup başları (S44); grubun öteki sayfaları sayfa üstünde alt sekme
+  const gruplar = menuGruplari(tumu, role!)
+  const items = gruplar.map((g) => g.bas)
   const pending = usePendingCount(role === 'admin')
   const convs = useConversations(role !== 'ogrenci')
   const unread = (convs.data ?? []).reduce((n, c) => n + c.unread, 0)
   // Öğretmenler Odası sohbetinde okunmamış mesaj (menüde sayfa varsa)
-  const odaVar = items.some((x) => x.id === 'ogretmenler-odasi')
+  const odaVar = tumu.some((x) => x.id === 'ogretmenler-odasi')
   const odaQ = useOdaOkunmamis(odaVar)
   const oda = odaVar ? Object.values(odaQ.data ?? {}).reduce((a, b) => a + b, 0) : 0
-  const active = items.find((i) => loc.pathname === `/${i.id}` || loc.pathname.startsWith(`/${i.id}/`))?.id
+  const yolda = (i: NavItem) => loc.pathname === `/${i.id}` || loc.pathname.startsWith(`/${i.id}/`)
+  const aktifGrup = gruplar.find((g) => g.uyeler.some(yolda))
+  const active = aktifGrup?.bas.id
   const { ref, ind } = useIndicator<HTMLDivElement>(active)
   const [enterKey, setEnterKey] = useState(loc.pathname)
   const [more, setMore] = useState(false)
@@ -425,7 +430,7 @@ export function AppShell() {
                   Okul yönetimi
                 </span>
               )}
-              <NavLink to={`/${it.id}`} className={`navbtn${overflow && i >= 4 ? ' over' : ''}`}>
+              <Link to={`/${it.id}`} className={`navbtn${overflow && i >= 4 ? ' over' : ''}${it.id === active ? ' active' : ''}`} aria-current={it.id === active ? 'page' : undefined}>
                 <Icon name={it.icon} />
                 <span className="lbl">{it.label}</span>
                 {it.id === 'iletisim' && unread > 0 && (
@@ -443,7 +448,7 @@ export function AppShell() {
                     {oda > 99 ? '99+' : oda}
                   </span>
                 )}
-              </NavLink>
+              </Link>
             </Fragment>
           ))}
           {overflow && (
@@ -488,6 +493,15 @@ export function AppShell() {
       </nav>
       <main className="view enter" key={enterKey}>
         <CevrimdisiKuyruk />
+        {aktifGrup && aktifGrup.uyeler.length > 1 && (
+          <nav className="alt-menu" aria-label="Bölüm sayfaları">
+            {aktifGrup.uyeler.map((u) => (
+              <NavLink key={u.id} to={`/${u.id}`} className="alt-menu-btn">
+                {u.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
         <HataSiniri key={loc.pathname}>
           <Outlet />
         </HataSiniri>

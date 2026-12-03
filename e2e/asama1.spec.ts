@@ -38,7 +38,16 @@ test.describe('Giriş ve rol bazlı menü', () => {
   test('veli yalnız kendi sayfalarını görür', async ({ page }) => {
     await login(page, ...DEMO.veli)
     await expect(page).toHaveURL(/\/panel$/)
-    await expect(menu(page)).toHaveText(['Ana sayfa', 'LGS özeti', 'Okul', 'Ödevler', 'Hedefim', 'Etüt', 'Takvim', 'Duyurular', /^İletişim/, 'Görevler', 'Raporlar', 'Görüşmeler'])
+    await expect(menu(page)).toHaveText(['Ana sayfa', 'LGS özeti', 'Ödevler', 'Okul', 'Duyurular', /^İletişim/])
+    // Eski 12 sayfanın hepsi grup içinden alt sekmeyle açılır; grup başı menüde seçili kalır
+    const alt = page.getByRole('navigation', { name: 'Bölüm sayfaları' })
+    const gruplar: [string, string[]][] = [['LGS özeti', ['LGS özeti', 'Hedefim', 'Raporlar']], ['Ödevler', ['Ödevler', 'Görevler']], ['Okul', ['Okul', 'Takvim', 'Etüt']], ['İletişim', ['İletişim', 'Görüşmeler']]]
+    for (const [bas, uyeler] of gruplar) {
+      await menu(page).filter({ hasText: bas }).click()
+      await expect(alt.getByRole('link')).toHaveText(uyeler)
+      await alt.getByRole('link', { name: uyeler.at(-1)!, exact: true }).click()
+      await expect(menu(page).filter({ hasText: bas })).toHaveAttribute('aria-current', 'page')
+    }
     for (const p of ['/bugun', '/ogrenciler', '/onaylar']) {
       await page.goto(p)
       await expect(page).toHaveURL(/\/panel$/)
@@ -49,7 +58,7 @@ test.describe('Giriş ve rol bazlı menü', () => {
   test('öğrenci yalnız kendi sayfalarını görür', async ({ page }) => {
     await login(page, ...DEMO.ogrenci)
     await expect(page).toHaveURL(/\/panel$/)
-    await expect(menu(page)).toHaveText(['Ana sayfa', 'LGS özeti', 'Okul', 'Ödevler', 'Hedefim', 'Etüt', 'Takvim', 'Duyurular', 'Görevler', 'Raporlar', 'Görüşmeler'])
+    await expect(menu(page)).toHaveText(['Ana sayfa', 'LGS özeti', 'Ödevler', 'Okul', 'Duyurular', 'Görüşmeler'])
     await page.goto('/ogrenciler')
     await expect(page).toHaveURL(/\/panel$/)
     await logout(page)

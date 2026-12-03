@@ -1,7 +1,7 @@
 // Aşama 4 · docs/test-senaryolari.md §6 Raporlar (yapay zekâ: yerel sahte DeepSeek).
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { DEMO, ELIF, login, logout, openStudent, shot , satirRaporu } from './helpers'
+import { DEMO, ELIF, login, logout, openStudent, shot , satirRaporu, menuSayfa } from './helpers'
 
 /** PDF metnini MuPDF (legacy motor) ile çıkarır: metin seçilebilir mi, Türkçe karakterler doğru mu. */
 async function pdfText(path: string) {
@@ -53,7 +53,7 @@ test.describe.serial('§6 Raporlar', () => {
       await expect(paper).toContainText('E2E rehber: Planlı çalışma alışkanlığı gelişiyor.')
       await expect(page.getByRole('button', { name: 'Kaydet' })).toHaveCount(0) // salt okunur
       await page.getByRole('button', { name: 'Kapat' }).click()
-      await page.getByRole('navigation', { name: 'Ana menü' }).getByText('Raporlar').click()
+      await menuSayfa(page, 'Raporlar')
       await expect(page.getByTestId('report-row').filter({ hasText: 'TG-5 · Gelişim raporu' })).toBeVisible()
       await logout(page)
     }
@@ -82,7 +82,7 @@ test.describe.serial('§6 Raporlar', () => {
 
   test('6.4 PDF indir: metin seçilebilir, Türkçe karakterler doğru, özet sayfası + 1–2 sayfa rapor', async ({ page }) => {
     await login(page, ...DEMO.veli)
-    await page.getByRole('navigation', { name: 'Ana menü' }).getByText('Raporlar').click()
+    await menuSayfa(page, 'Raporlar')
     await page.getByTestId('report-row').first().click()
     const dl = page.waitForEvent('download')
     await page.getByRole('button', { name: 'PDF indir', exact: true }).click()

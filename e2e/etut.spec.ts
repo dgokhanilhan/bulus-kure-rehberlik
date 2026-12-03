@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
-import { DEMO, login, menu, service, shot } from './helpers'
+import { DEMO, login, menu, menuSayfa, service, shot } from './helpers'
 
 // Cumartesi etütleri (0051): öğretmen talebi → rehber programa yerleştirir, yayınlar, PDF alır → veli kendi etüdünü görür.
 test('etüt talebi, rehber planı, yayın ve veli görünümü', async ({ page }) => {
@@ -45,7 +45,7 @@ test('etüt talebi, rehber planı, yayın ve veli görünümü', async ({ page }
 
   // Veli yalnız çocuğunun etüdünü görür
   await login(page, ...DEMO.veli)
-  await menu(page).filter({ hasText: 'Etüt' }).click()
+  await menuSayfa(page, 'Etüt')
   await expect(page.getByRole('heading', { name: 'Yaklaşan etütler' })).toBeVisible()
   await expect(page.getByText(/E2E Kesirler tekrar/)).toBeVisible()
   await shot(page, 'etut-veli')

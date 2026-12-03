@@ -138,9 +138,11 @@ test.describe('Erişilebilirlik (axe, WCAG 2 AA: ciddi/kritik ihlal yok)', () =>
     await page.goto('/ozet')
     await expect(page.getByRole('heading', { name: "Elif'in durumu" })).toBeVisible()
     await axe(page, 'veli özet')
-    // Klavye: Tab ile menüye ulaşılır, Enter ile sayfa değişir
-    const link = page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'Görevler' })
-    await link.focus()
+    // Klavye: menüdeki grup başı ve alt sekme Enter ile açılır
+    await page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'Ödevler', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/odevler$/)
+    await page.getByRole('navigation', { name: 'Bölüm sayfaları' }).getByRole('link', { name: 'Görevler' }).focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/gorevler$/)
     await axe(page, 'veli görevler')
