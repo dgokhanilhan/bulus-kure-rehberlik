@@ -1,7 +1,7 @@
 // Öneriden görev: rehber veli raporunda önerinin yanındaki "Görev yap" ile Görev ata penceresini dolu açar.
 // Kaydetmeden kapatılır (veri yazmaz). Esc yalnız üstteki görev penceresini kapatır, raporu değil. Veli bu bölümü görmez.
 import { test, expect } from '@playwright/test'
-import { DEMO, ELIF, login, openStudent , satirRaporu } from './helpers'
+import { DEMO, ELIF, login, openStudent , satirRaporu, menuSayfa } from './helpers'
 
 test('rehber: öneriden görev penceresi dolu açılır; Esc yalnız pencereyi kapatır', async ({ page }) => {
   test.setTimeout(120_000)
@@ -27,7 +27,7 @@ test('rehber: öneriden görev penceresi dolu açılır; Esc yalnız pencereyi k
 
 test('veli raporda öneriden görev bölümünü görmez', async ({ page }) => {
   await login(page, ...DEMO.veli)
-  await page.getByRole('navigation', { name: 'Ana menü' }).getByText('Raporlar').click()
+  await menuSayfa(page, 'Raporlar')
   const row = page.getByTestId('report-row').first()
   test.skip(!(await row.count()), 'yerelde gönderilmiş rapor yok')
   await row.click()
