@@ -14,6 +14,18 @@ for (const [rol, hesap] of [
     await expect(nav).toBeVisible()
     await page.waitForLoadState('networkidle')
     const menu = await nav.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!.split(/[/?#]/)[1]))
+    // Veli / öğrenci menüsü gruplu (S44): grubun alt sekmelerindeki sayfalar da açılabilir; her grup başını gezip topla
+    if (rol === 'veli' || rol === 'öğrenci') {
+      for (const bas of [...menu]) {
+        await page.goto(`/${bas}`)
+        await expect(nav).toBeVisible()
+        await page.waitForLoadState('networkidle')
+        menu.push(...(await page.locator('nav[aria-label="Bölüm sayfaları"] a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!.split(/[/?#]/)[1]))))
+      }
+      await page.goto('/panel')
+      await expect(nav).toBeVisible()
+      await page.waitForLoadState('networkidle')
+    }
     const izinli = new Set([...menu, 'bildirimler', 'hesap-ayarlari', 'iletisim', 'ogrenciler'])
     const linkler = await page.locator('main a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))
     expect(linkler.filter((h) => !izinli.has(h.split(/[/?#]/)[1]!))).toEqual([])
