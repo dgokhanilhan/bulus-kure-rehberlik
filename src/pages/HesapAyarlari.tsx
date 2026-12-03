@@ -109,8 +109,30 @@ export default function HesapAyarlari() {
   const enabled = factors?.some((f) => f.status === 'verified')
   return (
     <div className="stack">
-      <h1>Hesap ayarları</h1>
-      <section className="card stack" style={{ padding: 20 }}>
+      {/* Sayfa başlığı kalıbı; giriş animasyonu yok (tema değişince başlık soluk yakalanmasın) */}
+      <div className="head sayfa-basligi">
+        <div className="sb-metin">
+          <h1 className="hd">Hesap ayarları</h1>
+        </div>
+      </div>
+      {/* S48: bölümler solda küçük menü; geniş ekranda yapışkan, telefonda yatay şerit */}
+      <div className="hesap">
+      <nav className="hesap-menu" aria-label="Hesap bölümleri">
+        {[
+          ['h-gorunum', 'Görünüm'],
+          ['h-guvenlik', 'Güvenlik'],
+          ...(!MOBIL ? [['h-bildirim', 'Bildirimler']] : []),
+          ...(roles.includes('ogretmen') || admin ? [['h-tahta', 'Akıllı tahta']] : []),
+          ['h-sifre', 'Şifre ve e-posta'],
+          ['h-kvkk', 'KVKK'],
+        ].map(([id, ad]) => (
+          <button key={id} type="button" onClick={() => document.getElementById(id!)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })}>
+            {ad}
+          </button>
+        ))}
+      </nav>
+      <div className="stack hesap-icerik">
+      <section className="card stack" style={{ padding: 20 }} id="h-gorunum">
         <h2>Görünüm</h2>
         <p className="m">{h('Bu tercihler yalnız bu tarayıcıdaki kendi hesabın için geçerlidir.', 'Bu tercihler yalnız bu tarayıcıdaki kendi hesabınız için geçerlidir.')}</p>
         <label className="field">
@@ -143,7 +165,7 @@ export default function HesapAyarlari() {
           </select>
         </label>
       </section>
-      <section className="card stack" style={{ padding: 20 }}>
+      <section className="card stack" style={{ padding: 20 }} id="h-guvenlik">
         <h2>İki faktörlü doğrulama</h2>
         <p>
           {h('Girişte şifrene ek olarak telefonundaki', 'Girişte şifrenize ek olarak telefonunuzdaki')} Authenticator uygulamasından kod istenir. Yönetici hesaplarında zorunludur; diğer hesaplarda isteğe bağlıdır.
@@ -221,9 +243,17 @@ export default function HesapAyarlari() {
           )}
         </section>
       )}
-      {!MOBIL && <BildirimAyarKarti />}
-      {(roles.includes('ogretmen') || admin) && <TahtaPinKarti />}
-      <section className="card stack" style={{ padding: 20 }}>
+      {!MOBIL && (
+        <div id="h-bildirim">
+          <BildirimAyarKarti />
+        </div>
+      )}
+      {(roles.includes('ogretmen') || admin) && (
+        <div id="h-tahta">
+          <TahtaPinKarti />
+        </div>
+      )}
+      <section className="card stack" style={{ padding: 20 }} id="h-sifre">
         <h2>Şifre değiştir</h2>
         <label className="field">
           Mevcut şifre
@@ -260,8 +290,12 @@ export default function HesapAyarlari() {
           E-posta değişikliği için doğrulama gönder
         </button>
       </section>
-      <KvkkBasvuruFormu />
+      <div id="h-kvkk">
+        <KvkkBasvuruFormu />
+      </div>
       {accountMessage && <p role="status">{accountMessage}</p>}
+      </div>
+      </div>
       {setup && (
         <Modal title="Authenticator kurulumu" onClose={() => setSetup(false)}>
           <MfaPage embedded onCancel={() => setSetup(false)} />

@@ -331,7 +331,7 @@ h2.sec{font-size:17px;font-weight:600}
 @media print{.paper{box-shadow:none}}
 
 /* login */
-.login{min-height:calc(100vh - 62px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.login{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .login-art{background:var(--nav);color:var(--on-nav);position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:44px;gap:10px}
 .login-art h1{font-family:var(--font-display);font-size:42px;font-weight:500;line-height:1.08;letter-spacing:-.6px;max-width:460px;text-wrap:balance;position:relative}
 .login-art .globe{position:absolute;top:7%;right:-8%;width:min(68%,420px);opacity:.9}
@@ -502,6 +502,11 @@ h2.sec{font-size:17px;font-weight:600}
 .ymenu{display:flex;flex-direction:column;gap:14px;position:sticky;top:84px;max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior-y:contain}
 .ygrp{display:flex;flex-direction:column;gap:2px}
 .ygrp .label{padding:0 10px 4px}
+.ygrp-ogeler{display:flex;flex-direction:column;gap:2px}
+.ymenu .ygrp-bas{min-height:36px;padding:4px 10px;font:inherit;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted)}
+.ymenu .ygrp-bas:disabled{cursor:default;opacity:1}
+.ymenu .ygrp-bas:disabled .ygrp-ok{visibility:hidden}
+.ymenu button.ykapali:not([aria-pressed="true"]){font-weight:400}
 .ymenu button{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;background:transparent;border:0;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:500;color:var(--ink-2);transition:background .2s,color .2s}
 .ymenu button:hover{background:var(--surface-sunken);color:var(--ink)}
 .ymenu button[aria-pressed="true"]{background:var(--primary-soft);color:var(--primary);font-weight:600}
@@ -511,6 +516,8 @@ h2.sec{font-size:17px;font-weight:600}
   .ymenu{position:static;flex-direction:row;max-height:none;overflow-x:auto;overflow-y:hidden;overscroll-behavior-y:auto;gap:12px;padding-bottom:4px}
   .ygrp{flex-direction:row;align-items:center}
   .ygrp .label{padding:0 4px 0 0}
+  .ygrp-ogeler{flex-direction:row;align-items:center}
+  .ymenu .ygrp-bas{white-space:nowrap}
   .ymenu button{white-space:nowrap}
   .ymenu .field{flex:0 0 200px;margin:0!important}
 }
@@ -1938,3 +1945,25 @@ tr.sinif-ayirici th{background:var(--paper);font-size:13px;font-weight:700;color
 /* Takvim (S36): geniş ekranda araç çubuğu tek satır */
 @media (min-width:1100px){.caltool{flex-wrap:nowrap}.calfilt{flex-wrap:nowrap}.calfilt .field{min-width:140px}.calfilt .btn{white-space:nowrap}}
 .oda-giris>.oda-takip{flex-direction:row;align-self:flex-start;width:auto;height:auto;padding:10px 16px;white-space:normal}
+/* Giriş alt satırı (S3, S52): bağlantılar 44px dokunma hedefi */
+.login-alt{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 4px;font-size:12.5px;color:var(--ink-muted);margin-top:4px}
+.login-alt>*+*::before{content:"·";margin-right:4px;color:var(--ink-muted)}
+.login-alt a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+.login-alt a::before{text-decoration:none;display:inline-block}
+.login-form .linkbtn.hedef{min-height:44px;padding:0 10px}
+
+/* Hesap ayarları (S48, S49): solda bölüm menüsü; düğmeler içerik genişliğinde */
+.hesap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}
+.hesap-menu{position:sticky;top:84px;display:flex;flex-direction:column;gap:2px}
+.hesap-menu button{all:unset;cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 12px;border-radius:10px;font-size:14px;font-weight:500;color:var(--ink-2)}
+.hesap-menu button:hover{background:var(--surface-sunken)}
+.hesap-menu button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.hesap-icerik [id^="h-"]{scroll-margin-top:84px}
+.hesap-icerik .card>.btn{align-self:flex-start}
+@media (max-width:860px){.hesap{grid-template-columns:1fr;gap:12px}.hesap-menu{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none}.hesap-menu button{white-space:nowrap}}
+/* Deneme yükleme: ikincil yollar birincil alanın altında tek, sakin satır (S30) */
+.baska-yollar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;padding-top:10px;border-top:1px solid var(--line)}
+.baska-yollar>.m{font-size:13px;width:100%;text-align:center}
+/* Küçük dokunma hedefleri (S52): onay kutuları büyür; metin içi e-posta bağlantısının dokunma alanı satırı itmeden genişler */
+input[type="checkbox"]:not([role="switch"]){width:20px;height:20px;flex-shrink:0;accent-color:var(--primary);cursor:pointer}
+p a[href^="mailto:"]{display:inline-block;padding-block:12px;margin-block:-12px}
