@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test'
 import {createClient} from '@supabase/supabase-js'
-import {service,login,loginAdmin,resetAdminMfa,DEMO} from './helpers'
+import {service,login,loginAdmin,resetAdminMfa,DEMO,ogrenciSekme,satirRaporu} from './helpers'
 import {readFileSync} from 'node:fs'
 const svc=service(),ids:Record<string,string>={},stamp=Date.now()
 const password='PdfTest123!'
@@ -50,15 +50,15 @@ test('veli ve öğrenci kendi PDF hedefini ayrı kaynak etiketiyle ve yanlış s
 })
 test('tek denemelik PDF eksiği görev, veli/öğretmen raporu ve PDF’de gösterilir; aynı gün raporu açılır',async({page})=>{
  await login(page,...DEMO.rehber);await expect(page.getByRole('navigation',{name:'Ana menü'})).toBeVisible();await page.goto(`/ogrenciler/${ids.s}`)
- await page.getByRole('tab',{name:'Konular',exact:true}).click()
+ await ogrenciSekme(page,'Konular')
  const row=page.getByRole('row').filter({hasText:'PDF’den eklenen özgün çalışma hedefi'})
  await expect(row).toContainText('1 denemede yanlış');await expect(row).toContainText('Okulun PDF’den eklediği hedef')
  await row.getByRole('button',{name:'Görev ata',exact:true}).click();await page.getByRole('button',{name:'Görevi ata',exact:true}).click()
  await expect(page.getByText('Görev atandı',{exact:true})).toBeVisible()
  expect((await svc.from('tasks').select('learning_outcome_id').eq('student_id',ids.s).single()).data?.learning_outcome_id).toBe(ids.o)
- await page.getByRole('tab',{name:'Denemeler',exact:true}).click()
+ await ogrenciSekme(page,'Denemeler')
  const first=page.getByRole('row').filter({hasText:`PDF RAPOR first ${stamp}`})
- await first.getByRole('button',{name:'Veli raporu',exact:true}).click()
+ await satirRaporu(first,'Veli raporu')
  const report=page.getByRole('dialog',{name:'Rapor',exact:true})
  await expect(report.getByRole('heading',{name:'Okulun PDF’den eklediği çalışma hedefleri',exact:true})).toBeVisible()
  await expect(report.locator('[data-testid="report-paper"]')).toContainText('PDF’den eklenen özgün çalışma hedefi')
@@ -72,7 +72,7 @@ test('tek denemelik PDF eksiği görev, veli/öğretmen raporu ve PDF’de göst
  expect(text.indexOf('GENEL DEĞERLENDİRME')).toBeLessThan(text.indexOf('OKULUN PDF’DEN EKLEDİĞİ ÇALIŞMA HEDEFLERİ'));
  expect(text).toContain('PDF’den eklenen özgün çalışma hedefi');expect(text).toContain('OKULUN PDF’DEN EKLEDİĞİ ÇALIŞMA HEDEFLERİ')
  await report.getByRole('button',{name:'Kapat',exact:true}).click()
- await first.getByRole('button',{name:'Öğretmen raporu',exact:true}).click()
+ await satirRaporu(first,'Öğretmen raporu')
  await expect(report.locator('[data-testid="report-paper"]')).toContainText('PDF’den eklenen özgün çalışma hedefi')
  await report.getByRole('button',{name:'Kapat',exact:true}).click()
 })

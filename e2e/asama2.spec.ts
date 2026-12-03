@@ -1,6 +1,6 @@
 // Aşama 2 bitti şartı: docs/test-senaryolari.md §2 Yetkiler, §3 Görevler, §4 Görüşmeler ve notlar.
 import { test, expect } from '@playwright/test'
-import { DEMO, ELIF, KEREM, expectNotification, login, loginAdmin, logout, menu, openStudent, resetAdminMfa, service, shot } from './helpers'
+import { DEMO, ELIF, KEREM, expectNotification, login, loginAdmin, logout, menu, openStudent, resetAdminMfa, service, shot , ogrenciSekme } from './helpers'
 
 test.describe('§2 Yetkiler', () => {
   test('2.1 matematik öğretmeni: yalnız Öğrenciler; dosyada görev/rapor/görüşme düğmesi yok; not ekleyebilir', async ({ page }) => {
@@ -10,11 +10,11 @@ test.describe('§2 Yetkiler', () => {
     await page.getByRole('row', { name: 'Elif Yıldız dosyası' }).click()
     await expect(page.getByRole('heading', { name: 'Elif Yıldız' })).toBeVisible()
     for (const name of ['Görev ata', 'Görüşme planla', 'Veli raporu', 'Öğretmen raporu']) await expect(page.getByRole('button', { name })).toHaveCount(0)
-    await page.getByRole('tab', { name: 'Görevler' }).click()
+    await ogrenciSekme(page, 'Görevler')
     await expect(page.getByTestId('task-card').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Düzenle' })).toHaveCount(0)
 
-    await page.getByRole('tab', { name: 'Notlar' }).click()
+    await ogrenciSekme(page, 'Notlar')
     await expect(page.getByLabel('Kim görsün').locator('option')).toHaveText(['Öğretmenler'])
     await expect(page.getByTestId('note').filter({ hasText: 'Gizli' })).toHaveCount(0)
     await page.getByLabel('Not ekle').fill('E2E: derste soru sorma isteği arttı.')

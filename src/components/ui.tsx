@@ -96,7 +96,7 @@ export interface MenuOgesi { etiket: string; ariaEtiket?: string; ikon?: IconNam
 
 /** "⋯" eylem menüsü: seyrek ve geri alınamaz işlemler (sil, pasif yap) burada durur, ana düğmelerin yanında değil.
  *  Tehlikeli öğeler en altta, çizgiyle ayrılır. Escape ve dışarı tıklama kapatır. */
-export function EylemMenusu({ etiket, ogeler, kucuk }: { etiket: string; ogeler: MenuOgesi[]; kucuk?: boolean }) {
+export function EylemMenusu({ etiket, ogeler, kucuk, metin }: { etiket: string; ogeler: MenuOgesi[]; kucuk?: boolean; /** Verilirse "⋯" yerine yazılı düğme (ör. "Rapor ▾") */ metin?: string }) {
   const [konum, setKonum] = useState<{ top: number; right: number } | null>(null)
   const dugme = useRef<HTMLButtonElement>(null)
   const liste = useRef<HTMLDivElement>(null)
@@ -153,8 +153,24 @@ export function EylemMenusu({ etiket, ogeler, kucuk }: { etiket: string; ogeler:
   )
   return (
     <span className="eylem-menu">
-      <button ref={dugme} type="button" className={`btn ghost em-ac${kucuk ? ' sm' : ''}`} aria-label={etiket} aria-haspopup="menu" aria-expanded={acik} aria-controls={acik ? id : undefined} onClick={ac}>
-        <Icon name="more" size={kucuk ? 16 : 18} stroke={2} />
+      <button
+        ref={dugme}
+        type="button"
+        className={metin ? `btn${kucuk ? ' sm' : ''}` : `btn ghost em-ac${kucuk ? ' sm' : ''}`}
+        aria-label={metin ? undefined : etiket}
+        aria-haspopup="menu"
+        aria-expanded={acik}
+        aria-controls={acik ? id : undefined}
+        onClick={ac}
+      >
+        {metin ? (
+          <>
+            {metin}
+            <Icon name="down" size={14} stroke={2} />
+          </>
+        ) : (
+          <Icon name="more" size={kucuk ? 16 : 18} stroke={2} />
+        )}
       </button>
       {/* Sayfadaki kartların katmanlarına takılmasın diye gövdeye açılır */}
       {konum &&

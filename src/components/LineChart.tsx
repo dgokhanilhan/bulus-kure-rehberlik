@@ -4,7 +4,8 @@ import { chartLabel } from '@/lib/chartLabel'
 
 /**
  * Gelişim grafiği (prototipteki lineChart): primary 3px çizgi, son noktalar vurgulu,
- * isteğe bağlı kendi ortalaması (kesikli). Deneme adları tıklanır → detay.
+ * isteğe bağlı kendi ortalaması (kesikli, etiketli). Deneme adları tıklanır → detay.
+ * Kutuya sığar; yalnız deneme sayısı nokta başına ~56 px'i aşınca yana kayar (S13).
  */
 export function LineChart({
   values,
@@ -39,7 +40,7 @@ export function LineChart({
     if (element && element.scrollWidth > element.clientWidth) element.scrollLeft = element.scrollWidth
   }, [values.length, availableWidth])
   if (!values.length) return null
-  const W = Math.max(width, availableWidth, values.length * 150),
+  const W = Math.max(availableWidth || width, values.length * 56, 280),
     H = height,
     top = 28,
     bot = H - 34
@@ -48,7 +49,8 @@ export function LineChart({
   const lo = Math.floor((mn - 4) / 10) * 10,
     hi = Math.ceil((mx + 4) / 10) * 10
   const Y = (v: number) => bot - ((v - lo) / (hi - lo || 1)) * (bot - top)
-  const X = (i: number) => 88 + i * ((W - 176) / Math.max(1, values.length - 1))
+  const pad = Math.min(88, Math.max(36, W / (values.length * 2)))
+  const X = (i: number) => (values.length === 1 ? W / 2 : 42 + pad + i * ((W - 52 - 2 * pad) / (values.length - 1)))
   const grid: number[] = []
   for (let v = lo; v <= hi; v += 10) grid.push(v)
   const pts = values.map((v, i) => `${X(i)},${Y(v)}`).join(' ')
@@ -64,7 +66,14 @@ export function LineChart({
           </text>
         </g>
       ))}
-      {avg && <line x1="42" x2={W - 10} y1={Y(mean)} y2={Y(mean)} stroke="var(--ink-muted)" strokeDasharray="5 5" />}
+      {avg && (
+        <g data-testid="ortalama-cizgisi">
+          <line x1="42" x2={W - 10} y1={Y(mean)} y2={Y(mean)} stroke="var(--ink-muted)" strokeDasharray="5 5" />
+          <text x={W - 10} y={Y(mean) - 6} textAnchor="end" fill="var(--ink-muted)" fontSize="12">
+            Kendi ortalaması {fmt(mean)}
+          </text>
+        </g>
+      )}
       <polygon points={`${X(0)},${bot} ${pts} ${X(values.length - 1)},${bot}`} fill="var(--primary)" opacity=".08" />
       <polyline className="draw" pathLength={1} points={pts} fill="none" stroke="var(--primary)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       {values.map((v, i) => (

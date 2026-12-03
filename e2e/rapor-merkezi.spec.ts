@@ -2,7 +2,7 @@
 // toplu rapor merkezinden seçtiği öğrencinin raporunu (otomatik metinle) gönderir. Branş öğretmeni gönderilen raporu
 // yalnız okur ve PDF indirir; düzenleme / gönderme düğmesi yoktur. Test sonunda gönderilen rapor silinir.
 import { test, expect } from '@playwright/test'
-import { DEMO, ELIF, login, logout, openStudent, service } from './helpers'
+import { DEMO, ELIF, login, logout, openStudent, service , satirRaporu } from './helpers'
 
 const OGR = 'Burak Şahin' // 8/A: matematik öğretmeninin sınıfı; başka testler bu öğrencinin TG-5 veli raporunu kullanmaz
 
@@ -76,7 +76,7 @@ test('rapor penceresi: kaydırma çubuğuna basmak pencereyi kapatmaz, boşluğa
   await page.setViewportSize({ width: 1280, height: 720 })
   await login(page, ...DEMO.rehber)
   await openStudent(page, ELIF, 'denemeler')
-  await page.getByRole('row').filter({ hasText: 'TG-5' }).getByRole('button', { name: 'Veli raporu' }).click()
+  await satirRaporu(page.getByRole('row').filter({ hasText: 'TG-5' }), 'Veli raporu')
   const dlg = page.getByRole('dialog', { name: 'Rapor' })
   await expect(dlg.getByTestId('report-paper')).toBeVisible()
   const { cw, w } = await page.evaluate(() => {

@@ -1,6 +1,6 @@
 import { ScoreCards } from '@/components/ScoreCards'
 import { scoreText } from '@/lib/examScores'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { supabase } from '@/lib/supabase'
@@ -34,7 +34,7 @@ import {
 } from '@/lib/data'
 import { ago, initials, todayISO, trD } from '@/lib/format'
 import { Icon } from '@/components/Icon'
-import { EylemMenusu } from '@/components/ui'
+import { Cip, EylemMenusu } from '@/components/ui'
 import { Seg, useIndicator } from '@/components/Indicator'
 import { LineChart } from '@/components/LineChart'
 import { TaskList, TaskModal } from '@/components/Tasks'
@@ -73,6 +73,15 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number][0]
 
+// 12 sekme 4 grupta (tasarım dalgası 4, E1). Adres değişmez: ?sekme=konular → Akademik › Konular (eski bağlantılar çalışır).
+const GRUPLAR: readonly { id: string; ad: string; sekmeler: readonly Tab[] }[] = [
+  { id: 'genel', ad: 'Genel bakış', sekmeler: ['gelisim'] },
+  { id: 'akademik', ad: 'Akademik', sekmeler: ['denemeler', 'konular', 'hedef'] },
+  { id: 'takip', ad: 'Takip', sekmeler: ['gorevler', 'gorusmeler', 'notlar', 'etut'] },
+  { id: 'kayitlar', ad: 'Devam ve kayıtlar', sekmeler: ['devamsizlik', 'gunluk-kontrol', 'raporlar', 'kvkk'] },
+]
+const TAB_AD = Object.fromEntries(TABS) as Record<Tab, string>
+
 type ModalState =
   | { t: 'task'; edit?: Task; preset?: { subject: Subject; code?: string; konuOther?: string; note?: string }; karar?: string }
   | { t: 'meeting'; edit?: Meeting }
@@ -100,7 +109,8 @@ export default function OgrenciPage() {
   const tasks = useTasks(sid)
   const links = useParentLinks(F)
   const [modal, setModal] = useState<ModalState>(null)
-  const tabs = useIndicator<HTMLDivElement>(tab)
+  const grupId = GRUPLAR.find((g) => g.sekmeler.includes(tab))!.id
+  const tabs = useIndicator<HTMLDivElement>(grupId)
   const openReport = useOpenReport()
   const [delOpen, setDelOpen] = useState(false)
   const navigate = useNavigate()
@@ -149,6 +159,10 @@ export default function OgrenciPage() {
   const lateAny = openT.some((t) => t.due_date < today)
   const hasParent = links.data ? links.data.some((l) => l.student_id === s.id) : undefined
   const scoreDelta = L?.result.score != null && P?.result.score != null ? L.result.score - P.result.score : null
+  const netDelta = L && P ? totalNet(L.result) - totalNet(P.result) : null
+  // Konular derse göre gruplu (S15); ders içinde sıra (en çok tekrar eden önce) korunur
+  const dersSira = new Map(ds.subjects.map((d, i) => [d.code, i]))
+  const derseGore = (l: typeof weaknesses) => l.slice().sort((a, b) => (dersSira.get(a.outcome.subject) ?? 99) - (dersSira.get(b.outcome.subject) ?? 99))
   const yks = dsq.kind === 'YKS'
   const none = yks ? `Henüz yayınlanmış ${dsq.fam} denemesi yok.` : 'Henüz deneme yok.'
 
@@ -249,7 +263,12 @@ export default function OgrenciPage() {
             {L ? fmt(totalNet(L.result), 2) : '—'}
           </span>
           <span className="m" style={{ fontSize: 13 }}>
-            Ortalaması {nets.length ? fmt(nets.reduce((a, b) => a + b, 0) / nets.length) : '—'}
+            {netDelta != null && (
+              <b style={{ color: netDelta < 0 ? 'var(--signal)' : 'var(--primary)', marginRight: 6 }}>
+                {netDelta >= 0 ? '↑' : '↓'} {fmt(Math.abs(netDelta))}
+              </b>
+            )}
+            Kendi ortalaması {nets.length ? fmt(nets.reduce((a, b) => a + b, 0) / nets.length) : '—'}
           </span>
         </div>
         <div className="card stat a lift" style={{ ['--d' as string]: 4 }}>
@@ -260,7 +279,7 @@ export default function OgrenciPage() {
             {rep.length}
           </span>
           <span className="m" style={{ fontSize: 13 }}>
-            konu
+            konu · birden çok denemede yanlış
           </span>
         </div>
         <div className="card stat a lift" style={{ ['--d' as string]: 5 }}>
@@ -276,21 +295,37 @@ export default function OgrenciPage() {
         </div>
       </div>
 
-      <div className="tabs a" style={{ ['--d' as string]: 3 }} role="tablist" aria-label="Öğrenci dosyası" ref={tabs.ref}>
-        {tabs.ind}
-        {TABS.filter(
-          ([id]) =>
-            (id !== 'devamsizlik' || mods.yoklama) &&
-            (id !== 'raporlar' || F || ayar.bool('ogretmen.rapor_gorme')) &&
-            (id !== 'hedef' || [8, 11, 12].includes(sGrade ?? 0)) &&
-            (id !== 'etut' || mods.etut) &&
-            (id !== 'kvkk' || role === 'admin'),
-        ).map(([id, l]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-            {l}
-          </button>
-        ))}
-      </div>
+      {(() => {
+        const gorunur = (id: Tab) =>
+          (id !== 'devamsizlik' || mods.yoklama) &&
+          (id !== 'raporlar' || F || ayar.bool('ogretmen.rapor_gorme')) &&
+          (id !== 'hedef' || [8, 11, 12].includes(sGrade ?? 0)) &&
+          (id !== 'etut' || mods.etut) &&
+          (id !== 'kvkk' || role === 'admin')
+        const gruplar = GRUPLAR.map((g) => ({ ...g, sekmeler: g.sekmeler.filter(gorunur) })).filter((g) => g.sekmeler.length)
+        const aktif = gruplar.find((g) => g.id === grupId)
+        return (
+          <>
+            <div className="tabs a" style={{ ['--d' as string]: 3 }} role="tablist" aria-label="Öğrenci dosyası" ref={tabs.ref}>
+              {tabs.ind}
+              {gruplar.map((g) => (
+                <button key={g.id} role="tab" aria-selected={g.id === grupId} onClick={() => g.id !== grupId && setTab(g.sekmeler[0]!)}>
+                  {g.ad}
+                </button>
+              ))}
+            </div>
+            {aktif && aktif.sekmeler.length > 1 && (
+              <div className="alt-sekmeler a" style={{ ['--d' as string]: 3 }} role="tablist" aria-label={`${aktif.ad} bölümleri`}>
+                {aktif.sekmeler.map((id) => (
+                  <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+                    {TAB_AD[id]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )
+      })()}
 
       {tab === 'gelisim' && (
         <div className="cols" style={{ ['--side' as string]: '380px' }}>
@@ -301,15 +336,11 @@ export default function OgrenciPage() {
                 Deneme adına tıkla → detay
               </span>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <div>
-                {ex.length ? (
-                  <LineChart values={nets} labels={ex.map((x) => x.exam.name)} avg onSelect={(i) => setModal({ t: 'exam', eid: ex[i]!.exam.id })} />
-                ) : (
-                  <div className="empty">{none}</div>
-                )}
-              </div>
-            </div>
+            {ex.length ? (
+              <LineChart values={nets} labels={ex.map((x) => x.exam.name)} avg onSelect={(i) => setModal({ t: 'exam', eid: ex[i]!.exam.id })} />
+            ) : (
+              <div className="empty">{none}</div>
+            )}
           </section>
           <section className="card a" style={{ ['--d' as string]: 4, padding: 20 }}>
             <h2 className="sec" style={{ marginBottom: 8 }}>
@@ -375,48 +406,70 @@ export default function OgrenciPage() {
                 <tr>
                   <th>Deneme</th>
                   <th>Tarih</th>
+                  <th className="num" title="Doğru / Yanlış / Boş">
+                    D / Y / B
+                  </th>
                   <th className="num">Net</th>
+                  <th className="num">Değişim</th>
                   <th className="num">Puan</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
                 {ex
-                  .slice()
+                  .map((x, i) => ({ ...x, onceki: i ? ex[i - 1]!.result : null }))
                   .reverse()
-                  .map(({ exam, result }) => (
-                    <tr key={exam.id}>
-                      <td>
-                        <button className="btn ghost" style={{ fontWeight: 600, padding: 0 }} onClick={() => setModal({ t: 'exam', eid: exam.id })}>
-                          {exam.name}
-                        </button>{' '}
-                        <span className="m" style={{ fontSize: 12 }}>
-                          {exam.publisher}
-                        </span>
-                      </td>
-                      <td>{trD(exam.exam_date)}</td>
-                      <td className="num">{fmt(totalNet(result), 2)}</td>
-                      <td className="num">{scoreText(result)}</td>
-                      <td>
-                        <div className="btns" style={{ justifyContent: 'flex-end' }}>
-                          {F ? (
-                            <>
-                              <button className="btn sm soft" onClick={() => openReport({ type: 'veli', sid: s.id, eid: exam.id })}>
-                                Veli raporu
-                              </button>
-                              <button className="btn sm" onClick={() => openReport({ type: 'ogretmen', sid: s.id, eid: exam.id })}>
-                                Öğretmen raporu
-                              </button>
-                            </>
+                  .map(({ exam, result, onceki }) => {
+                    const dyb = Object.values(result.subjects).reduce<[number, number, number]>(
+                      (a, v) => (v ? [a[0] + v.d, a[1] + v.y, a[2] + v.b] : a),
+                      [0, 0, 0],
+                    )
+                    const fark = onceki ? totalNet(result) - totalNet(onceki) : null
+                    return (
+                      <tr key={exam.id}>
+                        <td>
+                          <button className="btn ghost" style={{ fontWeight: 600, padding: 0 }} onClick={() => setModal({ t: 'exam', eid: exam.id })}>
+                            {exam.name}
+                          </button>{' '}
+                          <span className="m" style={{ fontSize: 12 }}>
+                            {exam.publisher}
+                          </span>
+                        </td>
+                        <td>{trD(exam.exam_date)}</td>
+                        <td className="num mono">{dyb.join(' / ')}</td>
+                        <td className="num">{fmt(totalNet(result), 2)}</td>
+                        <td className="num">
+                          {fark == null ? (
+                            <span className="m">—</span>
+                          ) : Math.abs(fark) < 0.005 ? (
+                            <Cip>0</Cip>
                           ) : (
-                            <button className="btn sm" onClick={() => setModal({ t: 'exam', eid: exam.id })}>
-                              Detay
-                            </button>
+                            <Cip tur={fark > 0 ? 'yukselis' : 'dusus'}>{fmt(Math.abs(fark))}</Cip>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="num">{scoreText(result)}</td>
+                        <td>
+                          <div className="btns" style={{ justifyContent: 'flex-end' }}>
+                            {F ? (
+                              <EylemMenusu
+                                kucuk
+                                metin="Rapor"
+                                etiket={`${exam.name} raporları`}
+                                ogeler={[
+                                  { etiket: 'Veli raporu', ikon: 'doc', onClick: () => openReport({ type: 'veli', sid: s.id, eid: exam.id }) },
+                                  { etiket: 'Öğretmen raporu', ikon: 'rapor', onClick: () => openReport({ type: 'ogretmen', sid: s.id, eid: exam.id }) },
+                                ]}
+                              />
+                            ) : (
+                              <button className="btn sm" onClick={() => setModal({ t: 'exam', eid: exam.id })}>
+                                Detay
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
               </tbody>
             </table>
           </div>
@@ -430,6 +483,18 @@ export default function OgrenciPage() {
 
       {tab === 'konular' && (
         <section className="card a" style={{ ['--d' as string]: 3, overflow: 'hidden' }}>
+          <div className="legend" style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
+            <i className="h-y" />
+            Yanlış
+            <i className="h-d" />
+            Doğru
+            <i className="h-b" />
+            Boş
+            <i className="h-o" />
+            Okunamadı
+            <i className="h-n" />
+            Soru yok
+          </div>
           {weaknesses.length ? (
             <div className="tbl konu-tbl">
               <table>
@@ -443,43 +508,55 @@ export default function OgrenciPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {weaknesses.map((k) => (
-                    <tr key={k.outcome.code}>
-                      <td>
-                        <b>{k.outcome.title}</b>
-                        <div className="m" style={{ fontSize: 12 }}>
-                          {outcomeSourceLabel(k.outcome)}
-                        </div>{' '}
-                        <span className="m mono" style={{ fontSize: 12 }}>
-                          {outcomeCode(k.outcome)}
-                        </span>
-                      </td>
-                      <td>{subjectOf(ds, k.outcome.subject).short}</td>
-                      <td>
-                        <div className="hist">
-                          {k.hist.map((h, i) => (
-                            <i
-                              key={i}
-                              role="img"
-                              className={`h-${h === 'x' ? 'n' : h} pp`}
-                              style={{ ['--d' as string]: i }}
-                              title={`${ex[i]?.exam.name}: ${HIST_TR[h]}`}
-                              aria-label={`${ex[i]?.exam.name}: ${HIST_TR[h]}`}
-                            />
-                          ))}
-                        </div>
-                      </td>
-                      <td>
-                        <span className="chip n">{k.count} denemede yanlış</span>
-                      </td>
-                      {F && (
-                        <td>
-                          <button className="btn sm soft" onClick={() => setModal({ t: 'task', preset: { subject: k.outcome.subject, code: k.outcome.code } })}>
-                            Görev ata
-                          </button>
-                        </td>
+                  {derseGore(weaknesses).map((k, i, l) => (
+                    <Fragment key={k.outcome.code}>
+                      {(i === 0 || l[i - 1]!.outcome.subject !== k.outcome.subject) && (
+                        <tr className="ders-satiri">
+                          <th colSpan={F ? 5 : 4} scope="colgroup">
+                            {subjectOf(ds, k.outcome.subject).ad}
+                          </th>
+                        </tr>
                       )}
-                    </tr>
+                      <tr>
+                        <td>
+                          <b>{k.outcome.title}</b>
+                          <div className="m" style={{ fontSize: 12 }}>
+                            {outcomeSourceLabel(k.outcome)}
+                          </div>{' '}
+                          <span className="m mono" style={{ fontSize: 12 }}>
+                            {outcomeCode(k.outcome)}
+                          </span>
+                        </td>
+                        <td>{subjectOf(ds, k.outcome.subject).short}</td>
+                        <td>
+                          <div className="hist">
+                            {k.hist.map((h, i) => (
+                              <i
+                                key={i}
+                                role="img"
+                                className={`h-${h === 'x' ? 'n' : h} pp`}
+                                style={{ ['--d' as string]: i }}
+                                title={`${ex[i]?.exam.name}: ${HIST_TR[h]}`}
+                                aria-label={`${ex[i]?.exam.name}: ${HIST_TR[h]}`}
+                              />
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <span className="chip n">{k.count} denemede yanlış</span>
+                        </td>
+                        {F && (
+                          <td>
+                            <button
+                              className="btn sm soft"
+                              onClick={() => setModal({ t: 'task', preset: { subject: k.outcome.subject, code: k.outcome.code } })}
+                            >
+                              Görev ata
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -496,18 +573,6 @@ export default function OgrenciPage() {
               )}
             </div>
           )}
-          <div className="legend" style={{ padding: '12px 16px', borderTop: '1px solid var(--line)' }}>
-            <i className="h-y" />
-            Yanlış
-            <i className="h-d" />
-            Doğru
-            <i className="h-b" />
-            Boş
-            <i className="h-o" />
-            Okunamadı
-            <i className="h-n" />
-            Soru yok
-          </div>
         </section>
       )}
 
@@ -534,21 +599,21 @@ export default function OgrenciPage() {
             <GorevTakip s={s} tasks={myTasks} F={F} etki={ds ? (t) => gorevEtkisi(ds, sid, t) : undefined} />
           ) : (
             <>
-          {(() => {
-            const o = ds ? gorevEtkiOzeti(myTasks.map((t) => gorevEtkisi(ds, sid, t))) : null
-            return o && o.olculen > 0 ? (
-              <p className="m a" style={{ fontSize: 14, margin: 0 }} data-testid="gorev-etki-ozet">
-                Konuya bağlı görevlerden sonraki denemelerde: <b>{o.olculen}</b> görevin <b>{o.duzelen}</b>'inde konu doğruya döndü
-                {o.bekleyen > 0 ? `; ${o.bekleyen} görev için konu henüz yeniden sorulmadı` : ''}.
-              </p>
-            ) : null
-          })()}
-          <TaskList
-            tasks={myTasks}
-            mode={F ? 'staff' : 'view'}
-            onEdit={(t) => setModal({ t: 'task', edit: t })}
-            etki={ds ? (t) => gorevEtkisi(ds, sid, t) : undefined}
-          />
+              {(() => {
+                const o = ds ? gorevEtkiOzeti(myTasks.map((t) => gorevEtkisi(ds, sid, t))) : null
+                return o && o.olculen > 0 ? (
+                  <p className="m a" style={{ fontSize: 14, margin: 0 }} data-testid="gorev-etki-ozet">
+                    Konuya bağlı görevlerden sonraki denemelerde: <b>{o.olculen}</b> görevin <b>{o.duzelen}</b>'inde konu doğruya döndü
+                    {o.bekleyen > 0 ? `; ${o.bekleyen} görev için konu henüz yeniden sorulmadı` : ''}.
+                  </p>
+                ) : null
+              })()}
+              <TaskList
+                tasks={myTasks}
+                mode={F ? 'staff' : 'view'}
+                onEdit={(t) => setModal({ t: 'task', edit: t })}
+                etki={ds ? (t) => gorevEtkisi(ds, sid, t) : undefined}
+              />
             </>
           )}
         </>

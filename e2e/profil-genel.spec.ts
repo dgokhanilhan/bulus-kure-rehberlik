@@ -4,7 +4,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import AxeBuilder from '@axe-core/playwright'
-import { DEMO, login, service, shot } from './helpers'
+import { DEMO, login, service, shot , ogrenciSekme, satirRaporu } from './helpers'
 
 async function axe(page: Page, label: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -81,11 +81,11 @@ test.describe.serial('Profil · genel deneme entegrasyonu', () => {
     await axe(page, '6 gelişim')
     await shot(page, 'p1-6-gelisim')
 
-    await page.getByRole('tab', { name: 'Denemeler' }).click()
+    await ogrenciSekme(page, 'Denemeler')
     await expect(page.getByRole('row').filter({ hasText: 'PRF 6 Deneme 1' })).toBeVisible()
-    await expect(page.getByRole('row').filter({ hasText: 'PRF 6 Deneme 2' })).toContainText('Öğretmen raporu')
+    await expect(page.getByRole('row').filter({ hasText: 'PRF 6 Deneme 2' }).getByRole('button', { name: 'Rapor', exact: true })).toBeVisible()
 
-    await page.getByRole('tab', { name: 'Konular' }).click()
+    await ogrenciSekme(page, 'Konular')
     const row = page.getByRole('row').filter({ hasText: 'MAT.6.1.1' })
     await expect(row).toContainText('2 denemede yanlış')
     await expect(row).toContainText('Matematik')
@@ -98,8 +98,8 @@ test.describe.serial('Profil · genel deneme entegrasyonu', () => {
     const t = (await svc.from('tasks').select('subject, learning_outcome_id, outcome_code').eq('student_id', ids.s6).single()).data!
     expect([t.subject, !!t.learning_outcome_id, t.outcome_code]).toEqual(['MAT', true, null])
 
-    await page.getByRole('tab', { name: 'Denemeler' }).click()
-    await page.getByRole('row').filter({ hasText: 'PRF 6 Deneme 2' }).getByRole('button', { name: 'Veli raporu' }).click()
+    await ogrenciSekme(page, 'Denemeler')
+    await satirRaporu(page.getByRole('row').filter({ hasText: 'PRF 6 Deneme 2' }), 'Veli raporu')
     await expect(page.getByRole('dialog', { name: 'Rapor' })).toContainText('PRF 6 Deneme 2')
     await expect(page.getByRole('dialog', { name: 'Rapor' })).toContainText('Matematik')
   })
@@ -113,10 +113,10 @@ test.describe.serial('Profil · genel deneme entegrasyonu', () => {
     // TYT: son TYT denemesi; net yalnız TYT (28 + 23 = 51), AYT ile toplanmaz
     await expect(page.getByText('Puan · PRF TYT 2')).toBeVisible()
     await expect(page.locator('.stats')).toContainText('51,00')
-    await page.getByRole('tab', { name: 'Denemeler' }).click()
+    await ogrenciSekme(page, 'Denemeler')
     await expect(page.getByRole('row').filter({ hasText: 'PRF TYT' })).toHaveCount(2)
     await expect(page.getByRole('row').filter({ hasText: 'PRF AYT' })).toHaveCount(0)
-    await page.getByRole('tab', { name: 'Konular' }).click()
+    await ogrenciSekme(page, 'Konular')
     await expect(page.getByRole('row').filter({ hasText: '9.1.1.1' })).toContainText('2 denemede yanlış') // eski program 9. sınıf (öğrenci grubu kuralı)
     await shot(page, 'p2-12-tyt-konular')
 
@@ -124,7 +124,7 @@ test.describe.serial('Profil · genel deneme entegrasyonu', () => {
     await expect(page.getByText('Puan · PRF AYT 1')).toBeVisible()
     await expect(page.locator('.stats')).toContainText('10,00') // yalnız AYT: 12 − 8/4
     await expect(page.getByText('Güvenilir hedef bilgisiyle belirlenen yanlış konu yok')).toBeVisible()
-    await page.getByRole('tab', { name: 'Denemeler' }).click()
+    await ogrenciSekme(page, 'Denemeler')
     await expect(page.getByRole('row').filter({ hasText: 'PRF AYT 1' })).toBeVisible()
     await expect(page.getByRole('row').filter({ hasText: 'PRF TYT' })).toHaveCount(0)
     await axe(page, '12 ayt')

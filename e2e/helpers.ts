@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { generateSync } from 'otplib'
 
@@ -101,4 +101,26 @@ export async function openStudent(page: Page, sid: string, tab?: string) {
   await expect(page.getByRole('navigation', { name: 'Ana menü' })).toBeVisible()
   await page.goto(`/ogrenciler/${sid}${tab ? `?sekme=${tab}` : ''}`)
   await expect(page.getByRole('tablist', { name: 'Öğrenci dosyası' })).toBeVisible()
+}
+
+// Öğrenci dosyası sekmeleri 4 grupta (Genel bakış · Akademik · Takip · Devam ve kayıtlar): önce grup, sonra alt sekme.
+const OGR_GRUP: Record<string, string> = {
+  'Gelişim': 'Genel bakış', Denemeler: 'Akademik', Konular: 'Akademik', Hedef: 'Akademik',
+  'Görevler': 'Takip', 'Görüşmeler': 'Takip', Notlar: 'Takip', 'Etüt': 'Takip',
+  'Devamsızlık': 'Devam ve kayıtlar', 'Günlük kontrol': 'Devam ve kayıtlar', Raporlar: 'Devam ve kayıtlar', KVKK: 'Devam ve kayıtlar',
+}
+export async function ogrenciSekme(page: Page, ad: string) {
+  const g = OGR_GRUP[ad]!
+  const grup = page.getByRole('tablist', { name: 'Öğrenci dosyası' }).getByRole('tab', { name: g, exact: true })
+  await grup.click()
+  // Grup seçildiği çizimde alt sekmeler de çizilir; seçimi beklemeden saymak yarış doğurur
+  await expect(grup).toHaveAttribute('aria-selected', 'true')
+  const alt = page.getByRole('tablist', { name: `${g} bölümleri` })
+  if (await alt.count()) await alt.getByRole('tab', { name: ad, exact: true }).click()
+}
+
+// Denemeler tablosunda satırın "Rapor ▾" menüsünden veli ya da öğretmen raporunu açar.
+export async function satirRaporu(row: Locator, tur: 'Veli raporu' | 'Öğretmen raporu') {
+  await row.getByRole('button', { name: 'Rapor', exact: true }).click()
+  await row.page().getByRole('menuitem', { name: tur, exact: true }).click()
 }
