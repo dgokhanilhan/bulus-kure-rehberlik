@@ -540,7 +540,7 @@ export function useDataset(enabled = true) {
         all<Exam>(
           supabase
             .from('exams')
-            .select('id, name, publisher, exam_date')
+            .select('id, name, publisher, exam_date, short_name')
             .not('published_at', 'is', null)
             .eq('exam_type', 'LGS')
             .eq('status', 'yayinda')
@@ -556,7 +556,7 @@ export function useDataset(enabled = true) {
             .order('q_no')
             .range(a, b),
         ),
-        all<Outcome & { full_text?: string | null }>(supabase.from('outcomes').select('code, subject, title, full_text').order('code')).then((l) =>
+        all<Outcome & { full_text?: string | null }>(supabase.from('outcomes').select('code, subject, title, full_text, short_name').order('code')).then((l) =>
           // Kısa adı "Hz" gibi kesik kalan eski kazanımlar her yerde tam metinle; "…" ile kısaltılanların tam metni raporlarda (fullTitle)
           katalogKazanimlari(l),
         ),

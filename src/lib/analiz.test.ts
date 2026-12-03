@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { attention, DEFAULT_TODAY, kisaKonu, fmt, konuStatus, repeats, totalNet, wrongOutcomes, type Dataset, type Question, type Result } from './analiz'
+import { attention, DEFAULT_TODAY, denemeKisaAd, kisaKonu, fmt, konuStatus, repeats, totalNet, wrongOutcomes, type Dataset, type Question, type Result } from './analiz'
 import { SUBJECTS } from './analiz'
 
 const q = (exam_id: string, q_no: number, code: string | null, match: Question['match'] = 'code_exact', correct = 'A'): Question => ({
@@ -85,6 +85,15 @@ describe('kisaKonu', () => {
     expect(kisaKonu({ code: 'E8.10.SI1', subject: 'ING', title: 'x' })).toBe('Natural Forces ünitesi · karşılıklı konuşma')
     expect(kisaKonu({ code: 'E8.11.R1', subject: 'ING', title: 'Uzun metin' })).toBe('Uzun metin')
     expect(kisaKonu({ code: 'M.8.1.2.2', subject: 'MAT', title: 'Üslü ifadeler' })).toBe('Üslü ifadeler')
+  })
+})
+
+describe('kısa adlar (okulun girdiği)', () => {
+  it('girilen kısa ad önce gelir; boşsa eski kural, deneme adı kısaltılmaz', () => {
+    expect(kisaKonu({ code: 'E8.1.R2', subject: 'ING', title: 'Uzun', short_name: 'Davet mektubu okuma' })).toBe('Davet mektubu okuma')
+    expect(kisaKonu({ code: 'E8.1.R2', subject: 'ING', title: 'Uzun', short_name: '  ' })).toBe('Friendship ünitesi · okuma')
+    expect(denemeKisaAd({ name: 'Özdebir LGS Türkiye Geneli 3. Deneme', short_name: 'Özdebir 3' })).toBe('Özdebir 3')
+    expect(denemeKisaAd({ name: 'Özdebir LGS Türkiye Geneli 3. Deneme', short_name: null })).toBe('Özdebir LGS Türkiye Geneli 3. Deneme')
   })
 })
 
