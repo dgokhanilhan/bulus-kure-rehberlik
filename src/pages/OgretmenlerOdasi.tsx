@@ -1,8 +1,8 @@
 // Öğretmenler Odası: öğretmenlerin ortak alanı. Ad kademeye göre ("Ortaokul Öğretmenler Odası", "Ortaokul/Lise …").
-// Sekmeler: Oda (özet ve "Bugün okulda"), Öğrenci Takip, Sohbet, Pano, Oyunlar. Bölümler Yönetim → Öğretmenler Odası'ndan
+// Sekmeler: Oda (özet ve "Bugün okulda"), Sohbet, Pano, Oyunlar. Öğrenci Takip Öğrenciler sayfasında (?gorunum=takip). Bölümler Yönetim → Öğretmenler Odası'ndan
 // açılıp kapatılır (oda.*; kapalı bölümün verisi veritabanında da kapanır, 0071); sohbet kanalları da oradan düzenlenir. Veli ve öğrenci bu sayfayı göremez (menü + RLS).
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCalendar, useMeals, useModules, useStudents } from '@/lib/data'
 import { SoruTalepleri } from '@/components/OgrenciDestek'
 import { addDays, isoDow, todayISO, trDM, trDW } from '@/lib/format'
@@ -18,21 +18,19 @@ import { Icon } from '@/components/Icon'
 import { SayfaBasligi } from '@/components/ui'
 import { VeriDurumu } from '@/components/VeriDurumu'
 
-const OdaOgrenciTakip = lazy(() => import('./OdaOgrenciTakip'))
 const OdaSohbet = lazy(() => import('./OdaSohbet'))
 const OdaPano = lazy(() => import('./OdaPano'))
 const OdaOyunlar = lazy(() => import('./OdaOyunlar'))
 
 const TABS = [
   ['oda', 'Oda'],
-  ['takip', 'Öğrenci Takip'],
   ['sohbet', 'Sohbet'],
   ['pano', 'Pano'],
   ['oyunlar', 'Oyunlar'],
 ] as const
 type Tab = (typeof TABS)[number][0]
 /** Sekmenin bağlı olduğu bölüm ayarı (Oda her zaman açık) */
-const BOLUM: Partial<Record<Tab, string>> = {
+const BOLUM: Partial<Record<Tab | 'takip', string>> = {
   takip: 'oda.takip',
   sohbet: 'oda.sohbet',
   pano: 'oda.pano',
@@ -48,7 +46,7 @@ const Bekle = () => (
 export default function OgretmenlerOdasi() {
   const [sp, setSp] = useSearchParams()
   const ayar = useAyar()
-  const acik = (t: Tab) => !BOLUM[t] || ayar.bool(BOLUM[t]!)
+  const acik = (t: Tab | 'takip') => !BOLUM[t] || ayar.bool(BOLUM[t]!)
   const sekmeler = TABS.filter(([k]) => acik(k))
   const tab = (sekmeler.find(([k]) => k === sp.get('sekme'))?.[0] ?? 'oda') as Tab
   const setTab = (t: Tab) => setSp(t === 'oda' ? {} : { sekme: t }, { replace: true })
@@ -63,6 +61,8 @@ export default function OgretmenlerOdasi() {
   // Başlık her zaman "Öğretmenler Odası"; kademeler altında küçük yazılır ("Ortaokul · Lise")
   const kademeler = kanallar.isLoading ? '' : odaAdi(kanallar.data ?? []).replace(/ ?Öğretmenler Odası$/, '').split('/').filter(Boolean).join(' · ')
 
+  // Öğrenci Takip Öğrenciler sayfasına taşındı (S9); eski adres oraya gider
+  if (sp.get('sekme') === 'takip' && acik('takip')) return <Navigate to="/ogrenciler?gorunum=takip" replace />
   return (
     <>
       <SayfaBasligi baslik="Öğretmenler Odası" alt={kademeler || undefined} />
@@ -84,7 +84,6 @@ export default function OgretmenlerOdasi() {
       ) : (
         <Suspense fallback={<Bekle />}>
           {tab === 'oda' && <OdaGiris okunmamis={toplam} onTab={setTab} acik={acik} saklama={saklama} dogumGunu={ayar.bool('oda.dogum_gunu')} />}
-          {tab === 'takip' && <OdaOgrenciTakip />}
           {tab === 'sohbet' && (kanallar.isLoading ? <Bekle /> : <OdaSohbet kanallar={siraliKanallar} ayar={kanalAyar.data} saklama={saklama} />)}
           {tab === 'pano' && <OdaPano />}
           {tab === 'oyunlar' && <OdaOyunlar />}
@@ -106,8 +105,9 @@ const LOC_TR: Record<string, string> = {
   orta_78: '2. kat 7/8',
 }
 
-function OdaGiris(p: { okunmamis: number; onTab: (t: Tab) => void; acik: (t: Tab) => boolean; saklama: number; dogumGunu: boolean }) {
+function OdaGiris(p: { okunmamis: number; onTab: (t: Tab) => void; acik: (t: Tab | 'takip') => boolean; saklama: number; dogumGunu: boolean }) {
   const { okunmamis, onTab, acik } = p
+  const nav = useNavigate()
   const mods = useModules()
   const bugun = todayISO()
   const nobet = useBugunNobet(isoDow(bugun))
@@ -122,12 +122,12 @@ function OdaGiris(p: { okunmamis: number; onTab: (t: Tab) => void; acik: (t: Tab
     <div className="oda-giris">
       <div className="oda-kutucuklar">
         {acik('takip') && (
-          <button type="button" className="card oda-kutu a" style={{ ['--d' as string]: 2 }} onClick={() => onTab('takip')}>
+          <button type="button" className="card oda-kutu a" style={{ ['--d' as string]: 2 }} onClick={() => nav('/ogrenciler?gorunum=takip')}>
             <span className="oda-ikon">
               <Icon name="users" size={22} />
             </span>
             <b>Öğrenci Takip</b>
-            <span className="m">Seçtiğin sınıflarda net, ödev, devamsızlık, günlük kontrol ve notlar tek tabloda.</span>
+            <span className="m">Öğrenciler sayfasında: seçtiğin sınıflarda net, ödev, devamsızlık, günlük kontrol ve notlar tek tabloda.</span>
             <span className="oda-git">
               Aç <Icon name="right" size={16} />
             </span>

@@ -92,8 +92,11 @@ test('rehber: Oda, Öğrenci Takip ve Sohbet; matematik öğretmeni anılınca b
   await expect(page.getByRole('heading', { name: 'Bugün okulda' })).toBeVisible()
   await shot(page, 'oda-giris')
 
-  // Öğrenci Takip: sınıf seç, tablo, ayrıntı
-  await page.getByRole('tab', { name: 'Öğrenci Takip' }).click()
+  // Öğrenci Takip (Öğrenciler sayfasına taşındı): Oda'daki kutu Öğrenciler → Ayrıntılı takip'e götürür
+  await expect(page.getByRole('tab', { name: 'Öğrenci Takip' })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Öğrenci Takip/ }).click()
+  await expect(page).toHaveURL(/\/ogrenciler\?gorunum=takip$/)
+  await expect(page.getByRole('group', { name: 'Görünüm' }).getByRole('button', { name: 'Ayrıntılı takip' })).toHaveAttribute('aria-pressed', 'true')
   // Ekranda yalnız seçili sınıflar durur; "Sınıf ekle" listeyi açar
   const secili = page.getByRole('group', { name: 'Seçili sınıflar' })
   await expect(secili.getByRole('button', { name: 'Sınıf ekle' })).toHaveAttribute('aria-expanded', 'false')
@@ -119,6 +122,7 @@ test('rehber: Oda, Öğrenci Takip ve Sohbet; matematik öğretmeni anılınca b
   await shot(page, 'oda-takip')
 
   // Sohbet: @ ile anma, gönder, tepki
+  await odaAc(page)
   await page.getByRole('tab', { name: 'Sohbet' }).click()
   await expect(page.getByRole('tab', { name: /Genel/ })).toHaveAttribute('aria-selected', 'true')
   const kutu = page.getByRole('textbox', { name: /kanalına mesaj/ })
@@ -194,7 +198,9 @@ test('telefonda: sohbet kanalları üstte, yazı kutusu ekranda', async ({ brows
   const w = await page.evaluate(() => document.documentElement.scrollWidth)
   expect(w).toBeLessThanOrEqual(390)
   await shot(page, 'oda-sohbet-mobil', false)
+  // Eski adres yeni yere gider
   await page.goto('/ogretmenler-odasi?sekme=takip')
+  await expect(page).toHaveURL(/\/ogrenciler\?gorunum=takip$/)
   await expect(page.getByRole('group', { name: 'Seçili sınıflar' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await shot(page, 'oda-takip-mobil', false)

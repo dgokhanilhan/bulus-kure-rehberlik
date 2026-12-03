@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { bulunmaEki } from '@/lib/turkceEk'
 import { VeriDurumu } from '@/components/VeriDurumu'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { classHeat, fmt, gorevEtkisi, outcomeCode, repeats, subjectOf, type Dataset, type HeatRow, type Subject } from '@/lib/analiz'
+import { classHeat, fmt, gorevEtkisi, kisaKonu, outcomeCode, repeats, subjectOf, type Dataset, type HeatRow, type Subject } from '@/lib/analiz'
 import { SinifGorevFormlari } from '@/components/GorevTakip'
 import { useClasses, useModules, useStudents } from '@/lib/data'
 import { initials, todayISO, trD, trDW } from '@/lib/format'
@@ -10,6 +10,7 @@ import { DENEME_GRADE } from '@/lib/roles'
 import { Icon } from '@/components/Icon'
 import { Dropdown, Seg } from '@/components/Indicator'
 import { Modal } from '@/components/Modal'
+import { Cip } from '@/components/ui'
 import { useExamContext } from '@/lib/sinavBaglami'
 import { GrupEtut } from '@/components/GrupEtut'
 import { kademeOfGrade } from '@/lib/etutGrup'
@@ -46,6 +47,7 @@ export default function SiniflarPage() {
   const subs = (dsq.data?.subjects ?? []).filter((x) => !benim.length || benim.includes(x.code))
   const sub = subs.some((x) => x.code === pickSub) ? pickSub : (subs.find((x) => x.code === 'MAT') ?? subs[0])?.code ?? pickSub
   const [konu, setKonu] = useState<HeatRow | null>(null)
+  const [sira, setSira] = useState<'zayif' | 'mufredat'>('zayif')
   // Sınıf analizi görünümü adreste (?gorunum=analiz): tarayıcının geri tuşu Sınıflar'a döner
   const [sp, setSp] = useSearchParams()
   const analiz = sp.get('gorunum') === 'analiz'
@@ -123,6 +125,8 @@ export default function SiniflarPage() {
     .sort((a, b) => (a.toplam.p ?? 101) - (b.toplam.p ?? 101))
     .map((r) => ({ code: r.outcome.code, title: r.outcome.title, wrongByExam: r.cells.map((c) => c.wrong) }))
 
+  // Konu sırası (S27): zayıftan güçlüye (seçili denemelerin toplam doğru oranı; ölçülmeyen en sonda) ya da müfredat sırası
+  const sirali = sira === 'mufredat' ? rows : [...rows].sort((a, b) => (a.toplam.p ?? 101) - (b.toplam.p ?? 101))
   return (
     <>
       <div className="head a">
@@ -170,82 +174,91 @@ export default function SiniflarPage() {
           <div className="m" style={{ fontSize: 13 }}>
             En zor konu
           </div>
-          <div style={{ fontSize: 17, fontWeight: 600, color: 'var(--signal)' }}>{worst[0] ? `↓ ${worst[0].outcome.title} · %${worst[0].toplam.p}` : '—'}</div>
+          <div className="enzor" title={worst[0]?.outcome.title}>
+            {worst[0] ? (
+              <>
+                <b>{kisaKonu(worst[0].outcome)}</b> <span className="chip down">↓ %{worst[0].toplam.p} doğru</span>
+              </>
+            ) : (
+              '—'
+            )}
+          </div>
         </div>
       </section>
 
-      {ex.length > 0 && (
-        <section className="card a" style={{ ['--d' as string]: 2, padding: 20, minWidth: 0 }}>
-          <h2 className="sec" style={{ marginBottom: 8 }}>
-            Deneme netleri · {sd.ad}
-          </h2>
-          <div className="tbl" tabIndex={0} role="region" aria-label="Deneme netleri tablosu (yana kaydırılabilir)">
-            <table data-testid="deneme-netleri">
-              <thead>
-                <tr>
-                  <th>Deneme</th>
-                  <th>Tarih</th>
-                  <th className="num">Giren öğrenci</th>
-                  <th className="num">Ortalama net (/{sd.q})</th>
-                </tr>
-              </thead>
-              <tbody>
-                {netler.map((n) => (
-                  <tr key={n.exam.id}>
-                    <td>
-                      <b>{n.exam.name}</b>
-                    </td>
-                    <td>{trD(n.exam.exam_date)}</td>
-                    <td className="num">
-                      {n.giren} / {inClass.length}
-                    </td>
-                    <td className="num mono">{n.ort === null ? '—' : fmt(n.ort)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
       <section className="card a" style={{ ['--d' as string]: 3, padding: 20, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
         {rows.length ? (
-          <div style={{ overflowX: 'auto', padding: '4px 2px' }} role="table" aria-label={`${cls} ${sd.ad} konu doğru oranları`}>
-            <div className="heat" role="row" style={{ ['--n' as string]: ex.length, fontSize: 12, fontWeight: 600, color: 'var(--ink-muted)' }}>
-              <span role="columnheader">KONU</span>
-              {ex.map((e, i) => (
-                <span key={e.id} role="columnheader" style={{ textAlign: 'center' }}>
-                  {e.name}
-                  <span className="mono" style={{ display: 'block', fontWeight: 500 }}>
-                    {netler[i]?.ort == null ? 'net —' : `${fmt(netler[i]!.ort!)} net`}
-                  </span>
-                </span>
-              ))}
+          <>
+            <div className="kv" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <h2 className="sec">Konu doğru oranları · {sd.ad}</h2>
+              <div className="segm" role="group" aria-label="Konu sırası">
+                <button type="button" aria-pressed={sira === 'zayif'} onClick={() => setSira('zayif')}>
+                  Zayıftan güçlüye
+                </button>
+                <button type="button" aria-pressed={sira === 'mufredat'} onClick={() => setSira('mufredat')}>
+                  Müfredat sırası
+                </button>
+              </div>
             </div>
-            {rows.map((r, ri) => (
-              <div key={r.outcome.code} className="heat" role="row" style={{ ['--n' as string]: ex.length, marginTop: 6 }}>
-                <div style={{ minWidth: 0 }} role="rowheader">
-                  <button
-                    type="button"
-                    className="heat-konu"
-                    onClick={() => setKonu(r)}
-                    title={`${r.outcome.title} · yanlış yapan öğrenciler`}
-                    data-testid="heat-konu"
+            <div className="heat-kap" role="table" aria-label={`${cls} ${sd.ad} konu doğru oranları`}>
+              <div className="heat egilimli" role="row" style={{ ['--n' as string]: ex.length, fontSize: 12, fontWeight: 600, color: 'var(--ink-muted)' }}>
+                <span role="columnheader" className="heat-ilk">
+                  KONU
+                </span>
+                {ex.map((e, i) => (
+                  <span
+                    key={e.id}
+                    role="columnheader"
+                    className="heat-bas"
+                    title={`${e.name} · ${trD(e.exam_date)} · ${netler[i]?.giren ?? 0}/${inClass.length} öğrenci girdi`}
+                    data-testid="heat-deneme"
                   >
-                    <span className="mono m" style={{ fontSize: 11, display: 'block' }}>
-                      {outcomeCode(r.outcome)}
+                    <span className="heat-ad">{e.name}</span>
+                    <span className="mono" style={{ display: 'block', fontWeight: 500 }}>
+                      {netler[i]?.ort == null ? 'net —' : `${fmt(netler[i]!.ort!)} net`}
                     </span>
-                    <span style={{ fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>{r.outcome.title}</span>
-                  </button>
-                </div>
-                {r.cells.map((c, ci) => (
-                  <span key={ci} role="cell" className="c pp" style={{ ['--d' as string]: ri * 5 + ci, ...heatStyle(c.p) }}>
-                    {c.p === null ? '—' : `%${c.p}`}
                   </span>
                 ))}
+                <span role="columnheader" style={{ textAlign: 'center' }}>
+                  Eğilim
+                </span>
               </div>
-            ))}
-          </div>
+              {sirali.map((r, ri) => {
+                const olc = r.cells.flatMap((c) => (c.p === null ? [] : [c.p]))
+                const fark = olc.length > 1 ? olc.at(-1)! - olc[0]! : null
+                return (
+                  <div key={r.outcome.code} className="heat egilimli" role="row" style={{ ['--n' as string]: ex.length, marginTop: 6 }}>
+                    <div className="heat-ilk" role="rowheader">
+                      <button type="button" className="heat-konu" onClick={() => setKonu(r)} title={`${r.outcome.title} · yanlış yapan öğrenciler`} data-testid="heat-konu">
+                        <span className="mono m" style={{ fontSize: 11, display: 'block' }}>
+                          {outcomeCode(r.outcome)}
+                        </span>
+                        <span className="heat-ad">{kisaKonu(r.outcome)}</span>
+                      </button>
+                    </div>
+                    {r.cells.map((c, ci) => (
+                      <span key={ci} role="cell" className="c pp" style={{ ['--d' as string]: ri * 5 + ci, ...heatStyle(c.p) }}>
+                        {c.p === null ? '—' : `%${c.p}`}
+                      </span>
+                    ))}
+                    <span role="cell" style={{ textAlign: 'center' }}>
+                      {fark === null ? (
+                        <span className="m" style={{ fontSize: 12 }}>
+                          {olc.length ? 'tek ölçüm' : '—'}
+                        </span>
+                      ) : fark === 0 ? (
+                        <Cip>0</Cip>
+                      ) : (
+                        <Cip tur={fark > 0 ? 'yukselis' : 'dusus'} aria-label={`İlk ölçümden son ölçüme ${Math.abs(fark)} puan ${fark > 0 ? 'yükseldi' : 'düştü'}`}>
+                          {Math.abs(fark)}
+                        </Cip>
+                      )}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          </>
         ) : (
           <div className="empty">{ex.length ? 'Bu ders için güvenilir konu bilgisi olan deneme yok.' : dsq.kind === 'YKS' ? `Bu şubede yayınlanmış ${dsq.fam} denemesi yok.` : 'Bu şubede yayınlanmış deneme yok.'}</div>
         )}
@@ -437,9 +450,8 @@ function KonuStudents({
   )
 }
 
-/** Şube seçici: az şubede düğmeler (mevcut görünüm), çok şubede açılır liste. */
+/** Şube seçici (S29): açılır liste; şube sayısı artınca (kurs, 5–12, mezun) taşmaz. */
 function ClassPicker({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: string[] }) {
-  if (options.length <= 6) return <Seg label="Şube" value={value} onChange={onChange} options={options.map((c) => [c, c] as const)} />
   return (
     <label className="field" htmlFor="clsPick" style={{ minWidth: 140 }}>
       <span className="label">Şube</span>
