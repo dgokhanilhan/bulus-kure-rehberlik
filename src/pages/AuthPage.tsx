@@ -189,7 +189,7 @@ function LoginForm({ onStep }: { onStep: (s: Step) => void }) {
           {busy ? <span className="spinner" aria-hidden="true" /> : null}
           Giriş yap
         </button>
-        <button type="button" className="linkbtn" disabled={busy} style={{ alignSelf: 'center', fontSize: 13 }} onClick={forgot}>
+        <button type="button" className="linkbtn hedef" disabled={busy} style={{ alignSelf: 'center', fontSize: 13 }} onClick={forgot}>
           Şifremi unuttum
         </button>
       </form>

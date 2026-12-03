@@ -8,7 +8,7 @@ import { KullanimPanosu, KvkkBasvurulari } from '@/components/Kvkk'
 import { KurulumSihirbazi } from './YonetimKurulum'
 import { lazy, Suspense, useState } from 'react'
 const ListeOlustur = lazy(() => import('./ListeOlustur').then(m => ({ default: m.ListeOlustur })))
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/auth/AuthProvider'
@@ -20,6 +20,7 @@ import { Modal } from '@/components/Modal'
 import { ConfirmDelete } from '@/components/ConfirmDelete'
 import { Confirm } from '@/components/Confirm'
 import { Icon } from '@/components/Icon'
+import { EylemMenusu } from '@/components/ui'
 import { useToast } from '@/components/Toast'
 import { ProgramAdmin, YemekAdmin, YoklamaAdmin } from './OkulGunluguAdmin'
 import { BurslulukAdmin } from './BurslulukAdmin'
@@ -259,7 +260,7 @@ export default function YonetimPage() {
           <h1 className="hd">Yönetim Merkezi</h1>
           <span className="m">
             Okulun ayarlarını, ders yapısını ve kişilerini kod gerektirmeden buradan yönetirsin. Yeni kayıtlar için <Link to="/onaylar">Onaylar</Link>, yapay
-            zekâ ve işlem geçmişi için <Link to="/ayarlar">Sistem ayarları</Link>.
+            zekâ ve işlem kayıtları için <Link to="/ayarlar">Okul ayarları</Link>.
           </span>
         </div>
       </div>
@@ -381,6 +382,7 @@ const teachersOf = (profiles: Profile[]) => profiles.filter((p) => p.status === 
 
 // ---------------------------------------------------------------- Sınıflar
 function Siniflar({ classes, profiles, students }: { classes: ClassRow[]; profiles: Profile[]; students: Stu[] }) {
+  const nav = useNavigate()
   const [edit, setEdit] = useState<ClassRow | 'new' | null>(null)
   const [del, setDel] = useState<ClassRow | null>(null)
   const [flip, setFlip] = useState<ClassRow | null>(null)
@@ -434,20 +436,18 @@ function Siniflar({ classes, profiles, students }: { classes: ClassRow[]; profil
                         <td>{c.active === false ? <span className="chip n">Pasif</span> : <span className="chip up">Aktif</span>}</td>
                         <td>
                           <div className="btns" style={{ justifyContent: 'flex-end' }}>
-                            <button
-                              className="btn sm"
-                              onClick={() => setFlip(c)}
-                              aria-label={`${c.name} sınıfını ${c.active === false ? 'aktif' : 'pasif'} yap`}
-                            >
-                              {c.active === false ? 'Aktif yap' : 'Pasif yap'}
-                            </button>
-                            <Link className="btn sm" to={`/yonetim?sekme=listeler&sinif=${c.id}`}>Liste oluştur</Link>
                             <button className="btn sm" onClick={() => setEdit(c)} aria-label={`${c.name} sınıfını düzenle`}>
                               <Icon name="pen" size={15} /> Düzenle
                             </button>
-                            <button className="btn sm" onClick={() => setDel(c)} aria-label={`${c.name} sınıfını sil`}>
-                              <Icon name="trash" size={15} />
-                            </button>
+                            <EylemMenusu
+                              kucuk
+                              etiket={`${c.name} sınıfı işlemleri`}
+                              ogeler={[
+                                { etiket: 'Liste oluştur', ikon: 'doc', onClick: () => nav(`/yonetim?sekme=listeler&sinif=${c.id}`) },
+                                { etiket: c.active === false ? 'Aktif yap' : 'Pasif yap', ariaEtiket: `${c.name} sınıfını ${c.active === false ? 'aktif' : 'pasif'} yap`, onClick: () => setFlip(c) },
+                                { etiket: 'Sil', ariaEtiket: `${c.name} sınıfını sil`, ikon: 'trash', tehlikeli: true, onClick: () => setDel(c) },
+                              ]}
+                            />
                           </div>
                         </td>
                       </tr>
@@ -719,12 +719,14 @@ function Ogrenciler({ classes, profiles, students, links }: { classes: ClassRow[
                               <Icon name="pen" size={15} /> Düzenle
                             </button>
                           )}
-                          <button className="btn sm" onClick={() => setArc(s)} aria-label={`${s.full_name} ${view === 'arsiv' ? 'arşivden çıkar' : 'arşivle'}`}>
-                            {view === 'arsiv' ? 'Geri al' : 'Arşivle'}
-                          </button>
-                          <button className="btn sm" onClick={() => setDel(s)} aria-label={`${s.full_name} sil`}>
-                            <Icon name="trash" size={15} />
-                          </button>
+                          <EylemMenusu
+                            kucuk
+                            etiket={`${s.full_name} işlemleri`}
+                            ogeler={[
+                              { etiket: view === 'arsiv' ? 'Arşivden çıkar' : 'Arşivle', ariaEtiket: `${s.full_name} ${view === 'arsiv' ? 'arşivden çıkar' : 'arşivle'}`, onClick: () => setArc(s) },
+                              { etiket: 'Sil', ariaEtiket: `${s.full_name} sil`, ikon: 'trash', tehlikeli: true, onClick: () => setDel(s) },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>

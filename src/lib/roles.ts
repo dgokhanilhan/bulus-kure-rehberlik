@@ -150,6 +150,6 @@ export const ROLE_HINT: Record<Role, string> = {
   admin: 'Tam yetki: okul yönetimi ve kayıt onayları.',
   rehber: 'Tam yetki: görev, görüşme, rapor.',
   brans: 'Öğrencileri görüntüleyebilir ve not ekleyebilirsin.',
-  veli: 'Yalnızca kendi bilgilerini görürsün.',
+  veli: 'Yalnızca çocuğunuzun bilgilerini görürsünüz.',
   ogrenci: 'Yalnızca kendi bilgilerini görürsün.',
 }

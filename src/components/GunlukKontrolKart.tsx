@@ -1,5 +1,6 @@
 // Günlük kontrol (0067) okuma görünümleri: veli/öğrenci Okul sayfasındaki kart ve öğretmen/rehberlik için öğrenci sekmesi.
 // O günün eksiği kırmızı kutuda; ertesi gün normal listeye geçer. Sınıf sıralaması ya da kıyas yok (CLAUDE.md kural 3).
+import { BosDurum } from './ui'
 import { useMemo } from 'react'
 import { usePeople } from '@/lib/data'
 import { todayISO, trDW } from '@/lib/format'
@@ -77,7 +78,7 @@ export function GunlukKontrolKart({ sid, veli, delay = 4 }: { sid: string; veli:
 }
 
 /** Öğretmen ve rehberlik: öğrenci sayfasındaki "Günlük kontrol" sekmesi (bu eğitim yılı, aylara göre) */
-export function GunlukKontrolSekme({ sid }: { sid: string }) {
+export function GunlukKontrolSekme({ sid, sinif }: { sid: string; sinif?: string | null }) {
   const bugun = todayISO()
   const q = useGunlukKontrol([sid], donemBasi(bugun), bugun)
   const people = usePeople()
@@ -90,8 +91,10 @@ export function GunlukKontrolSekme({ sid }: { sid: string }) {
   if (q.isLoading) return <div className="m a">Yükleniyor…</div>
   if (!aylar.length)
     return (
-      <div className="empty a" data-testid="gk-sekme">
-        Bu eğitim yılında işaretlenmiş eksik yok. Eksikler Öğrenciler → sınıf → Günlük kontrol'den işaretlenir.
+      <div className="a" data-testid="gk-sekme">
+        <BosDurum ikon="check" eylem="Günlük kontrole git" eylemYol={`/ogrenciler?${new URLSearchParams(sinif ? { sinif, gorunum: 'gunluk-kontrol' } : { gorunum: 'gunluk-kontrol' })}`}>
+          Bu eğitim yılında işaretlenmiş eksik yok.
+        </BosDurum>
       </div>
     )
   return (

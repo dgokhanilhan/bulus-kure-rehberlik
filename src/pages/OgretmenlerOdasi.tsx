@@ -15,6 +15,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { useToast } from '@/components/Toast'
 import { useIndicator } from '@/components/Indicator'
 import { Icon } from '@/components/Icon'
+import { SayfaBasligi } from '@/components/ui'
 import { VeriDurumu } from '@/components/VeriDurumu'
 
 const OdaOgrenciTakip = lazy(() => import('./OdaOgrenciTakip'))
@@ -59,13 +60,12 @@ export default function OgretmenlerOdasi() {
   useOdaCanli(true)
   const tabs = useIndicator<HTMLDivElement>(tab)
   const toplam = Object.values(okunmamis.data ?? {}).reduce((a, b) => a + b, 0)
-  const ad = odaAdi(kanallar.data ?? [])
+  // Başlık her zaman "Öğretmenler Odası"; kademeler altında küçük yazılır ("Ortaokul · Lise")
+  const kademeler = kanallar.isLoading ? '' : odaAdi(kanallar.data ?? []).replace(/ ?Öğretmenler Odası$/, '').split('/').filter(Boolean).join(' · ')
 
   return (
     <>
-      <div className="head a">
-        <h1 className="hd">{kanallar.isLoading ? 'Öğretmenler Odası' : ad}</h1>
-      </div>
+      <SayfaBasligi baslik="Öğretmenler Odası" alt={kademeler || undefined} />
       <div className="tabs a" style={{ ['--d' as string]: 1 }} role="tablist" aria-label="Öğretmenler Odası" ref={tabs.ref}>
         {tabs.ind}
         {sekmeler.map(([id, l]) => (

@@ -101,7 +101,7 @@ export function GununAkisi() {
           <li key={x.key}>
             <button type="button" className={`bg-oge${x.key === siradaki ? ' simdi' : ''}`} onClick={() => nav(x.git)}>
               <span className="bg-saat">
-                {x.saat ?? (x.ad === 'Nöbet' ? 'Nöbet' : 'Gün boyu')}
+                {x.saat ?? (x.ad === 'Nöbet' ? 'Bugün' : 'Gün boyu')}
                 {x.key === siradaki ? ' · sıradaki' : ''}
               </span>
               <b>{x.ad}</b>

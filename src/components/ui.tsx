@@ -4,7 +4,8 @@
 // - Çip: yükseliş (primary + ↑), düşüş (signal + ↓), nötr, bilgi. Turuncu yalnız düşüş ve gecikme içindir.
 // - Boş durum: ikon + tek cümle + varsa ne yapılacağını gösteren düğme.
 // Var olan .btn, .chip, .empty, .head, .tbl sınıflarının üstüne kurulur; görünüm design/tokens.json'dan gelir.
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { Icon, type IconName } from '@/components/Icon'
 
@@ -88,5 +89,83 @@ export function Kart({ baslik, eylem, children, className, ...p }: { baslik?: Re
       )}
       {children}
     </section>
+  )
+}
+
+export interface MenuOgesi { etiket: string; ariaEtiket?: string; ikon?: IconName; onClick: () => void; tehlikeli?: boolean; gizli?: boolean }
+
+/** "⋯" eylem menüsü: seyrek ve geri alınamaz işlemler (sil, pasif yap) burada durur, ana düğmelerin yanında değil.
+ *  Tehlikeli öğeler en altta, çizgiyle ayrılır. Escape ve dışarı tıklama kapatır. */
+export function EylemMenusu({ etiket, ogeler, kucuk }: { etiket: string; ogeler: MenuOgesi[]; kucuk?: boolean }) {
+  const [konum, setKonum] = useState<{ top: number; right: number } | null>(null)
+  const dugme = useRef<HTMLButtonElement>(null)
+  const liste = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const acik = konum !== null
+  useEffect(() => {
+    if (!acik) return
+    const dis = (e: MouseEvent) => {
+      const h = e.target as Node
+      if (!liste.current?.contains(h) && !dugme.current?.contains(h)) setKonum(null)
+    }
+    const tus = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setKonum(null)
+      dugme.current?.focus()
+    }
+    const kapat = () => setKonum(null)
+    document.addEventListener('mousedown', dis)
+    document.addEventListener('keydown', tus)
+    window.addEventListener('resize', kapat)
+    window.addEventListener('scroll', kapat, true)
+    liste.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+    return () => {
+      document.removeEventListener('mousedown', dis)
+      document.removeEventListener('keydown', tus)
+      window.removeEventListener('resize', kapat)
+      window.removeEventListener('scroll', kapat, true)
+    }
+  }, [acik])
+  const gorunen = ogeler.filter((o) => !o.gizli)
+  if (!gorunen.length) return null
+  const normal = gorunen.filter((o) => !o.tehlikeli)
+  const tehlikeli = gorunen.filter((o) => o.tehlikeli)
+  const ac = () => {
+    if (acik) return setKonum(null)
+    const r = dugme.current!.getBoundingClientRect()
+    setKonum({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) })
+  }
+  const oge = (o: MenuOgesi) => (
+    <button
+      key={o.etiket}
+      type="button"
+      role="menuitem"
+      aria-label={o.ariaEtiket}
+      className={`em-oge${o.tehlikeli ? ' tehlike' : ''}`}
+      onClick={() => {
+        setKonum(null)
+        o.onClick()
+      }}
+    >
+      {o.ikon && <Icon name={o.ikon} size={16} />}
+      {o.etiket}
+    </button>
+  )
+  return (
+    <span className="eylem-menu">
+      <button ref={dugme} type="button" className={`btn ghost em-ac${kucuk ? ' sm' : ''}`} aria-label={etiket} aria-haspopup="menu" aria-expanded={acik} aria-controls={acik ? id : undefined} onClick={ac}>
+        <Icon name="more" size={kucuk ? 16 : 18} stroke={2} />
+      </button>
+      {/* Sayfadaki kartların katmanlarına takılmasın diye gövdeye açılır */}
+      {konum &&
+        createPortal(
+          <div ref={liste} className="em-liste" role="menu" id={id} aria-label={etiket} style={{ top: konum.top, right: konum.right }}>
+            {normal.map(oge)}
+            {normal.length > 0 && tehlikeli.length > 0 && <hr />}
+            {tehlikeli.map(oge)}
+          </div>,
+          document.body,
+        )}
+    </span>
   )
 }
