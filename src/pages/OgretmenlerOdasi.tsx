@@ -106,7 +106,7 @@ const LOC_TR: Record<string, string> = {
 }
 
 function OdaGiris(p: { okunmamis: number; onTab: (t: Tab) => void; acik: (t: Tab | 'takip') => boolean; saklama: number; dogumGunu: boolean }) {
-  const { okunmamis, onTab, acik } = p
+  const { acik } = p
   const nav = useNavigate()
   const mods = useModules()
   const bugun = todayISO()
@@ -120,56 +120,17 @@ function OdaGiris(p: { okunmamis: number; onTab: (t: Tab) => void; acik: (t: Tab
 
   return (
     <div className="oda-giris">
-      <div className="oda-kutucuklar">
-        {acik('takip') && (
-          <button type="button" className="card oda-kutu a" style={{ ['--d' as string]: 2 }} onClick={() => nav('/ogrenciler?gorunum=takip')}>
-            <span className="oda-ikon">
-              <Icon name="users" size={22} />
-            </span>
-            <b>Öğrenci Takip</b>
-            <span className="m">Öğrenciler sayfasında: seçtiğin sınıflarda net, ödev, devamsızlık, günlük kontrol ve notlar tek tabloda.</span>
-            <span className="oda-git">
-              Aç <Icon name="right" size={16} />
-            </span>
-          </button>
-        )}
-        {acik('sohbet') && (
-          <button type="button" className="card oda-kutu a" style={{ ['--d' as string]: 3 }} onClick={() => onTab('sohbet')}>
-            <span className="oda-ikon">
-              <Icon name="chat" size={22} />
-            </span>
-            <b>Sohbet</b>
-            <span className="m">Öğretmenler arasında canlı sohbet: genel, kademe ve zümre kanalları. Mesajlar {p.saklama} gün saklanır.</span>
-            <span className="oda-git">
-              {okunmamis > 0 ? <span className="chip gold">{okunmamis} yeni mesaj</span> : 'Aç'} <Icon name="right" size={16} />
-            </span>
-          </button>
-        )}
-        {acik('pano') && (
-          <button type="button" className="card oda-kutu a" style={{ ['--d' as string]: 4 }} onClick={() => onTab('pano')}>
-            <span className="oda-ikon">
-              <Icon name="clip" size={22} />
-            </span>
-            <b>Pano</b>
-            <span className="m">Duyuru notları, hızlı anket, teşekkür kartları ve ders/nöbet değişimi.</span>
-            <span className="oda-git">
-              Aç <Icon name="right" size={16} />
-            </span>
-          </button>
-        )}
-        {acik('oyunlar') && (
-          <button type="button" className="card oda-kutu a" style={{ ['--d' as string]: 5 }} onClick={() => onTab('oyunlar')}>
-            <span className="oda-ikon">
-              <Icon name="play" size={22} />
-            </span>
-            <b>Oyunlar</b>
-            <span className="m">Teneffüs için günün sudokusu, günün kelimesi ve kısa oyunlar; dostça skor tablosu ve haftalık lig.</span>
-            <span className="oda-git">
-              Aç <Icon name="right" size={16} />
-            </span>
-          </button>
-        )}
-      </div>
+      {/* S42: Sohbet / Pano / Oyunlar kartları üstteki sekmelerin tekrarıydı, kalktı; ilk ekran "Bugün okulda". Öğrenci Takip'in sekmesi yok: tek bağlantı */}
+      {acik('takip') && (
+        <button type="button" className="btn a oda-takip" style={{ ['--d' as string]: 2, alignSelf: 'flex-start' }} onClick={() => nav('/ogrenciler?gorunum=takip')}>
+          <Icon name="users" size={18} />
+          Öğrenci Takip
+          <span className="m" style={{ fontWeight: 400 }}>
+            · Öğrenciler sayfasında ayrıntılı takip
+          </span>
+          <Icon name="right" size={16} />
+        </button>
+      )}
 
       <section className="card a oda-bugun" style={{ ['--d' as string]: 6 }}>
         <div className="kv">

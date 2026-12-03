@@ -294,6 +294,8 @@ function PlanView() {
         <p className="m">Öğretmen × ders saati planını hazırla, öğretmenlerin etüt taleplerini yerleştir, yayınla. Yayınlanan program veli ve öğrenciye görünür.</p>
       </header>
 
+      {/* S38: yapışkan eylem çubuğu yalnız program ve talepler boyunca; Gruplar kartının üstünü örtmez */}
+      <div className="et-plan">
       <section className="card et-card">
         <div className="et-bar">
           <label className="field">
@@ -465,9 +467,6 @@ function PlanView() {
           <p className="m">Bekleyen talep yok.</p>
         )}
       </section>
-
-      <EtutGruplariBolum kademe={kademe} gruplar={gruplar} ogrenciler={kadOgr} />
-
       <div className="et-actions">
         {gun && (
           <button className="btn" onClick={remove} disabled={busy}>
@@ -484,6 +483,9 @@ function PlanView() {
           <Icon name="right" size={16} /> {gun?.durum === 'yayinda' ? 'Değişiklikleri yayınla' : 'Yayınla'}
         </button>
       </div>
+      </div>
+
+      <EtutGruplariBolum kademe={kademe} gruplar={gruplar} ogrenciler={kadOgr} />
 
       {onay && (
         <Confirm

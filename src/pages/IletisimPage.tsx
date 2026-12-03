@@ -213,7 +213,7 @@ function Duyurular() {
           ))}
         </div>
       ) : (
-        <div className="empty a">Henüz duyuru yok.</div>
+        <BosDurum ikon="mega">Henüz duyuru yok.</BosDurum>
       )}
       {write && <AnnouncementModal onClose={() => setWrite(false)} />}
       {duzenle && <DuyuruDuzenle a={duzenle} onClose={() => setDuzenle(null)} />}
@@ -436,6 +436,10 @@ function Mesajlar({ convs, loading }: { convs: Conversation[]; loading: boolean 
           <Icon name="pen" size={18} /> Yeni mesaj
         </button>
       </div>
+      {/* S35: yazışma yokken iki ayrı boş kutu yerine tek boş durum */}
+      {!loading && !convs.length ? (
+        <BosDurum ikon="chat">{profile?.role === 'veli' ? 'Henüz yazışma yok. “Yeni mesaj” ile başlayabilirsiniz.' : 'Henüz yazışma yok. “Yeni mesaj” ile başlayabilirsin.'}</BosDurum>
+      ) : (
       <div className="msgcols a" style={{ ['--d' as string]: 3 }}>
         <section className={`card ${cur ? 'hide-m' : ''}`} style={{ overflow: 'hidden', alignSelf: 'flex-start' }} aria-label="Yazışmalar">
           {loading ? (
@@ -482,6 +486,7 @@ function Mesajlar({ convs, loading }: { convs: Conversation[]; loading: boolean 
           </div>
         )}
       </div>
+      )}
       {start && (
         <StartModal
           onClose={() => setStart(false)}

@@ -21,6 +21,7 @@ import { Seg } from '@/components/Indicator'
 import { useOpenReport } from '@/components/Report'
 import { useToast } from '@/components/Toast'
 import { GelisimDosyasiKart } from '@/components/GelisimDosyasiKart'
+import { SayfaBasligi } from '@/components/ui'
 import type { TopluExam } from './TopluRapor'
 
 const TopluRapor = lazy(() => import('./TopluRapor'))
@@ -168,28 +169,23 @@ export default function RaporMerkezi() {
 
   return (
     <>
-      <section className="rm-hero a" aria-label="Rapor merkezi özeti">
-        <div className="rm-hero-metin">
-          <span className="rm-ust">
-            <Icon name="doc" size={15} />
-            Rapor merkezi
-          </span>
-          <h1 className="rm-baslik">Raporlar</h1>
-          <p>
-            {E
-              ? 'Denemelerden çıkan veli ve öğretmen raporları tek yerde: hazırla, gözden geçir, toplu gönder, PDF al.'
-              : 'Derse girdiğin öğrencilere gönderilen raporlar burada. Okuyabilir ve PDF olarak indirebilirsin.'}
-          </p>
-        </div>
-        <div className="rm-sayilar">
-          {sayilar.map(([v, l]) => (
-            <div className="rm-sayi" key={l} data-testid="rm-sayi">
-              <b className={/^[\d…—]+$/.test(v) ? '' : 'yazi'}>{reports.isLoading ? '…' : v}</b>
-              <span>{l}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <SayfaBasligi
+        baslik="Raporlar"
+        alt={
+          E
+            ? 'Denemelerden çıkan veli ve öğretmen raporları tek yerde: hazırla, gözden geçir, toplu gönder, PDF al.'
+            : 'Derse girdiğin öğrencilere gönderilen raporlar burada. Okuyabilir ve PDF olarak indirebilirsin.'
+        }
+      />
+      {/* S31: gradyanlı kart yerine başlığın altında küçük sayı şeridi */}
+      <div className="rm-serit a" role="group" aria-label="Rapor merkezi özeti" style={{ ['--d' as string]: 1 }}>
+        {sayilar.map(([v, l]) => (
+          <div className="rm-sayi" key={l} data-testid="rm-sayi">
+            <b className={/^[\d…—]+$/.test(v) ? '' : 'yazi'}>{reports.isLoading ? '…' : v}</b>
+            <span>{l}</span>
+          </div>
+        ))}
+      </div>
 
       {!E && (
         <div className="rm-bilgi a" style={{ ['--d' as string]: 1 }} role="note">

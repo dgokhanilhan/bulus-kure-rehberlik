@@ -1,7 +1,7 @@
 // Ödevler (Faz B · 0013). Öğretmen: ödev ver, kontrol et (Yaptı / Yapmadı / Eksik / Gelmedi / İzinli + not).
 // Veli ve öğrenci: bekleyen / geciken / tamamlanan ödevler. Yetki veritabanında (RLS + fonksiyonlar) zorlanır.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Dugme, SayfaBasligi } from '@/components/ui'
+import { BosDurum, Dugme, SayfaBasligi } from '@/components/ui'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -121,10 +121,9 @@ function OgretmenOdev() {
             Ödev ver
           </Dugme>
         }
-      />
-      {profile?.role !== 'admin' && <Seg label="Ödev kapsamı" value={scope} onChange={setScope} options={[[ 'mine', 'Verdiğim ödevler' ], [ 'others', 'Diğer verilen ödevler' ]]} />}
-      {profile?.role !== 'admin' && scope === 'others' && <p className="m">Ders verdiğin sınıfların diğer ödevlerini görebilirsin. Kontrol ve düzenleme ödevi veren öğretmene aittir.</p>}
-      <div className="btns a" style={{ ['--d' as string]: 1, alignItems: 'flex-end' }}>
+      >
+        {/* S37: filtreler ortak başlığın altında, tek satırda */}
+        {profile?.role !== 'admin' && <Seg label="Ödev kapsamı" value={scope} onChange={setScope} options={[[ 'mine', 'Verdiğim ödevler' ], [ 'others', 'Diğer verilen ödevler' ]]} />}
         <label className="field" htmlFor="oCls" style={{ minWidth: 150 }}>
           Sınıf
           <select id="oCls" value={cls} onChange={(e) => setCls(e.target.value)}>
@@ -148,7 +147,8 @@ function OgretmenOdev() {
             ['hepsi', 'Tümü'],
           ]}
         />
-      </div>
+      </SayfaBasligi>
+      {profile?.role !== 'admin' && scope === 'others' && <p className="m">Ders verdiğin sınıfların diğer ödevlerini görebilirsin. Kontrol ve düzenleme ödevi veren öğretmene aittir.</p>}
       {!settings.teacherCan && profile?.role !== 'admin' ? (
         <p className="m a" style={{ fontSize: 13 }}>
           Okul yönetimi öğretmenlerin ödev vermesini şimdilik kapattı. Verilmiş ödevleri görmeye ve kontrol etmeye devam edebilirsin.
@@ -191,7 +191,7 @@ function OgretmenOdev() {
           })}
         </div>
       ) : (
-        <div className="empty a">{view === 'acik' ? 'Süresi devam eden ödev yok.' : 'Ödev yok.'}</div>
+        <BosDurum ikon="book">{view === 'acik' ? 'Süresi devam eden ödev yok.' : 'Ödev yok.'}</BosDurum>
       )}
       {edit && <HomeworkModal h={edit === 'new' ? null : edit} ilkSinif={edit === 'new' ? ilkSinif : null} classes={classes.data ?? []} assignable={assignable} dueRequired={settings.dueRequired} onClose={() => (setEdit(null), setIlkSinif(null))} onSaved={(id) => setSp({ odev: id })} />}
     </>
@@ -671,14 +671,7 @@ function AileOdev() {
 
   return (
     <>
-      <div className="head a">
-        <div className="stack" style={{ gap: 4 }}>
-          <span className="m" style={{ fontWeight: 500 }}>
-            {s.class_name}
-          </span>
-          <h1 className="hd">{veli ? `${first}'in ödevleri` : 'Ödevlerin'}</h1>
-        </div>
-      </div>
+      <SayfaBasligi ust={s.class_name} baslik={veli ? `${first}'in ödevleri` : 'Ödevlerin'} />
       {veli && list.length > 1 && (
         <Seg className="a" label="Çocuk" value={s.id} onChange={switchStudent} options={list.map((x) => [x.id, x.full_name.split(' ')[0]!] as const)} style={{ alignSelf: 'flex-start' }} />
       )}
@@ -739,7 +732,7 @@ function AileOdev() {
           })}
         </div>
       ) : (
-        <div className="empty a">{tab === 'bekleyen' ? 'Bekleyen ödev yok.' : tab === 'geciken' ? 'Geciken ödev yok.' : 'Henüz tamamlanan ödev yok.'}</div>
+        <BosDurum ikon="book">{tab === 'bekleyen' ? 'Bekleyen ödev yok.' : tab === 'geciken' ? 'Geciken ödev yok.' : 'Henüz tamamlanan ödev yok.'}</BosDurum>
       )}
     </>
   )
