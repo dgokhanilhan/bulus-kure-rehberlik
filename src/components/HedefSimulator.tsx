@@ -107,10 +107,18 @@ export function HedefSimulator({ puan, netler, hedefler, kim }: { puan: number; 
       <div className="kv" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div>
           <div className="m" style={{ fontSize: 13 }}>
-            Tahmini puan · şu an {fmt(puan, 2)}
+            Şu an → tahmini puan
           </div>
-          <div className="big" data-testid="hsim-tahmin">
-            {fmt(tahmin, 2)}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+            <span className="num m" style={{ fontSize: 17 }}>
+              {fmt(puan, 2)}
+            </span>
+            <span aria-hidden="true" className="m">
+              →
+            </span>
+            <span className="big" data-testid="hsim-tahmin">
+              {fmt(tahmin, 2)}
+            </span>
           </div>
         </div>
         {kalan !== null &&
@@ -151,8 +159,15 @@ export function HedefSimulator({ puan, netler, hedefler, kim }: { puan: number; 
                 style={{ width: '100%', minHeight: 32, accentColor: 'var(--primary)' }}
               />
               <span className="num" style={{ fontSize: 13, textAlign: 'right' }}>
-                {fmt((netler[d.kod] ?? 0) + v, 1)}
-                {v > 0 && <span style={{ color: 'var(--primary)', fontWeight: 700 }}> ↑{v}</span>}
+                {v > 0 ? (
+                  <>
+                    <span className="m">{fmt(netler[d.kod] ?? 0, 1)} → </span>
+                    <b style={{ color: 'var(--primary)' }}>{fmt((netler[d.kod] ?? 0) + v, 1)}</b>
+                    <span className="sr-only"> (↑{v} net)</span>
+                  </>
+                ) : (
+                  fmt(netler[d.kod] ?? 0, 1)
+                )}
               </span>
             </div>
           )

@@ -96,7 +96,7 @@ export interface MenuOgesi { etiket: string; ariaEtiket?: string; ikon?: IconNam
 
 /** "⋯" eylem menüsü: seyrek ve geri alınamaz işlemler (sil, pasif yap) burada durur, ana düğmelerin yanında değil.
  *  Tehlikeli öğeler en altta, çizgiyle ayrılır. Escape ve dışarı tıklama kapatır. */
-export function EylemMenusu({ etiket, ogeler, kucuk }: { etiket: string; ogeler: MenuOgesi[]; kucuk?: boolean }) {
+export function EylemMenusu({ etiket, ogeler, kucuk, metin }: { etiket: string; ogeler: MenuOgesi[]; kucuk?: boolean; /** Verilirse "⋯" yerine yazılı düğme (ör. "Rapor ▾") */ metin?: string }) {
   const [konum, setKonum] = useState<{ top: number; right: number } | null>(null)
   const dugme = useRef<HTMLButtonElement>(null)
   const liste = useRef<HTMLDivElement>(null)
@@ -104,6 +104,16 @@ export function EylemMenusu({ etiket, ogeler, kucuk }: { etiket: string; ogeler:
   const acik = konum !== null
   useEffect(() => {
     if (!acik) return
+    const yerlestir = () => {
+      const l = liste.current
+      const d = dugme.current
+      if (!l || !d) return
+      const h = l.getBoundingClientRect().height
+      const r = d.getBoundingClientRect()
+      const ust = r.bottom + 6 + h > window.innerHeight - 8 && r.top - 6 - h >= 8
+      l.style.top = `${ust ? r.top - 6 - h : r.bottom + 6}px`
+      l.style.right = `${Math.max(8, window.innerWidth - r.right)}px`
+    }
     const dis = (e: MouseEvent) => {
       const h = e.target as Node
       if (!liste.current?.contains(h) && !dugme.current?.contains(h)) setKonum(null)
@@ -113,17 +123,25 @@ export function EylemMenusu({ etiket, ogeler, kucuk }: { etiket: string; ogeler:
       setKonum(null)
       dugme.current?.focus()
     }
+    // Sayfa kayarsa (ör. yüklenince bölüm görünür alana kayar) menü düğmeyi izler; düğme ekrandan çıkınca kapanır
+    const izle = () => {
+      const r = dugme.current?.getBoundingClientRect()
+      if (!r || r.bottom < 0 || r.top > window.innerHeight) return setKonum(null)
+      yerlestir()
+    }
     const kapat = () => setKonum(null)
     document.addEventListener('mousedown', dis)
     document.addEventListener('keydown', tus)
     window.addEventListener('resize', kapat)
-    window.addEventListener('scroll', kapat, true)
-    liste.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+    window.addEventListener('scroll', izle, true)
+    // Ekranın altına taşan menü düğmenin üstüne açılır; odak sayfayı kaydırmaz
+    yerlestir()
+    liste.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true })
     return () => {
       document.removeEventListener('mousedown', dis)
       document.removeEventListener('keydown', tus)
       window.removeEventListener('resize', kapat)
-      window.removeEventListener('scroll', kapat, true)
+      window.removeEventListener('scroll', izle, true)
     }
   }, [acik])
   const gorunen = ogeler.filter((o) => !o.gizli)
@@ -153,8 +171,24 @@ export function EylemMenusu({ etiket, ogeler, kucuk }: { etiket: string; ogeler:
   )
   return (
     <span className="eylem-menu">
-      <button ref={dugme} type="button" className={`btn ghost em-ac${kucuk ? ' sm' : ''}`} aria-label={etiket} aria-haspopup="menu" aria-expanded={acik} aria-controls={acik ? id : undefined} onClick={ac}>
-        <Icon name="more" size={kucuk ? 16 : 18} stroke={2} />
+      <button
+        ref={dugme}
+        type="button"
+        className={metin ? `btn${kucuk ? ' sm' : ''}` : `btn ghost em-ac${kucuk ? ' sm' : ''}`}
+        aria-label={metin ? undefined : etiket}
+        aria-haspopup="menu"
+        aria-expanded={acik}
+        aria-controls={acik ? id : undefined}
+        onClick={ac}
+      >
+        {metin ? (
+          <>
+            {metin}
+            <Icon name="down" size={14} stroke={2} />
+          </>
+        ) : (
+          <Icon name="more" size={kucuk ? 16 : 18} stroke={2} />
+        )}
       </button>
       {/* Sayfadaki kartların katmanlarına takılmasın diye gövdeye açılır */}
       {konum &&

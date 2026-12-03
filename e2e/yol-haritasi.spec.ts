@@ -2,7 +2,7 @@
 // teknik terim yok, sıralama yok.
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { DEMO, ELIF, login, openStudent } from './helpers'
+import { DEMO, ELIF, login, openStudent , satirRaporu } from './helpers'
 
 async function pdfText(path: string) {
   // @ts-expect-error — saf JS
@@ -18,7 +18,7 @@ test('rehber yol haritası PDF indirir: tek sayfa, öncelikli konular ve kontrol
   test.setTimeout(120_000)
   await login(page, ...DEMO.rehber)
   await openStudent(page, ELIF, 'denemeler')
-  await page.getByRole('row').filter({ hasText: 'TG-5' }).getByRole('button', { name: 'Veli raporu' }).click()
+  await satirRaporu(page.getByRole('row').filter({ hasText: 'TG-5' }), 'Veli raporu')
   const dl = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Konu yol haritası PDF indir' }).click()
   const f = await dl

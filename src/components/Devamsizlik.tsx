@@ -10,6 +10,7 @@ import { useAyar } from '@/lib/ayarlar'
 import type { Student } from '@/lib/types'
 import { Modal } from './Modal'
 import { Icon } from './Icon'
+import { BosDurum } from './ui'
 import { useToast } from './Toast'
 import { KURUM } from '@/lib/kurum'
 
@@ -125,7 +126,7 @@ export function DevamsizlikTab({ s }: { s: Student }) {
       <section className="card a" style={{ ['--d' as string]: 3, overflow: 'hidden' }} aria-label="Devamsızlık kayıtları">
         <div className="kv" style={{ padding: '14px 16px' }}>
           <h2 style={{ fontSize: 17 }}>Kayıtlar</h2>
-          <button className="btn pri" onClick={() => setReport(true)}>
+          <button className="btn" onClick={() => setReport(true)}>
             <Icon name="doc" size={16} /> Devamsızlık raporu
           </button>
         </div>
@@ -153,8 +154,8 @@ export function DevamsizlikTab({ s }: { s: Student }) {
             </table>
           </div>
         ) : (
-          <div className="empty" style={{ margin: 16 }}>
-            Devamsızlık kaydı yok.
+          <div style={{ margin: 16 }}>
+            <BosDurum ikon="cal">Devamsızlık kaydı yok.</BosDurum>
           </div>
         )}
       </section>

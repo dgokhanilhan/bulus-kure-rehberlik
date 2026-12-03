@@ -1,7 +1,7 @@
 // Aşama 4 · docs/test-senaryolari.md §6 Raporlar (yapay zekâ: yerel sahte DeepSeek).
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { DEMO, ELIF, login, logout, openStudent, shot } from './helpers'
+import { DEMO, ELIF, login, logout, openStudent, shot , satirRaporu } from './helpers'
 
 /** PDF metnini MuPDF (legacy motor) ile çıkarır: metin seçilebilir mi, Türkçe karakterler doğru mu. */
 async function pdfText(path: string) {
@@ -19,8 +19,8 @@ test.describe.serial('§6 Raporlar', () => {
     await login(page, ...DEMO.rehber)
     await openStudent(page, ELIF, 'denemeler')
     const row = page.getByRole('row').filter({ hasText: 'TG-5' })
-    await expect(row.getByRole('button', { name: 'Öğretmen raporu' })).toBeVisible()
-    await row.getByRole('button', { name: 'Veli raporu' }).click()
+    await expect(row.getByRole('button', { name: 'Rapor', exact: true })).toBeVisible()
+    await satirRaporu(row, 'Veli raporu')
     const paper = page.getByTestId('report-paper')
     await expect(paper).toContainText('Veli Gelişim Raporu')
     // kural tabanlı taslak hazır
@@ -62,7 +62,7 @@ test.describe.serial('§6 Raporlar', () => {
   test('6.3 öğretmen raporu → tüm öğretmenler → matematik öğretmeni zilden açar', async ({ page }) => {
     await login(page, ...DEMO.rehber)
     await openStudent(page, ELIF, 'denemeler')
-    await page.getByRole('row').filter({ hasText: 'TG-5' }).getByRole('button', { name: 'Öğretmen raporu' }).click()
+    await satirRaporu(page.getByRole('row').filter({ hasText: 'TG-5' }), 'Öğretmen raporu')
     await expect(page.getByTestId('report-paper')).toContainText('Öğretmen Bilgilendirme Raporu')
     await expect(page.getByTestId('report-paper')).not.toContainText('Rehberlik görüşmesi: aile içi durum') // rehber-gizli not girmez
     await page.getByLabel('Toplantı gündemi').fill('E2E gündem: matematikte tekrar eden hatalar.')
