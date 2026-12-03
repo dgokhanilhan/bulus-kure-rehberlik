@@ -438,7 +438,12 @@ export interface Announcement {
   created_by: string | null
   author_name: string | null
   created_at: string
+  pinned_at?: string | null
+  updated_at?: string | null
 }
+/** Sabitlenen duyurular üstte (en son sabitlenen önce), sonra yeniden eskiye. */
+export const duyuruSirala = (l: Announcement[]) =>
+  [...l].sort((a, b) => (b.pinned_at ?? '').localeCompare(a.pinned_at ?? '') || b.created_at.localeCompare(a.created_at))
 export function useAnnouncements() {
   const { profile } = useAuth()
   const dual = useDualMode()
@@ -446,7 +451,7 @@ export function useAnnouncements() {
   return useQuery({
     queryKey: ['announcements', profile?.id, profile?.role],
     select: (l: Announcement[]) =>
-      l.filter(
+      duyuruSirala(l).filter(
         (a) =>
           calendarInScope({ ...a, target: a.scope, student_id: null }, profile?.role, profile?.id, students.data ?? []) &&
           (!dual || dual.as !== 'ogretmen' || a.created_by === dual.uid || a.audience.includes('ogretmen')),
@@ -455,7 +460,7 @@ export function useAnnouncements() {
       all<Announcement>(
         supabase
           .from('announcements')
-          .select('id, title, body, scope, level, class_id, audience, created_by, author_name, created_at')
+          .select('id, title, body, scope, level, class_id, audience, created_by, author_name, created_at, pinned_at, updated_at')
           .order('created_at', { ascending: false })
           .limit(200),
       ),

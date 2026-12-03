@@ -2,7 +2,7 @@
 // Eski /iletisim?sekme=duyurular bağlantıları /duyurular'a yönlenir (App).
 // Kim neyi görür ve kime yazar veritabanında (RLS + fonksiyonlar) zorlanır; bu ekran yalnız arayüzdür.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BosDurum, SayfaBasligi } from '@/components/ui'
+import { BosDurum, Cip, EylemMenusu, SayfaBasligi } from '@/components/ui'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -44,12 +44,30 @@ export default function IletisimPage() {
 /** Duyurular: ayrı sayfa (/duyurular). ?d=<id> ile bildirimden gelinen duyuru vurgulanır. */
 export function DuyurularPage() {
   const { role } = useAuth()
+  const [sp, setSp] = useSearchParams()
+  // Yönetici: duyurular ve açılış pencereleri ayrı sekmelerde (S32); eski bağlantılar duyurular sekmesine açılır
+  const acilis = role === 'admin' && sp.get('sekme') === 'acilis'
   return (
     <>
       <SayfaBasligi baslik="Duyurular" />
-      {role === 'admin' && <AcilisYonetim />}
-      <Yenilikler />
-      <Duyurular />
+      {role === 'admin' && (
+        <div className="segm a" role="group" aria-label="Bölüm" style={{ alignSelf: 'flex-start' }}>
+          <button type="button" aria-pressed={!acilis} onClick={() => setSp({}, { replace: true })}>
+            Duyurular
+          </button>
+          <button type="button" aria-pressed={acilis} onClick={() => setSp({ sekme: 'acilis' }, { replace: true })}>
+            Açılış pencereleri
+          </button>
+        </div>
+      )}
+      {acilis ? (
+        <AcilisYonetim />
+      ) : (
+        <>
+          <Duyurular />
+          <Yenilikler />
+        </>
+      )}
     </>
   )
 }
@@ -91,6 +109,38 @@ function Duyurular() {
     qc.invalidateQueries({ queryKey: ['announcements'] })
     toast('Duyuru kaldırıldı')
   }
+  const [duzenle, setDuzenle] = useState<Announcement | null>(null)
+  const yonetir = (a: Announcement) => role === 'admin' || ((role === 'rehber' || role === 'brans') && a.created_by === profile?.id)
+  async function sabitle(a: Announcement) {
+    const { error } = await supabase.from('announcements').update({ pinned_at: a.pinned_at ? null : new Date().toISOString() }).eq('id', a.id)
+    if (error) return toast(errText(error)!, 'warn')
+    qc.invalidateQueries({ queryKey: ['announcements'] })
+    toast(a.pinned_at ? 'Sabitleme kaldırıldı' : 'Duyuru en üste sabitlendi')
+  }
+  // Okunma oranı (S33): yalnız yazan ve yönetici; kişi listesi değil, sayı
+  const yonetilen = (list.data ?? []).filter(yonetir).map((a) => a.id)
+  const okunma = useQuery({
+    queryKey: ['duyuru-okunma', yonetilen],
+    enabled: yonetilen.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('duyuru_okunma', { ids: yonetilen })
+      if (error) throw new Error(error.message)
+      return new Map(((data ?? []) as { announcement_id: string; okuyan: number; hedef: number }[]).map((x) => [x.announcement_id, x]))
+    },
+  })
+  // Sayfada gösterilen duyuru okundu sayılır (kendi yazdığı hariç); kayıt bir kez, tekrarı yok sayılır
+  const okunacak = (list.data ?? []).filter((a) => a.created_by !== profile?.id).map((a) => a.id)
+  const okunacakKey = okunacak.join(',')
+  useEffect(() => {
+    if (!okunacakKey) return
+    void supabase
+      .from('announcement_reads')
+      .upsert(
+        okunacakKey.split(',').map((id) => ({ announcement_id: id })),
+        { onConflict: 'announcement_id,profile_id', ignoreDuplicates: true },
+      )
+      .then(() => undefined)
+  }, [okunacakKey])
 
   return (
     <>
@@ -121,20 +171,42 @@ function Duyurular() {
             >
               {filesOf(a.id).find((x) => x.is_cover) && <Cover a={filesOf(a.id).find((x) => x.is_cover)!} />}
               <div className="kv" style={{ alignItems: 'flex-start' }}>
-                <h2 style={{ fontSize: 17 }}>{a.title}</h2>
-                <span className="chip n">{scopeText(a)}</span>
+                <h2 style={{ fontSize: 17 }}>
+                  {a.pinned_at && (
+                    <Cip tur="bilgi" ikon="flag" style={{ marginRight: 8, verticalAlign: 'middle' }} data-testid="duyuru-sabit">
+                      Sabit
+                    </Cip>
+                  )}
+                  {a.title}
+                </h2>
+                <span className="chip n" data-testid="duyuru-kitle">
+                  {scopeText(a)}
+                  {teacher ? ` · ${a.audience.map((x) => AUD_TR[x]).join(', ')}` : ''}
+                </span>
               </div>
               <p className="duyuru-metin" style={{ fontSize: 14, whiteSpace: 'pre-line', margin: 0 }}>{a.body}</p>
               <AttachmentList items={filesOf(a.id).filter((x) => !x.is_cover)} />
               <div className="kv">
                 <span className="m" style={{ fontSize: 12 }}>
                   {a.author_name ?? 'Okul'} · {localDate(a.created_at) === todayISO() ? `bugün ${localHM(a.created_at)}` : trD(localDate(a.created_at))}
-                  {teacher ? ` · ${a.audience.map((x) => AUD_TR[x]).join(', ')}` : ''}
+                  {a.updated_at ? ' · düzenlendi' : ''}
+                  {yonetir(a) && okunma.data?.get(a.id) && (
+                    <span data-testid="duyuru-okunma">
+                      {' · '}
+                      {okunma.data.get(a.id)!.okuyan} / {okunma.data.get(a.id)!.hedef} kişi okudu
+                    </span>
+                  )}
                 </span>
-                {(role === 'admin' || ((role === 'rehber' || role === 'brans') && a.created_by === profile?.id)) && (
-                  <button className="btn sm" onClick={() => remove(a)} aria-label={`${a.title} duyurusunu kaldır`}>
-                    <Icon name="trash" size={15} />
-                  </button>
+                {yonetir(a) && (
+                  <EylemMenusu
+                    kucuk
+                    etiket={`${a.title} duyurusu işlemleri`}
+                    ogeler={[
+                      { etiket: 'Düzenle', ikon: 'pen', onClick: () => setDuzenle(a) },
+                      { etiket: a.pinned_at ? 'Sabitlemeyi kaldır' : 'En üste sabitle', ikon: 'flag', onClick: () => sabitle(a) },
+                      { etiket: 'Kaldır', ariaEtiket: `${a.title} duyurusunu kaldır`, ikon: 'trash', tehlikeli: true, onClick: () => remove(a) },
+                    ]}
+                  />
                 )}
               </div>
             </article>
@@ -144,7 +216,50 @@ function Duyurular() {
         <div className="empty a">Henüz duyuru yok.</div>
       )}
       {write && <AnnouncementModal onClose={() => setWrite(false)} />}
+      {duzenle && <DuyuruDuzenle a={duzenle} onClose={() => setDuzenle(null)} />}
     </>
+  )
+}
+
+/** Duyuru düzenleme (S33): yalnız başlık ve metin; kitle ve kapsam değişmez (veritabanında da). */
+function DuyuruDuzenle({ a, onClose }: { a: Announcement; onClose: () => void }) {
+  const [title, setTitle] = useState(a.title)
+  const [body, setBody] = useState(a.body)
+  const [busy, setBusy] = useState(false)
+  const qc = useQueryClient()
+  const toast = useToast()
+  async function kaydet() {
+    setBusy(true)
+    const { error } = await supabase.from('announcements').update({ title: title.trim(), body: body.trim() }).eq('id', a.id)
+    setBusy(false)
+    if (error) return toast(errText(error)!, 'warn')
+    qc.invalidateQueries({ queryKey: ['announcements'] })
+    toast('Duyuru güncellendi')
+    onClose()
+  }
+  const gecerli = title.trim().length >= 3 && title.trim().length <= 120 && body.trim().length >= 1
+  return (
+    <Modal title="Duyuruyu düzenle" onClose={onClose}>
+      <label className="field">
+        <span className="label">Başlık</span>
+        <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <label className="field">
+        <span className="label">Metin</span>
+        <textarea rows={6} value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />
+      </label>
+      <p className="m" style={{ fontSize: 13, margin: 0 }}>
+        Kitle ve kapsam değişmez. Değiştirmek için duyuruyu kaldırıp yeniden yaz.
+      </p>
+      <div className="btns" style={{ justifyContent: 'flex-end' }}>
+        <button type="button" className="btn" onClick={onClose}>
+          Vazgeç
+        </button>
+        <button type="button" className="btn pri" disabled={!gecerli || busy} onClick={kaydet}>
+          Kaydet
+        </button>
+      </div>
+    </Modal>
   )
 }
 
