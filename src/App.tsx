@@ -166,7 +166,8 @@ export default function App() {
     <>
       <SchoolAppearance />
       <SekmeSimgesi />
-      <TopBar />
+      {/* S1: girişte üst çubuk yok; okul adı formun başında tek yerde */}
+      {gate !== 'login' && <TopBar />}
       {gate === 'loading' && (
         <main className="view" aria-busy="true" style={{ alignItems: 'center', paddingTop: 80 }}>
           <span className="spinner" aria-label="Yükleniyor" />

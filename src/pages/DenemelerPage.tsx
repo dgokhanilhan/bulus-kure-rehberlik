@@ -292,28 +292,27 @@ export default function DenemelerPage() {
               </span>
             </div>
           )}
-          <div className="btns" style={{ justifyContent: 'center' }}>
-            <span className="m" style={{ fontSize: 14, alignSelf: 'center' }}>PDF'i olmayan deneme için (5–7, 9–12):</span>
-            <button type="button" className="btn sm" onClick={() => (setGenel({ kind: 'tablo' }), setStep('genel'))}>
+          <div className="baska-yollar" role="group" aria-label="Başka yollar">
+            <span className="m">Başka yollar · PDF'i olmayan deneme için (5–7, 9–12):</span>
+            <button type="button" className="btn sm ghost" onClick={() => (setGenel({ kind: 'tablo' }), setStep('genel'))}>
               Excel / CSV ile yükle
             </button>
-            <button type="button" className="btn sm" onClick={() => (setGenel({ kind: 'manuel' }), setStep('genel'))}>
+            <button type="button" className="btn sm ghost" onClick={() => (setGenel({ kind: 'manuel' }), setStep('genel'))}>
               Elle gir
             </button>
+            {PDF_OKUMA && (import.meta.env.DEV || import.meta.env.VITE_DEMO === '1') && (
+              <button
+                type="button"
+                className="btn sm ghost"
+                onClick={async () => {
+                  const res = await fetch('/ornek/ornek-deneme.json')
+                  start(new File([await res.blob()], 'ornek-deneme.json', { type: 'application/json' }))
+                }}
+              >
+                Örnek dosyayla dene
+              </button>
+            )}
           </div>
-          {PDF_OKUMA && (import.meta.env.DEV || import.meta.env.VITE_DEMO === '1') && (
-            <button
-              type="button"
-              className="btn"
-              style={{ alignSelf: 'center' }}
-              onClick={async () => {
-                const res = await fetch('/ornek/ornek-deneme.json')
-                start(new File([await res.blob()], 'ornek-deneme.json', { type: 'application/json' }))
-              }}
-            >
-              Örnek dosyayla dene
-            </button>
-          )}
           {yk && ykKarar && (
             <div className="card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }} data-testid="yk-secili">
               <Icon name="check" size={16} stroke={2.6} />

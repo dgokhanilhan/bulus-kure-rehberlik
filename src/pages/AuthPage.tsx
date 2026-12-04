@@ -47,12 +47,15 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
           {children}
-          <p className="m" style={{ fontSize: 12, alignSelf: 'center', margin: '8px 0 0' }}>
-            © 2026 Gökhan İlhan · AGPL-3.0 ·{' '}
-            <a className="m" href={SOURCE_URL} target="_blank" rel="noreferrer">
+          {/* S3: alt satır veliye anlamlı bağlantılar; kaynak kodu bağlantısı AGPL gereği kalır */}
+          <nav className="login-alt" aria-label="Yasal bilgiler">
+            <span>{info.data?.name ?? KURUM.ad}</span>
+            <a href="/kvkk">KVKK</a>
+            <a href="/acik-riza">Açık Rıza</a>
+            <a href={SOURCE_URL} target="_blank" rel="noreferrer">
               Kaynak kodu
             </a>
-          </p>
+          </nav>
         </div>
       </section>
     </div>

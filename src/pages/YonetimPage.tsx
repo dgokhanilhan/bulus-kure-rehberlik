@@ -105,11 +105,6 @@ const GROUPS: { title: string; items: [Tab, string, ModuleId?][] }[] = [
       ['bildirim', 'Bildirim ayarları'],
       ['anasayfa', 'Ana sayfa düzeni'],
       ['galeri', 'Galeri ayarları', 'galeri'],
-      ['guvenlik', 'Güvenlik ve erişim'],
-      ['kullanim', 'Kullanım panosu'],
-      ['kvkk', 'KVKK başvuruları'],
-      ['ayar_gecmisi', 'Ayar geçmişi'],
-      ['hatalar', 'Hata kayıtları'],
     ],
   },
   {
@@ -150,10 +145,29 @@ const GROUPS: { title: string; items: [Tab, string, ModuleId?][] }[] = [
       ['kapali', 'Kapalı hesaplar'],
       ['aktarim', 'Toplu aktarım'],
       ['veri_sagligi', 'Veri sağlığı'],
+      ['bursluluk', 'Bursluluk', 'bursluluk'],
     ],
   },
-  { title: 'Kayıt', items: [['bursluluk', 'Bursluluk', 'bursluluk']] },
+  {
+    title: 'Güvenlik ve kayıtlar',
+    items: [
+      ['guvenlik', 'Güvenlik ve erişim'],
+      ['kullanim', 'Kullanım panosu'],
+      ['kvkk', 'KVKK başvuruları'],
+      ['ayar_gecmisi', 'Ayar geçmişi'],
+      ['hatalar', 'Hata kayıtları'],
+    ],
+  },
 ]
+const KAPALI_GRUP_ANAHTAR = 'bk-yonetim-kapali-gruplar'
+function kapaliGruplariOku(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(KAPALI_GRUP_ANAHTAR) ?? '[]')
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
 const TABS = GROUPS.flatMap((g) => g.items)
 /** Aramada bölüm adına ek olarak eşleşen sözcükler (ayar adları, sık kullanılan terimler). */
 const KEYWORDS: Partial<Record<Tab, string>> = {
@@ -252,6 +266,17 @@ export default function YonetimPage() {
   const [q, setQ] = useState('')
   const needle = fold(q.trim())
   const match = ([k, l]: [Tab, string, ModuleId?]) => !needle || fold(`${l} ${KEYWORDS[k] ?? ''}`).includes(needle)
+  const [kapaliGruplar, setKapaliGruplar] = useState<string[]>(kapaliGruplariOku)
+  const grupDegistir = (t: string) =>
+    setKapaliGruplar((eski) => {
+      const yeni = eski.includes(t) ? eski.filter((x) => x !== t) : [...eski, t]
+      try {
+        localStorage.setItem(KAPALI_GRUP_ANAHTAR, JSON.stringify(yeni))
+      } catch {
+        /* tarayıcı depolaması kapalı olabilir */
+      }
+      return yeni
+    })
 
   return (
     <>
@@ -275,17 +300,45 @@ export default function YonetimPage() {
               Eşleşen bölüm yok.
             </span>
           )}
-          {GROUPS.filter((g) => g.items.some(match)).map((g) => (
-            <div key={g.title} className="ygrp">
-              <span className="label">{g.title}</span>
-              {g.items.filter(match).map(([k, l, m]) => (
-                <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
-                  {l}
-                  {m && !mods[m] && <span className="chip n">kapalı</span>}
-                </button>
-              ))}
-            </div>
-          ))}
+          {GROUPS.filter((g) => g.items.some(match)).map((g) => {
+            // Kapalı modülün bölümü grubun sonuna iner ve soluk görünür; sıra yalnız görünüşte değişir.
+            const ogeler = g.items.filter(match).sort((a, b) => Number(!!a[2] && !mods[a[2]]) - Number(!!b[2] && !mods[b[2]]))
+            const aktifBurada = g.items.some(([k]) => k === tab)
+            const acik = !!needle || aktifBurada || !kapaliGruplar.includes(g.title)
+            const gid = `ygrp-${g.title.replace(/\W+/g, '-')}`
+            return (
+              <div key={g.title} className="ygrp">
+                {needle ? (
+                  <span className="label">{g.title}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="ygrp-bas label"
+                    aria-expanded={acik}
+                    aria-controls={gid}
+                    disabled={aktifBurada}
+                    title={aktifBurada ? 'Açık bölüm bu grupta' : undefined}
+                    onClick={() => grupDegistir(g.title)}
+                  >
+                    <span>{g.title}</span>
+                    <span aria-hidden="true" className="ygrp-ok">
+                      {acik ? '▾' : '▸'}
+                    </span>
+                  </button>
+                )}
+                {acik && (
+                  <div id={gid} className="ygrp-ogeler">
+                    {ogeler.map(([k, l, m]) => (
+                      <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={m && !mods[m] ? 'ykapali' : undefined}>
+                        {l}
+                        {m && !mods[m] && <span className="chip n">kapalı</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
         <div className="stack" style={{ minWidth: 0 }}>
           <h2 className="a" style={{ fontSize: 20 }}>
