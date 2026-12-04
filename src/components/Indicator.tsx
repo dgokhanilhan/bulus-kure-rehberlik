@@ -20,7 +20,12 @@ export function useIndicator<T extends HTMLElement>(active: string | undefined) 
       }
       i.style.opacity = '1'
       const vert = getComputedStyle(c).flexDirection === 'column'
-      i.style.transform = vert ? `translateY(${act.offsetTop}px)` : `translateX(${act.offsetLeft}px)`
+      // Sekme şeridi telefonda iki satıra kırılabilir (öğrenci dosyası): alt çizgi seçili sekmenin kendi satırının altına iner.
+      // Tek satırda dy = 0 (eski davranış).
+      const ogeler = Array.from(c.children).filter((x): x is HTMLElement => x !== i && x instanceof HTMLElement)
+      const kirik = !vert && c.classList.contains('tabs') && ogeler.some((x) => x.offsetTop !== ogeler[0]!.offsetTop)
+      const dy = kirik ? act.offsetTop + act.offsetHeight - (i.offsetTop + i.offsetHeight) : 0
+      i.style.transform = vert ? `translateY(${act.offsetTop}px)` : `translate(${act.offsetLeft}px, ${Math.min(0, dy)}px)`
       i.style.width = vert ? '' : `${act.offsetWidth}px`
     }
     place()
