@@ -7,7 +7,7 @@ import { DEMO, login, logout, service, shot } from './helpers'
 // Giriş animasyonu ortasında renkler yarı saydam ölçülmesin
 test.use({ reducedMotion: 'reduce' })
 
-const TEMALAR = [['defter', 'Okul Defteri'], ['gece', 'Gece Mavisi'], ['uzay', 'Uzay Üssü']] as const
+const TEMALAR = [['defter', 'Okul Defteri'], ['gece', 'Gece Mavisi'], ['uzay', 'Uzay Üssü'], ['sakura', 'Sakura']] as const
 
 async function temaSec(page: Page, ad: string) {
   await page.getByRole('button', { name: /^Profil:/ }).click()
@@ -54,7 +54,7 @@ test('tema seçimi: varsayılan Buluş Küre, seçim kaydedilir, yenilemede ve y
 })
 
 test('her temada öğrenci ekranları okunur (kontrast) ve hata yok', async ({ page }) => {
-  test.setTimeout(300_000) // 3 tema × birkaç ekran
+  test.setTimeout(300_000) // 4 tema × birkaç ekran
   const hatalar: string[] = []
   page.on('pageerror', (e) => hatalar.push(e.message))
   await login(page, ...DEMO.ogrenci)
@@ -79,7 +79,7 @@ test('her temada öğrenci ekranları okunur (kontrast) ve hata yok', async ({ p
 })
 
 test('her temada rehber öğretmen ekranları okunur (tablolar, sınıf analizi)', async ({ page }) => {
-  test.setTimeout(300_000) // 3 tema × birkaç ekran
+  test.setTimeout(300_000) // 4 tema × birkaç ekran
   const hatalar: string[] = []
   page.on('pageerror', (e) => hatalar.push(e.message))
   await login(page, ...DEMO.rehber)
@@ -111,20 +111,32 @@ test('Uzay Üssü giriş ekranı süsü görünür ve form okunur; cihazdaki son
   await page.evaluate(() => localStorage.removeItem('bk-tema'))
 })
 
+test('Sakura giriş ekranı: güneş ve süzülen yapraklar görünür, form okunur', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('bk-tema', 'sakura'))
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'sakura')
+  await expect(page.locator('.login-art .tema-sus')).toBeVisible()
+  await expect(page.locator('.login-art .tema-sus i')).toHaveCount(12)
+  await expect(page.locator('.login-art .tema-sus i').first()).toBeVisible()
+  await kontrast(page, 'sakura giriş')
+  await page.evaluate(() => localStorage.removeItem('bk-tema'))
+})
+
 test('kaldırılan temayı seçmiş kişi en yakın temayla açılır (koyu → Gece Mavisi, açık → Buluş Küre)', async ({ page }) => {
   await service().from('profiles').update({ tema: 'neon' }).eq('email', DEMO.ogrenci[0])
   await login(page, ...DEMO.ogrenci)
   await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-skin', 'gece')
   await logout(page)
-  await service().from('profiles').update({ tema: 'sakura' }).eq('email', DEMO.ogrenci[0])
+  await service().from('profiles').update({ tema: 'kutup' }).eq('email', DEMO.ogrenci[0])
   await login(page, ...DEMO.ogrenci)
   await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
   await expect(page.locator('html')).not.toHaveAttribute('data-skin')
-  // Seçicide 4 tema var
+  // Seçicide 5 tema var
   await page.getByRole('button', { name: /^Profil:/ }).click()
   await page.getByRole('button', { name: /^Temalar/ }).click()
-  await expect(page.getByRole('radiogroup', { name: 'Temalar' }).getByRole('radio')).toHaveCount(4)
+  await expect(page.getByRole('radiogroup', { name: 'Temalar' }).getByRole('radio')).toHaveCount(5)
   await page.keyboard.press('Escape')
   await service().from('profiles').update({ tema: null }).eq('email', DEMO.ogrenci[0])
 })
