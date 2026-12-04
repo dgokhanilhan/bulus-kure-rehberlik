@@ -105,7 +105,6 @@ export default function OgrenciPage() {
   const setTab = (t: Tab) => setSp(t === 'gelisim' ? {} : { sekme: t }, { replace: true })
   const { role } = useAuth()
   const F = isFullAccess(role!)
-  const ayar = useAyar()
 
   const students = useStudents()
   // Tek kaynak: 8 → LGS veri seti (değişmedi); 5–7 okul denemeleri; 9–12 seçili TYT ya da AYT (kartlar, Gelişim, Denemeler, Konular, raporlar)
