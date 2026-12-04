@@ -1,0 +1,107 @@
+// Akıllı Etüt veri katmanı (0113): planlar, okulun ünite eşlemesi, katalog bilgisi, aktarım ve ders öğretmenine bilgi.
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { supabase } from './supabase'
+import { pages } from './sayfali'
+import type { AkilliAyar, PlanGrup } from './akilliEtut'
+import type { KazanimGirdi } from './etutUnite'
+import type { Kademe, Saat } from './etut'
+
+export interface EtutPlani {
+  id: string
+  school_id: string
+  grade: number
+  kademe: Kademe
+  tarih: string
+  exam_ids: string[]
+  ayarlar: Partial<AkilliAyar> & { fam?: string }
+  gruplar: PlanGrup[]
+  durum: 'taslak' | 'aktarildi' | 'arsiv'
+  aktarildi_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export function useEtutPlanlari(enabled = true) {
+  return useQuery({
+    queryKey: ['akilli-etut', 'planlar'],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('etut_planlari').select('*').neq('durum', 'arsiv').order('created_at', { ascending: false }).limit(60)
+      if (error) throw new Error(error.message)
+      return (data ?? []) as EtutPlani[]
+    },
+  })
+}
+
+/** Bir sınıf düzeyinin kataloğu (ünite önerisi ve benzerlik için); yalnız etkin kazanımlar. */
+export function useKatalog(grade: number | null, enabled = true) {
+  return useQuery({
+    queryKey: ['akilli-etut', 'katalog', grade],
+    enabled: enabled && grade != null,
+    staleTime: 30 * 60_000,
+    queryFn: async () =>
+      (
+        await pages<{ id: string; subject_code: string; grade: number; unit: string | null; theme: string | null; code: string | null; title: string }>((a, b) =>
+          supabase.from('learning_outcomes').select('id, subject_code, grade, unit, theme, code, title').eq('grade', grade!).eq('active', true).order('id').range(a, b),
+        )
+      ).map((r): KazanimGirdi => ({ id: r.id, subject: r.subject_code, grade: r.grade, unit: r.unit, theme: r.theme, code: r.code, title: r.title })),
+  })
+}
+
+export function useUniteEsleme(enabled = true) {
+  return useQuery({
+    queryKey: ['akilli-etut', 'esleme'],
+    enabled,
+    queryFn: async () => {
+      const rows = await pages<{ learning_outcome_id: string; unite: string }>((a, b) =>
+        supabase.from('unite_esleme').select('learning_outcome_id, unite').order('learning_outcome_id').range(a, b),
+      )
+      return new Map(rows.map((r) => [r.learning_outcome_id, r.unite]))
+    },
+  })
+}
+
+export function useAkilliYenile() {
+  const qc = useQueryClient()
+  return () => qc.invalidateQueries({ queryKey: ['akilli-etut'] })
+}
+
+export async function planKaydet(p: { id?: string | null; school_id: string; grade: number; kademe: Kademe; tarih: string; exam_ids: string[]; ayarlar: EtutPlani['ayarlar']; gruplar: PlanGrup[] }) {
+  const row = { school_id: p.school_id, grade: p.grade, kademe: p.kademe, tarih: p.tarih, exam_ids: p.exam_ids, ayarlar: p.ayarlar, gruplar: p.gruplar }
+  const r = p.id ? await supabase.from('etut_planlari').update(row).eq('id', p.id).select('id').single() : await supabase.from('etut_planlari').insert(row).select('id').single()
+  if (r.error) throw new Error(r.error.message)
+  return (r.data as { id: string }).id
+}
+
+export async function planArsivle(id: string) {
+  const { error } = await supabase.from('etut_planlari').update({ durum: 'arsiv' }).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+export interface AktarSonuc {
+  gun_id: string | null
+  durum: 'taslak' | 'yayinda' | null
+  aktarilan: number
+  bekleyen: number
+  ogrenci: number
+  odev: number
+  cakisan: { grup: string; adlar: string[] }[]
+}
+export async function planAktar(planId: string, saatler: Saat[]): Promise<AktarSonuc> {
+  const { data, error } = await supabase.rpc('akilli_etut_aktar', { p_plan: planId, p_saatler: saatler })
+  if (error) throw new Error(error.message)
+  return data as AktarSonuc
+}
+
+export async function dersOgretmenineBilgi(teacherId: string, metin: string) {
+  const { error } = await supabase.rpc('akilli_etut_bilgi', { p_teacher: teacherId, p_metin: metin })
+  if (error) throw new Error(error.message)
+}
+
+export async function uniteEslemeKaydet(schoolId: string, learningOutcomeId: string, unite: string | null) {
+  const r = unite?.trim()
+    ? await supabase.from('unite_esleme').upsert({ school_id: schoolId, learning_outcome_id: learningOutcomeId, unite: unite.trim() })
+    : await supabase.from('unite_esleme').delete().eq('learning_outcome_id', learningOutcomeId)
+  if (r.error) throw new Error(r.error.message)
+}

@@ -1,0 +1,109 @@
+// Akıllı Etüt (0113): kademe denemelerinden ortak eksik → grup önerisi → öğretmen/saat → programa aktarım (+ ısınma ödevi).
+// Branş öğretmeni yalnız "Ortak eksikler"i salt okunur görür. Veri: geçici 7/Q sınıfı, 14 örnek öğrenci, PDF konu analizli 2 deneme.
+import { test, expect } from '@playwright/test'
+import { DEMO, login, menu, service } from './helpers'
+
+const SCHOOL = '00000000-0000-4000-8000-000000000001'
+const svc = service()
+const ids = { cls: '', exams: [] as string[], students: [] as string[] }
+
+test.beforeAll(async () => {
+  const eski = (await svc.from('classes').select('id').eq('school_id', SCHOOL).eq('grade', 7).eq('section', 'Q').maybeSingle()).data
+  if (eski) {
+    await svc.from('students').delete().eq('class_id', eski.id)
+    await svc.from('classes').delete().eq('id', eski.id)
+  }
+  await svc.from('exams').delete().like('name', 'AKE2E %')
+  ids.cls = (await svc.from('classes').insert({ school_id: SCHOOL, grade: 7, section: 'Q' }).select('id').single()).data!.id
+  for (const [i, tarih] of ['2026-11-01', '2026-11-22'].entries()) {
+    const e = await svc.from('exams').insert({ school_id: SCHOOL, name: `AKE2E Deneme ${i + 1}`, exam_type: 'GENEL', grade: 7, exam_date: tarih, status: 'yayinda', published_at: new Date().toISOString() }).select('id').single()
+    if (e.error) throw e.error
+    ids.exams.push(e.data.id)
+  }
+  for (let i = 1; i <= 14; i++) {
+    const s = await svc.from('students').insert({ school_id: SCHOOL, full_name: `Etüt Örnek ${i}`, class_name: '7/Q', school_no: `E${i}` }).select('id').single()
+    if (s.error) throw s.error
+    ids.students.push(s.data.id)
+    // 1–6: Üslü ifadelerde zorlanır (6/14 → grup); 8–14: Hücrede zorlanır (7/14 → grup)
+    const t = [
+      { section: 'MAT', title: 'Üslü ifadeler', n: 4, ...(i <= 6 ? { d: 1, y: 2, b: 1 } : { d: 4, y: 0, b: 0 }) },
+      { section: 'MAT', title: 'Cebirsel ifadeler', n: 3, d: 3, y: 0, b: 0 },
+      { section: 'FEN', title: 'Hücre ve bölünmeler', n: 4, ...(i >= 8 ? { d: 1, y: 3, b: 0 } : { d: 4, y: 0, b: 0 }) },
+    ]
+    const sub: Record<string, { d: number; y: number; b: number; net: number }> = {}
+    for (const x of t) {
+      const o = (sub[x.section] ??= { d: 0, y: 0, b: 0, net: 0 })
+      o.d += x.d; o.y += x.y; o.b += x.b; o.net = o.d - o.y / 3
+    }
+    const r = await svc.from('exam_results').insert(ids.exams.map((exam_id) => ({ exam_id, student_id: s.data.id, score: 300, total_net: 5, success_pct: 50, subjects: sub, outcomes_ok: false, source: { topics: t } })))
+    if (r.error) throw r.error
+  }
+})
+
+test.afterAll(async () => {
+  const planlar = (await svc.from('etut_planlari').select('id, tarih, gruplar').eq('grade', 7)).data ?? []
+  const hucre = planlar.flatMap((p) => (p.gruplar as { hucre_id?: string }[]).map((g) => g.hucre_id).filter(Boolean)) as string[]
+  if (hucre.length) await svc.from('etut_hucreler').delete().in('id', hucre)
+  await svc.from('etut_planlari').delete().eq('grade', 7)
+  await svc.from('tasks').delete().in('student_id', ids.students)
+  if (ids.exams.length) await svc.from('exams').delete().in('id', ids.exams)
+  if (ids.students.length) await svc.from('students').delete().in('id', ids.students)
+  if (ids.cls) await svc.from('classes').delete().eq('id', ids.cls)
+})
+
+test('rehber: ortak eksikler, grup önerisi ve programa aktarım', async ({ page }) => {
+  test.setTimeout(150_000)
+  await login(page, ...DEMO.rehber)
+  await menu(page).filter({ hasText: 'Etüt' }).click()
+  await page.getByRole('button', { name: 'Akıllı Etüt' }).click()
+  const ak = page.getByTestId('akilli-etut')
+  await ak.getByRole('button', { name: '7. sınıf' }).click()
+  const eksik = ak.getByRole('region', { name: 'Ortak eksikler' })
+  await expect(eksik).toContainText('Matematik')
+  await expect(eksik).toContainText('Fen Bilimleri')
+  await expect(eksik.getByRole('row').filter({ hasText: 'Hücre ve bölünmeler' })).toContainText('7/14')
+  await expect(eksik.getByRole('row').filter({ hasText: 'Hücre ve bölünmeler' })).toContainText('grup önerilir')
+  // Etiketleyici dil ve sıralama yok
+  await expect(ak).not.toContainText(/başarısız|yetersiz|sıralama:/i)
+
+  await ak.getByTestId('akilli-oner').click()
+  const grup = ak.getByRole('article', { name: /^Mat-A grubu/ })
+  await expect(grup).toHaveCount(1)
+  await expect(grup).toContainText('6/15')
+  await expect(grup.getByLabel('Öğretmen')).not.toHaveValue('') // branşı eşleşen öğretmen önerilir
+  await grup.getByLabel('Ders saati').selectOption({ index: 2 })
+  await grup.getByLabel('Isınma ödevi').selectOption('10')
+  await page.screenshot({ path: 'test-results/akilli-etut-gruplar.png', fullPage: true })
+  // Fen grubunu kaldır: yalnız matematik aktarılır
+  await ak.getByRole('article', { name: /^Fen-A grubu/ }).getByRole('button', { name: 'Grubu kaldır' }).click()
+  await ak.getByLabel('Cumartesi').selectOption({ index: 7 })
+  const tarih = await ak.getByLabel('Cumartesi').inputValue()
+  await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
+
+  await ak.getByTestId('akilli-aktar').click()
+  const dlg = page.getByRole('dialog', { name: 'Programa aktar' })
+  await expect(dlg).toContainText('1 grup (6 öğrenci)')
+  await dlg.getByRole('button', { name: 'Aktar' }).click()
+  await expect(page.getByText(/1 grup, 6 öğrenci .* programına eklendi; 6 ısınma ödevi verildi/)).toBeVisible()
+
+  const plan = (await svc.from('etut_planlari').select('durum, gruplar').eq('grade', 7).eq('durum', 'aktarildi').single()).data!
+  const hid = (plan.gruplar as { hucre_id?: string }[]).find((g) => g.hucre_id)!.hucre_id!
+  const h = (await svc.from('etut_hucreler').select('konu, ders').eq('id', hid).single()).data!
+  expect(h.konu).toBe('Pekiştirme · Üslü ifadeler')
+  expect(h.ders).toBe(2)
+  expect((await svc.from('etut_ogrenciler').select('student_id').eq('hucre_id', hid)).data).toHaveLength(6)
+  expect((await svc.from('tasks').select('topic').in('student_id', ids.students).like('topic', 'Isınma%')).data).toHaveLength(6)
+
+  // Geçmiş plan ve etki bölümü görünür (sonraki deneme yok → bekleniyor)
+  await expect(ak.getByRole('region', { name: 'Geçmiş planlar ve etki' })).toContainText('sonraki deneme bekleniyor')
+  await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
+})
+
+test('branş öğretmeni: ortak eksikler salt okunur, grup kuramaz', async ({ page }) => {
+  await login(page, ...DEMO.matematik)
+  await menu(page).filter({ hasText: 'Etüt' }).click()
+  await page.getByRole('button', { name: 'Ortak eksikler' }).click()
+  await expect(page.getByText(/Akıllı Etüt|Akıllı Etüt 5, 6, 7/).first()).toBeVisible()
+  await expect(page.getByTestId('akilli-oner')).toHaveCount(0)
+  await expect(page.getByTestId('akilli-aktar')).toHaveCount(0)
+})

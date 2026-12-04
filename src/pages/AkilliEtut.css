@@ -1,0 +1,46 @@
+/* Akıllı Etüt (0113) — Etut.css'in .et kapsayıcısı içinde */
+.et .et-sekme{margin-bottom:4px}
+.ak{display:flex;flex-direction:column;gap:16px}
+.ak .ak-not{margin:0;font-size:14px}
+.ak .ak-uyari{display:flex;gap:8px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:10px;background:var(--signal-soft);color:var(--signal-ink,var(--signal));font-size:14px}
+.ak .ak-uyari.ak-yeni{background:var(--primary-soft);color:var(--primary)}
+.ak .ak-ayar{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:flex-end;padding:12px;border-radius:12px;background:var(--surface-sunken)}
+.ak .ak-ayar .field{min-width:200px}
+.ak .ak-ders{display:flex;flex-direction:column;gap:6px}
+.ak .ak-ders h3,.ak .ak-kucuk h3{margin:8px 0 0;font-size:15px}
+.ak .ak-tablo-kap{overflow-x:auto}
+.ak .ak-tbl{width:100%;border-collapse:collapse;font-size:14px}
+.ak .ak-tbl th{text-align:left;font-weight:600;color:var(--ink-2);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.ak .ak-tbl td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.ak .ak-tbl tr.ak-gri td{color:var(--ink-2)}
+.ak .ak-cubuk{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--surface-sunken);margin-right:8px;vertical-align:middle;overflow:hidden}
+.ak .ak-cubuk i{display:block;height:100%;background:var(--primary)}
+.ak .ak-cipler{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ak .ak-tumu{align-self:flex-start}
+.ak .ak-bos{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.ak .ak-tarih{min-width:220px}
+.ak .ak-gruplar{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.ak .ak-grup{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
+.ak .ak-grup-bos{opacity:.7}
+.ak .ak-grup header{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.ak .ak-grup h4{margin:2px 0 0;font-size:16px}
+.ak .ak-neden{margin:0;font-size:13px}
+.ak .ak-secim{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ak .ak-secim .field{min-width:0}
+.ak .ak-ogr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ak .ak-ogr li{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:44px;border-bottom:1px solid var(--line);font-size:14px}
+.ak .ak-ogr li:last-child{border-bottom:0}
+.ak .ak-ogr-eylem{display:inline-flex;gap:4px;align-items:center;flex-shrink:0}
+.ak .ak-ogr-eylem select{min-height:36px;max-width:110px;font-size:13px}
+.ak .ak-yedek{margin:0;font-size:13px}
+.ak .ak-ekle{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ak .ak-ekle select{flex:1;min-width:160px;min-height:44px}
+.ak .ak-kucuk ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ak .ak-kucuk li{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ak .ak-cip-btn{min-height:36px;cursor:pointer;border:0;display:inline-flex;align-items:center;gap:4px}
+.ak .ak-eylem{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ak .ak-gecmis{border-top:1px solid var(--line)}
+.ak .ak-gecmis-bas{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;width:100%;min-height:48px;background:transparent;border:0;padding:6px 0;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.ak .ak-up{color:var(--primary);font-weight:600}
+.ak .ak-down{color:var(--signal-ink,var(--signal));font-weight:600}
+@media (max-width:640px){.ak .ak-secim{grid-template-columns:1fr}.ak .ak-gruplar{grid-template-columns:1fr}}
