@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
 import { pages } from './sayfali'
-import type { AkilliAyar, PlanGrup } from './akilliEtut'
+import type { AkilliAyar, DoluKayit, PlanGrup } from './akilliEtut'
 import type { KazanimGirdi } from './etutUnite'
 import type { Kademe, Saat } from './etut'
 
@@ -106,25 +106,54 @@ export async function uniteEslemeKaydet(schoolId: string, learningOutcomeId: str
   if (r.error) throw new Error(r.error.message)
 }
 
-/** Seçilen Cumartesi programda dolu olan saatler (öğretmen ve öğrenci); öneride bu saatlerden kaçılır. */
+/**
+ * Seçilen Cumartesi etüt programındaki bütün etütler ve meşguliyetler (ortaokul + lise), kendi saatleriyle.
+ * Öneri ve uyarılar bunları bu kademenin ders saatlerine zaman örtüşmesiyle çevirir (dolulukHesapla).
+ */
 export function useGunDoluluk(tarih: string | null) {
   return useQuery({
     queryKey: ['akilli-etut', 'doluluk', tarih],
     enabled: !!tarih,
-    queryFn: async () => {
+    queryFn: async (): Promise<DoluKayit[]> => {
       const { data, error } = await supabase
         .from('etut_hucreler')
-        .select('ders, teacher_id, etut_gunler!inner(tarih), etut_ogrenciler(student_id)')
+        .select('ders, teacher_id, etut_gunler!inner(tarih, kademe, saatler), etut_ogrenciler(student_id)')
         .eq('etut_gunler.tarih', tarih!)
       if (error) throw new Error(error.message)
-      const ogretmen = new Map<string, Set<number>>()
-      const ogrenci = new Map<string, Set<number>>()
-      const ekle = (m: Map<string, Set<number>>, k: string, h: number) => m.set(k, (m.get(k) ?? new Set()).add(h))
-      for (const r of (data ?? []) as unknown as { ders: number; teacher_id: string | null; etut_ogrenciler: { student_id: string }[] | null }[]) {
-        if (r.teacher_id) ekle(ogretmen, r.teacher_id, r.ders)
-        for (const o of r.etut_ogrenciler ?? []) ekle(ogrenci, o.student_id, r.ders)
+      const out: DoluKayit[] = []
+      for (const r of (data ?? []) as unknown as {
+        ders: number
+        teacher_id: string | null
+        etut_gunler: { kademe: Kademe; saatler: Saat[] } | { kademe: Kademe; saatler: Saat[] }[]
+        etut_ogrenciler: { student_id: string }[] | null
+      }[]) {
+        const g = Array.isArray(r.etut_gunler) ? r.etut_gunler[0] : r.etut_gunler
+        const saat = g?.saatler?.[r.ders - 1]
+        if (!g || !saat) continue
+        out.push({ saat, teacher_id: r.teacher_id, ogrenciler: (r.etut_ogrenciler ?? []).map((o) => o.student_id), nerede: `${g.kademe === 'lise' ? 'lise' : 'ortaokul'} etüt programında` })
       }
-      return { ogretmen, ogrenci }
+      return out
     },
   })
+}
+
+/** Ders × sınıf için etüt öğretmeni sırası (0115): "grade|ders" → [1. ana öğretmen, yedekler…]. */
+export function useAnaOgretmenler(enabled = true) {
+  return useQuery({
+    queryKey: ['akilli-etut', 'ana-ogretmen'],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('etut_ana_ogretmen').select('grade, ders, ogretmenler')
+      if (error) throw new Error(error.message)
+      return new Map((data ?? []).map((r) => [`${r.grade}|${r.ders}`, (r.ogretmenler ?? []) as string[]]))
+    },
+  })
+}
+
+export async function anaOgretmenKaydet(schoolId: string, grade: number, ders: string, ogretmenler: string[]) {
+  const temiz = [...new Set(ogretmenler.filter(Boolean))].slice(0, 5)
+  const r = temiz.length
+    ? await supabase.from('etut_ana_ogretmen').upsert({ school_id: schoolId, grade, ders, ogretmenler: temiz, updated_at: new Date().toISOString() })
+    : await supabase.from('etut_ana_ogretmen').delete().eq('grade', grade).eq('ders', ders)
+  if (r.error) throw new Error(r.error.message)
 }

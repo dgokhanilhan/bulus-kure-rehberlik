@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Dataset, Question, Result } from './analiz'
-import { VARSAYILAN_AYAR, cakismaCoz, etkiHesapla, grupOner, ihtiyacTablosu, ogrenciCumlesi, saatAta, type AkilliAyar, type PlanGrup } from './akilliEtut'
+import { VARSAYILAN_AYAR, cakismaCoz, dolulukHesapla, etkiHesapla, grupOner, ihtiyacTablosu, kucukGrupKur, ogrenciCumlesi, ogretmenAta, ogretmenCakismaGider, saatAta, tekSaatSec, type AkilliAyar, type PlanGrup } from './akilliEtut'
 
 // Durum biçimi: büyük harf doğru, küçük harf yanlış, '_' boş, '*' okunamadı
 const soru = (exam: string, subject: string, q_no: number, kod: string | null, match: Question['match'] = 'code_exact'): Question => ({
@@ -202,5 +202,53 @@ describe('saatAta / cakismaCoz', () => {
     expect(kararlar).toEqual([{ sid: '1', saat: 5, kalan: 'B', kalanIhtiyac: 0.9, cikan: [{ grup: 'A', ihtiyac: 0.75 }] }])
     const elle = { ...a, ogrenciler: [{ id: '1', kaynak: 'elle' as const, once: 0.1 }] }
     expect(cakismaCoz([elle, b]).gruplar.find((x) => x.id === 'A')!.ogrenciler).toHaveLength(1)
+  })
+})
+
+describe('öğretmen çakışması: kademeler arası, ana öğretmen, küçük grup', () => {
+  const g = (id: string, ogr: string[], teacher: string | null = null, saat: number | null = null): PlanGrup => ({
+    id, ad: id, ders: 'MAT', ders_kodu: 'MAT', unite: id, uniteler: [id], karma: false, teacher_id: teacher, ders_saati: saat, salon: '', isinma_soru: 0,
+    ogrenciler: ogr.map((x) => ({ id: x, kaynak: 'oneri' as const, once: 0.6 })), yedek: [], karsi: [], neden: '',
+  })
+  const orta = [
+    { bas: '09:00', bit: '09:40' }, { bas: '09:50', bit: '10:30' }, { bas: '10:40', bit: '11:20' }, { bas: '11:30', bit: '12:10' }, { bas: '12:20', bit: '13:00' },
+  ]
+
+  it('lise saatindeki etüt, zamanı örtüşen ortaokul ders saatlerini doldurur', () => {
+    // Lise 1. ders 09:20–10:00 → ortaokul 1. (09:00–09:40) ve 2. (09:50–10:30) ders saatleriyle örtüşür
+    const d = dolulukHesapla([{ saat: { bas: '09:20', bit: '10:00' }, teacher_id: 't1', ogrenciler: ['s1'], nerede: 'lise etüt programında' }], orta)
+    expect([...d.ogretmen!.get('t1')!]).toEqual([1, 2])
+    expect(d.neden!.get('t1|2')).toBe('lise etüt programında')
+    // Bitişik saat örtüşme sayılmaz
+    const b = dolulukHesapla([{ saat: { bas: '09:40', bit: '09:50' }, teacher_id: 't2', ogrenciler: [], nerede: 'x' }], orta)
+    expect(b.ogretmen!.get('t2')).toBeUndefined()
+  })
+
+  it('başka sınıfın taslağındaki öğretmen saati yeni öneride kullanılmaz', () => {
+    const dolu = dolulukHesapla([{ saat: orta[0]!, teacher_id: 't1', ogrenciler: [], nerede: '5. sınıf taslağında' }], orta)
+    const r = saatAta([g('A', ['1'], 't1'), g('B', ['2'], 't1')], 5, dolu)
+    expect(r.map((x) => x.ders_saati)).not.toContain(1)
+    expect(new Set(r.map((x) => x.ders_saati)).size).toBe(2)
+  })
+
+  it('ana öğretmenin boş saati kalmazsa yedeğe geçer; kalan çakışmayı boş öğretmen alır', () => {
+    const adaylar = () => ['ana', 'yedek']
+    const dolu = { ogretmen: new Map([['ana', new Set([1, 2, 3])]]) } // 5 saatin 3'ü dolu → 2 grup alabilir
+    const r = ogretmenAta([g('A', ['1']), g('B', ['2']), g('C', ['3'])], adaylar, 5, dolu)
+    expect(r.map((x) => x.teacher_id)).toEqual(['ana', 'ana', 'yedek'])
+    const c = ogretmenCakismaGider([g('A', ['1'], 'ana', 4), g('B', ['2'], 'ana', 4)], adaylar, dolu)
+    expect(c.map((x) => x.teacher_id)).toEqual(['yedek', 'ana'])
+  })
+
+  it('küçük grup: birebir önerisindeki öğrenciler tek kartta, diğer grupların saatine dokunmadan boş saate', () => {
+    const k = { ders: 'DIN' as const, unite: 'Allah inancı', ogrenciler: ['a', 'b', 'c'].map((sid) => ({ sid, soru: 4, yanlis: 3, bos: 0, ihtiyac: 0.75, zorDeneme: 2, deneme: 2 })) }
+    const var_ = [g('A', ['a'], 't1', 1), g('B', ['x'], 't2', 2)]
+    const kg = kucukGrupKur(k, { kisa: 'Din', kod: 'DIN' }, var_)
+    expect(kg.kucuk).toBe(true)
+    expect(kg.ad).toBe('Din-K1')
+    expect(kg.ogrenciler.map((o) => o.id)).toEqual(['a', 'b', 'c'])
+    const h = tekSaatSec({ ...kg, teacher_id: 't2' }, var_, 5)
+    expect(h).not.toBe(1) // a öğrencisi 1. saatte A grubunda
+    expect(h).not.toBe(2) // t2 2. saatte B grubunda
   })
 })

@@ -7,6 +7,7 @@
 // 6) Küçük kalan iki ünite aynı derste "karma grup" olur. Sonuç ve kazanım ayrıdır: D/Y/B/net hesabına dokunulmaz.
 import { RELIABLE, questionsFor, indexResults, type Dataset, type Subject } from './analiz'
 import { pdfTopicKey } from './pdfTopics'
+import type { Saat } from './etut'
 
 export interface AkilliAyar {
   /** Zorlanma eşiği: (yanlış + boş) ÷ soru bu orandan büyük ya da eşitse "zorlanıyor". */
@@ -234,6 +235,8 @@ export interface PlanGrup {
   karsi: PlanOgrenci[]
   neden: string
   hucre_id?: string | null
+  /** Birebir önerisinden kurulan küçük grup (2 kişi ve üstü); kartta ayrı görünür. */
+  kucuk?: boolean
 }
 
 export interface GrupOnerisi {
@@ -359,6 +362,109 @@ export interface SaatDoluluk {
   ogretmen?: Map<string, Set<number>>
   /** O Cumartesi zaten bir etütte olan öğrenciler: öğrenci → ders saatleri */
   ogrenci?: Map<string, Set<number>>
+  /** Uyarı metni için: "öğretmen|saat" → nerede dolu ("programda", "5. sınıf taslağında") */
+  neden?: Map<string, string>
+}
+
+/** Dolu bir zaman dilimi: programdaki bir etüt ya da başka sınıfın taslağındaki bir grup. */
+export interface DoluKayit {
+  saat: Saat
+  teacher_id: string | null
+  ogrenciler: string[]
+  nerede: string
+}
+
+/**
+ * Dolu kayıtları bu kademenin ders saatlerine çevirir. Kademelerin saatleri farklı olabilir (ortaokul 09:00, lise 09:20):
+ * bir kayıt zamanı örtüşen her ders saatini doldurur. Saatler "SS:DD" biçiminde olduğu için metin karşılaştırması yeterli.
+ */
+export function dolulukHesapla(kayitlar: DoluKayit[], saatler: Saat[]): SaatDoluluk {
+  const ogretmen = new Map<string, Set<number>>()
+  const ogrenci = new Map<string, Set<number>>()
+  const neden = new Map<string, string>()
+  const ekle = (m: Map<string, Set<number>>, k: string, h: number) => m.set(k, (m.get(k) ?? new Set()).add(h))
+  for (const k of kayitlar)
+    saatler.forEach((s, i) => {
+      if (!(k.saat.bas < s.bit && s.bas < k.saat.bit)) return
+      const h = i + 1
+      if (k.teacher_id) {
+        ekle(ogretmen, k.teacher_id, h)
+        if (!neden.has(`${k.teacher_id}|${h}`)) neden.set(`${k.teacher_id}|${h}`, k.nerede)
+      }
+      for (const o of k.ogrenciler) ekle(ogrenci, o, h)
+    })
+  return { ogretmen, ogrenci, neden }
+}
+
+/**
+ * Öğretmen önerisi: her grup için aday sırası (1. ana öğretmen, yedekler, sonra branşı uyanlar). Sıradaki öğretmenin o
+ * Cumartesi boş saati kalmadıysa (programdaki dolu saatleri + bu plandaki grupları) bir sonrakine geçilir.
+ */
+export function ogretmenAta(gruplar: PlanGrup[], adaylar: (g: PlanGrup) => string[], saatSayisi = 5, dolu: SaatDoluluk = {}): PlanGrup[] {
+  const yuk = new Map<string, number>()
+  const kapasite = (t: string) => saatSayisi - (dolu.ogretmen?.get(t)?.size ?? 0)
+  return gruplar.map((g) => {
+    if (!g.ogrenciler.length) return { ...g }
+    const a = adaylar(g)
+    if (!a.length) return { ...g, teacher_id: null }
+    const t = a.find((x) => (yuk.get(x) ?? 0) < kapasite(x)) ?? a[0]!
+    yuk.set(t, (yuk.get(t) ?? 0) + 1)
+    return { ...g, teacher_id: t }
+  })
+}
+
+/** Saat dağıtımından sonra hâlâ öğretmeni çakışan grup varsa o saatte boş olan sıradaki adaya verilir. */
+export function ogretmenCakismaGider(gruplar: PlanGrup[], adaylar: (g: PlanGrup) => string[], dolu: SaatDoluluk = {}): PlanGrup[] {
+  const out = gruplar.map((g) => ({ ...g }))
+  const mesgul = (t: string, h: number, haric: PlanGrup) =>
+    !!dolu.ogretmen?.get(t)?.has(h) || out.some((x) => x !== haric && x.ogrenciler.length > 0 && x.teacher_id === t && x.ders_saati === h)
+  for (const g of out) {
+    if (!g.ogrenciler.length || !g.teacher_id || !g.ders_saati) continue
+    if (!mesgul(g.teacher_id, g.ders_saati, g)) continue
+    const h = g.ders_saati
+    const alt = adaylar(g).find((t) => t !== g.teacher_id && !mesgul(t, h, g))
+    if (alt) g.teacher_id = alt
+  }
+  return out
+}
+
+/** Tek bir grup için (diğerlerinin saatine dokunmadan) en az çakışan ders saati. */
+export function tekSaatSec(g: PlanGrup, digerleri: PlanGrup[], saatSayisi = 5, dolu: SaatDoluluk = {}): number {
+  const sabit = digerleri.filter((x) => x.id !== g.id && x.ogrenciler.length && x.ders_saati)
+  let enIyi = 1
+  let enAz = Infinity
+  for (let h = 1; h <= saatSayisi; h++) {
+    const m = saatMaliyeti([...sabit, g], [...sabit.map((x) => x.ders_saati!), h], dolu) * 100 + sabit.filter((x) => x.ders_saati === h).length
+    if (m < enAz) {
+      enAz = m
+      enIyi = h
+    }
+  }
+  return enIyi
+}
+
+/** Birebir önerisindeki 2+ öğrenciyi küçük bir grupta toplar (diğer gruplar gibi düzenlenebilir kart). */
+export function kucukGrupKur(k: { ders: Subject; unite: string; ogrenciler: OgrenciUnite[] }, ders: { kisa: string; kod: string }, varolan: PlanGrup[]): PlanGrup {
+  let n = 1
+  while (varolan.some((g) => g.id === `${k.ders}-K${n}`)) n++
+  return {
+    id: `${k.ders}-K${n}`,
+    ad: `${ders.kisa}-K${n}`,
+    ders: k.ders,
+    ders_kodu: ders.kod,
+    unite: k.unite,
+    uniteler: [k.unite],
+    karma: false,
+    teacher_id: null,
+    ders_saati: null,
+    salon: '',
+    isinma_soru: 0,
+    ogrenciler: k.ogrenciler.map((o) => ({ id: o.sid, kaynak: 'oneri', once: o.ihtiyac })),
+    yedek: [],
+    karsi: [],
+    neden: `Küçük grup: birebir önerilen ${k.ogrenciler.length} öğrenci bu ünitede birlikte çalışır.`,
+    kucuk: true,
+  }
 }
 
 const OGRETMEN_CEZA = 10_000 // aynı öğretmen aynı saatte iki yerde olamaz (veritabanı da reddeder)

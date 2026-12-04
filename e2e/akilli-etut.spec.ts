@@ -97,7 +97,7 @@ test('rehber: ortak eksikler, grup önerisi ve programa aktarım', async ({ page
   const plan = (await svc.from('etut_planlari').select('durum, gruplar').eq('grade', 7).eq('durum', 'aktarildi').single()).data!
   const hid = (plan.gruplar as { hucre_id?: string }[]).find((g) => g.hucre_id)!.hucre_id!
   const h = (await svc.from('etut_hucreler').select('konu, ders').eq('id', hid).single()).data!
-  expect(h.konu).toBe('Pekiştirme · Üslü ifadeler')
+  expect(h.konu).toBe('7. sınıflar · Pekiştirme · Üslü ifadeler')
   expect(h.ders).toBe(2)
   expect((await svc.from('etut_ogrenciler').select('student_id').eq('hucre_id', hid)).data).toHaveLength(6)
   expect((await svc.from('tasks').select('topic').in('student_id', ids.students).like('topic', 'Isınma%')).data).toHaveLength(6)
