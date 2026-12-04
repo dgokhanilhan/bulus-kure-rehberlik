@@ -15,12 +15,15 @@ import { Modal } from '@/components/Modal'
 import { Confirm } from '@/components/Confirm'
 import { bransDersleri, dersSuz } from '@/lib/denemeSecimi'
 import { cumartesiler, SALONLAR, VARSAYILAN_SAATLER, type Kademe, type Saat } from '@/lib/etut'
-import { etutGrupEkle, useEtutRefresh, useKademeOgretmenleri } from '@/lib/etutData'
+import { etutGrupEkle, etutTalepEkle, useEtutRefresh, useKademeOgretmenleri } from '@/lib/etutData'
 import {
   AKILLI_SINIFLAR,
   VARSAYILAN_AYAR,
+  cakismaCoz,
   etkiHesapla,
   grupOner,
+  saatAta,
+  type CakismaKarari,
   ihtiyacTablosu,
   ogrenciCumlesi,
   type AkilliAyar,
@@ -38,6 +41,7 @@ import {
   uniteEslemeKaydet,
   useAkilliYenile,
   useEtutPlanlari,
+  useGunDoluluk,
   useKatalog,
   useUniteEsleme,
   type EtutPlani,
@@ -139,7 +143,7 @@ export function AkilliEtut({ salt = false }: { salt?: boolean }) {
   if (!siniflar.length && !students.isLoading)
     return (
       <section className="card et-card">
-        <p className="m">Akıllı Etüt 5, 6, 7, 9, 10 ve 11. sınıflar için çalışır; bu sınıflarda {salt ? 'girdiğin' : 'kayıtlı'} öğrenci yok.</p>
+        <p className="m">Akıllı Etüt 5–12. sınıflar için çalışır; bu sınıflarda {salt ? 'girdiğin' : 'kayıtlı'} öğrenci yok.</p>
       </section>
     )
 
@@ -284,9 +288,14 @@ function AyarPaneli({ ayar, setAyar }: { ayar: AkilliAyar; setAyar: (a: AkilliAy
 
 type Ogr = { id: string; full_name: string; class_name: string | null; grade: number | null }
 
+// Ders kartı rengi (yalnız ayırt etmek için; anlam taşımaz). Yükseliş/düşüş renkleri (primary/signal) kullanılmaz.
+const DERS_RENK = ['#3d7590', '#7a5aa6', '#b8862a', '#2f7d6b', '#a24d6b', '#5a6fb0', '#8a6d3b', '#4f7d3a']
+
 function OrtakEksikler(p: { tablo: IhtiyacTablosu; dersAd: (c: Subject) => string; ad: Map<string, Ogr>; grade: number; salt: boolean; ayar: AkilliAyar }) {
   const [hepsi, setHepsi] = useState<Record<string, boolean>>({})
+  const [acik, setAcik] = useState<string | null>(null)
   const [bilgi, setBilgi] = useState<UniteSatir | null>(null)
+  const [talep, setTalep] = useState<UniteSatir | null>(null)
   const dersler = [...new Set(p.tablo.satirlar.map((s) => s.ders))]
   if (!dersler.length)
     return (
@@ -297,76 +306,165 @@ function OrtakEksikler(p: { tablo: IhtiyacTablosu; dersAd: (c: Subject) => strin
   return (
     <section className="card et-card" aria-label="Ortak eksikler">
       <h2 className="sec">Ortak eksikler</h2>
-      <p className="m ak-not">Ünite ünite, eşiği ({yuzde(p.ayar.esik)}) geçen öğrenci sayısı. Sınıf sıralaması yapılmaz; her öğrenci kendi sorularıyla değerlendirilir.</p>
-      {dersler.map((d) => {
-        const satirlar = p.tablo.satirlar.filter((s) => s.ders === d)
-        const gor = hepsi[d] ? satirlar : satirlar.slice(0, 6)
-        return (
-          <div key={d} className="ak-ders">
-            <h3>{p.dersAd(d)}</h3>
-            <table className="ak-tbl">
-              <thead>
-                <tr>
-                  <th>Ünite</th>
-                  <th className="pnum">Soru</th>
-                  <th>Zorlanan</th>
-                  <th>Öneri</th>
-                </tr>
-              </thead>
-              <tbody>
+      <p className="m ak-not">
+        Her ünitede, sorusu olan öğrencilerden kaçının yanlış/boş oranı {yuzde(p.ayar.esik)} ve üstünde. Üniteye dokun: zorlanan öğrenciler ve cümlesi açılır. Sınıf sıralaması yapılmaz.
+      </p>
+      <div className="ak-dersler">
+        {dersler.map((d, di) => {
+          const satirlar = p.tablo.satirlar.filter((s) => s.ders === d)
+          const gor = hepsi[d] ? satirlar : satirlar.slice(0, 5)
+          const toplamZor = new Set(satirlar.flatMap((s) => s.zorlanan.map((o) => o.sid))).size
+          return (
+            <div key={d} className="ak-ders-kart" style={{ ['--ders' as string]: DERS_RENK[di % DERS_RENK.length] }}>
+              <header>
+                <h3>{p.dersAd(d)}</h3>
+                <span>
+                  {satirlar.length} ünite · {toplamZor} öğrenci
+                </span>
+              </header>
+              <ul className="ak-unite-liste">
                 {gor.map((s) => {
                   const verili = s.ogrenciler.filter((o) => o.soru >= p.ayar.enAzSoru).length
                   const n = s.zorlanan.length
+                  const key = `${d}|${s.unite}`
+                  const ac = acik === key
                   return (
-                    <tr key={s.unite} className={s.azSoru ? 'ak-gri' : ''}>
-                      <td>
-                        <b>{s.unite}</b>
-                      </td>
-                      <td className="pnum">{s.soru}</td>
-                      <td>
-                        <span className="ak-cubuk" aria-hidden="true">
-                          <i style={{ width: `${verili ? (n / verili) * 100 : 0}%` }} />
+                    <li key={s.unite} className={s.azSoru ? 'ak-gri' : ''}>
+                      <button className="ak-unite" aria-expanded={ac} onClick={() => setAcik(ac ? null : key)} disabled={!n}>
+                        <span className="ak-unite-ad">
+                          <b>{s.unite}</b>
+                          <small>
+                            {s.soru} soru{s.tekrarEden > 0 ? ` · ${s.tekrarEden} öğrenci en az 2 denemede` : ''}
+                          </small>
                         </span>
-                        <span className="pnum" title={p.salt ? undefined : s.zorlanan.map((o) => p.ad.get(o.sid)?.full_name ?? '').join(', ')}>
-                          {n}/{verili}
-                        </span>
-                        {s.tekrarEden > 0 && <small className="m"> · {s.tekrarEden} tekrar</small>}
-                      </td>
-                      <td>
-                        {s.azSoru ? (
-                          <span className="chip n">az soru</span>
-                        ) : s.kademeGeneli ? (
-                          <span className="ak-cipler">
-                            <span className="chip gold">ders içi tekrar</span>
-                            {!p.salt && (
-                              <button className="btn sm" onClick={() => setBilgi(s)}>
-                                Ders öğretmenine bilgi
-                              </button>
-                            )}
+                        <span className="ak-unite-sayi">
+                          <span className="ak-cubuk" aria-hidden="true">
+                            <i style={{ width: `${verili ? (n / verili) * 100 : 0}%` }} />
                           </span>
-                        ) : n >= p.ayar.grupMin ? (
-                          <span className="chip up">grup önerilir</span>
-                        ) : n > 0 ? (
-                          <span className="chip n">küçük grup / birebir</span>
-                        ) : (
-                          <span className="m">—</span>
-                        )}
-                      </td>
-                    </tr>
+                          <span className="pnum">
+                            <b>{n}</b>/{verili} öğrenci
+                          </span>
+                        </span>
+                        <span className="ak-unite-oneri">
+                          {s.azSoru ? (
+                            <span className="chip n">az soru</span>
+                          ) : s.kademeGeneli ? (
+                            <span className="chip gold">ders içi tekrar</span>
+                          ) : n >= p.ayar.grupMin ? (
+                            <span className="chip up">grup önerilir</span>
+                          ) : n > 0 ? (
+                            <span className="chip n">birebir</span>
+                          ) : null}
+                        </span>
+                      </button>
+                      {ac && (
+                        <div className="ak-unite-detay">
+                          <ul>
+                            {s.zorlanan.map((o) => {
+                              const ogr = p.ad.get(o.sid)
+                              return (
+                                <li key={o.sid}>
+                                  <span>
+                                    {ogr?.full_name ?? 'Öğrenci'} <small className="m">{ogr?.class_name ?? ''}</small>
+                                  </span>
+                                  <small className="m">{ogrenciCumlesi(o, p.ayar.bosZorlanma)}</small>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                          <div className="ak-cipler">
+                            {p.salt ? (
+                              <button className="btn sm pri" onClick={() => setTalep(s)}>
+                                <Icon name="cal" size={14} /> Etüt talep et
+                              </button>
+                            ) : (
+                              s.kademeGeneli && (
+                                <button className="btn sm" onClick={() => setBilgi(s)}>
+                                  <Icon name="chat" size={14} /> Ders öğretmenine bilgi
+                                </button>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </li>
                   )
                 })}
-              </tbody>
-            </table>
-            {satirlar.length > 6 && (
-              <button className="btn sm ak-tumu" onClick={() => setHepsi({ ...hepsi, [d]: !hepsi[d] })}>
-                {hepsi[d] ? 'Daha az göster' : `Tüm üniteler (${satirlar.length})`}
-              </button>
-            )}
-          </div>
-        )
-      })}
+              </ul>
+              {satirlar.length > 5 && (
+                <button className="btn sm ak-tumu" onClick={() => setHepsi({ ...hepsi, [d]: !hepsi[d] })}>
+                  {hepsi[d] ? 'Daha az göster' : `Tüm üniteler (${satirlar.length})`}
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
       {bilgi && <BilgiModal satir={bilgi} dersAd={p.dersAd(bilgi.ders)} grade={p.grade} enAz={p.ayar.enAzSoru} onClose={() => setBilgi(null)} />}
+      {talep && <TalepModal satir={talep} dersAd={p.dersAd(talep.ders)} ad={p.ad} onClose={() => setTalep(null)} />}
     </section>
+  )
+}
+
+/** Branş öğretmeni: ünitede zorlanan öğrenciler için etüt talebi (rehber öğretmen programa yerleştirir). */
+function TalepModal(p: { satir: UniteSatir; dersAd: string; ad: Map<string, Ogr>; onClose: () => void }) {
+  const toast = useToast()
+  const [secili, setSecili] = useState<Set<string>>(() => new Set(p.satir.zorlanan.slice(0, 15).map((o) => o.sid)))
+  const [tarih, setTarih] = useState(() => cumartesiler(todayISO(), 1)[0]!)
+  const [not, setNot] = useState('')
+  const sats = cumartesiler(todayISO(), 6)
+  return (
+    <Confirm
+      title="Etüt talep et"
+      action="Talep gönder"
+      onClose={p.onClose}
+      onConfirm={async () => {
+        if (!secili.size) return 'En az bir öğrenci seç.'
+        try {
+          await etutTalepEkle({ konu: `Pekiştirme · ${p.satir.unite}`.slice(0, 120), aciklama: [`Akıllı Etüt · ${p.dersAd}`, not.trim()].filter(Boolean).join(' · '), ogrenciler: [...secili], istenen_tarih: tarih, istenen_ders: null })
+          toast('Etüt talebin rehber öğretmene iletildi')
+          p.onClose()
+        } catch (e) {
+          return (e as Error).message
+        }
+      }}
+    >
+      <p className="m">
+        {p.dersAd} · {p.satir.unite}. Rehber öğretmen talebi Cumartesi programına yerleştirir.
+      </p>
+      <label className="field">
+        İstenen Cumartesi
+        <select value={tarih} onChange={(e) => setTarih(e.target.value)}>
+          {sats.map((t) => (
+            <option key={t} value={t}>
+              {trDW(t)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <fieldset className="ak-talep-ogr">
+        <legend>Öğrenciler ({secili.size})</legend>
+        {p.satir.zorlanan.map((o) => (
+          <label key={o.sid} className="et-check">
+            <input
+              type="checkbox"
+              checked={secili.has(o.sid)}
+              onChange={(e) => {
+                const n = new Set(secili)
+                if (e.target.checked) n.add(o.sid)
+                else n.delete(o.sid)
+                setSecili(n)
+              }}
+            />
+            {p.ad.get(o.sid)?.full_name ?? 'Öğrenci'} <small className="m">%{Math.round(o.ihtiyac * 100)}</small>
+          </label>
+        ))}
+      </fieldset>
+      <label className="field">
+        Not (isteğe bağlı)
+        <input maxLength={200} value={not} onChange={(e) => setNot(e.target.value)} />
+      </label>
+    </Confirm>
   )
 }
 
@@ -473,7 +571,9 @@ function PlanBolumu(p: {
   const [aktarOnay, setAktarOnay] = useState(false)
   const [yeniden, setYeniden] = useState(false)
   const [birebir, setBirebir] = useState<{ sid: string; unite: string; ders: Subject } | null>(null)
+  const [kararlar, setKararlar] = useState<CakismaKarari[]>([])
   const sats = cumartesiler(p.today, 8)
+  const doluluk = useGunDoluluk(tarih)
 
   // Açık taslak varsa ondan devam edilir
   useEffect(() => {
@@ -500,10 +600,34 @@ function PlanBolumu(p: {
       const uyan = ogretmenler.filter((t) => eslesir(t.brans, p.dersAd(g.ders)))
       g.teacher_id = (uyan.find((t) => t.kademede) ?? uyan[0])?.id ?? null
     }
-    setGruplar(o.gruplar)
+    saatleriDagit(o.gruplar)
     setKucuk(o.kucuk)
-    setDegisti(true)
     if (o.sinirAsan.length) toast(`${o.sinirAsan.length} öğrenci 3 etüt sınırını aştığı için bir grubunda yedeğe alındı.`, 'warn')
+  }
+  // Ders saatleri: öğretmen ve öğrenci çakışmasını en aza indirir (o Cumartesi programdaki dolu saatler dahil);
+  // kaçınılmaz çakışmada öğrenci ihtiyacı yüksek grupta kalır, diğerinde yedeğe geçer (tavsiye olarak gösterilir).
+  function saatleriDagit(gs: PlanGrup[]) {
+    const a = saatAta(
+      gs.map((g) => ({ ...g, ders_saati: null })),
+      saatler.length,
+      doluluk.data ?? {},
+    )
+    const c = cakismaCoz(a)
+    setGruplar(c.gruplar)
+    setKararlar(c.kararlar)
+    setDegisti(true)
+  }
+  // Tavsiyeyi geri al: öğrenci çıkarıldığı gruba(lara) da geri girer (çocuk hangisine gireceğine kendisi karar verir)
+  function ikisindeTut(k: CakismaKarari) {
+    setGruplar((gs) =>
+      (gs ?? []).map((g) => {
+        const c = k.cikan.find((x) => x.grup === g.id)
+        if (!c || g.ogrenciler.some((o) => o.id === k.sid)) return g
+        return { ...g, ogrenciler: [...g.ogrenciler, { id: k.sid, kaynak: 'elle', once: c.ihtiyac }], yedek: g.yedek.filter((o) => o.id !== k.sid) }
+      }),
+    )
+    setKararlar((ks) => ks.filter((x) => x !== k))
+    setDegisti(true)
   }
   const guncelle = (id: string, f: (g: PlanGrup) => PlanGrup) => {
     setGruplar((gs) => (gs ?? []).map((g) => (g.id === id ? f(g) : g)))
@@ -514,29 +638,39 @@ function PlanBolumu(p: {
     return vs.length ? Math.max(...vs.map((o) => o.ihtiyac)) : null
   }
 
-  // Uyarılar: aynı öğretmen aynı saatte iki grup; öğrenci aynı saatte iki grupta; öğretmen/saat bekleyen grup
-  const sorunlar = useMemo(() => {
+  // Engeller (aktarımı durdurur): 15'i aşan grup, aynı öğretmen aynı saatte iki yerde (programdaki dersleri dahil).
+  // Öğrenci çakışması engel değildir: uyarı olarak gösterilir; aktarımda öğrenci o saatte yalnız bir etüde yazılır.
+  const { sorunlar, ogrCakisma } = useMemo(() => {
     const out: string[] = []
+    const ogr: string[] = []
     const gs = gruplar ?? []
     const ts = new Map<string, string>()
-    const os = new Map<string, string>()
+    const os = new Map<string, PlanGrup>()
     for (const g of gs) {
       if (!g.ogrenciler.length) continue
       if (g.ogrenciler.length > 15) out.push(`${g.ad}: 15'ten fazla öğrenci var.`)
       if (g.teacher_id && g.ders_saati) {
         const k = `${g.teacher_id}|${g.ders_saati}`
         if (ts.has(k)) out.push(`${g.ad} ve ${ts.get(k)} aynı öğretmenle aynı saatte.`)
+        else if (doluluk.data?.ogretmen.get(g.teacher_id)?.has(g.ders_saati)) out.push(`${g.ad}: öğretmenin ${g.ders_saati}. derste programda başka bir dersi var.`)
         ts.set(k, g.ad)
       }
       if (g.ders_saati)
         for (const o of g.ogrenciler) {
           const k = `${o.id}|${g.ders_saati}`
-          if (os.has(k)) out.push(`${p.ad.get(o.id)?.full_name ?? 'Bir öğrenci'} ${g.ders_saati}. derste hem ${os.get(k)} hem ${g.ad} grubunda.`)
-          os.set(k, g.ad)
+          const ad = p.ad.get(o.id)?.full_name ?? 'Bir öğrenci'
+          const once = os.get(k)
+          if (once) {
+            const a = once.ogrenciler.find((x) => x.id === o.id)?.once ?? null
+            const b = o.once
+            const tavsiye = a != null && b != null && a !== b ? ` İhtiyacı ${a > b ? once.ad : g.ad} grubunda daha yüksek (%${Math.round(Math.max(a, b) * 100)}); oraya girmesi tavsiye edilir.` : ''
+            ogr.push(`${ad} ${g.ders_saati}. derste hem ${once.ad} hem ${g.ad} grubunda.${tavsiye}`)
+          } else if (doluluk.data?.ogrenci.get(o.id)?.has(g.ders_saati)) ogr.push(`${ad}: ${g.ders_saati}. derste programda zaten başka bir etütte (${g.ad} grubuna yazılmaz).`)
+          else os.set(k, g)
         }
     }
-    return out
-  }, [gruplar, p.ad])
+    return { sorunlar: out, ogrCakisma: ogr }
+  }, [gruplar, p.ad, doluluk.data])
   const bekleyen = (gruplar ?? []).filter((g) => g.ogrenciler.length && (!g.teacher_id || !g.ders_saati)).length
   const hazir = (gruplar ?? []).filter((g) => g.ogrenciler.length && g.teacher_id && g.ders_saati)
 
@@ -664,13 +798,45 @@ function PlanBolumu(p: {
                 </ul>
               </div>
             )}
-            {(sorunlar.length > 0 || bekleyen > 0) && (
+            {kararlar.length > 0 && (
+              <div className="ak-tavsiye" role="status" data-testid="akilli-tavsiye">
+                <h3>
+                  <Icon name="spark" size={15} /> Saat önerisi · {kararlar.length} öğrenci ihtiyacı yüksek gruba yerleştirildi
+                </h3>
+                <ul>
+                  {kararlar.map((k, i) => {
+                    const ad = p.ad.get(k.sid)?.full_name ?? 'Öğrenci'
+                    const gAd = (id: string) => gruplar.find((g) => g.id === id)?.ad ?? ''
+                    return (
+                      <li key={i}>
+                        <span>
+                          <b>{ad}</b>: {k.saat}. derste {[k.kalan, ...k.cikan.map((c) => c.grup)].map(gAd).join(' ve ')} çakışıyordu. İhtiyacı daha yüksek olan <b>{gAd(k.kalan)}</b>
+                          {k.kalanIhtiyac != null ? ` (%${Math.round(k.kalanIhtiyac * 100)})` : ''} grubunda kaldı; {k.cikan.map((c) => `${gAd(c.grup)}${c.ihtiyac != null ? ` (%${Math.round(c.ihtiyac * 100)})` : ''}`).join(', ')} için yedekte.
+                        </span>
+                        <button className="btn sm" onClick={() => ikisindeTut(k)}>
+                          İkisinde de tut
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+            {(sorunlar.length > 0 || ogrCakisma.length > 0 || bekleyen > 0) && (
               <div className="et-issues ak-sorun" role="status">
                 {sorunlar.map((s, i) => (
                   <p key={i} className="bad">
                     <Icon name="warn" size={15} /> {s}
                   </p>
                 ))}
+                {ogrCakisma.map((s, i) => (
+                  <p key={`o${i}`}>
+                    <Icon name="warn" size={15} /> {s}
+                  </p>
+                ))}
+                {ogrCakisma.length > 0 && (
+                  <p className="info">Öğrenci çakışması aktarımı durdurmaz: öğrenci o saatte listede önce gelen gruba yazılır, diğerinde görünmez. İstersen öğrenciyi taşı ya da saati değiştir.</p>
+                )}
                 {bekleyen > 0 && (
                   <p>
                     <Icon name="warn" size={15} /> {bekleyen} grubun öğretmeni ya da ders saati seçilmedi; bu gruplar aktarılmaz, taslakta bekler.
@@ -684,6 +850,9 @@ function PlanBolumu(p: {
               </button>
               <button className="btn pri" disabled={busy || !hazir.length || sorunlar.length > 0} onClick={() => setAktarOnay(true)} data-testid="akilli-aktar">
                 <Icon name="cal" size={15} /> Programa aktar
+              </button>
+              <button className="btn sm" onClick={() => saatleriDagit(gruplar)} title="Öğretmen ve öğrenci çakışmasını en aza indirecek biçimde saatleri yeniden dağıtır">
+                <Icon name="repeat" size={14} /> Saatleri yeniden dağıt
               </button>
               <button className="btn sm" onClick={() => setYeniden(true)}>
                 Öneriyi yeniden oluştur

@@ -61,8 +61,13 @@ test('rehber: ortak eksikler, grup önerisi ve programa aktarım', async ({ page
   const eksik = ak.getByRole('region', { name: 'Ortak eksikler' })
   await expect(eksik).toContainText('Matematik')
   await expect(eksik).toContainText('Fen Bilimleri')
-  await expect(eksik.getByRole('row').filter({ hasText: 'Hücre ve bölünmeler' })).toContainText('7/14')
-  await expect(eksik.getByRole('row').filter({ hasText: 'Hücre ve bölünmeler' })).toContainText('grup önerilir')
+  const hucre = eksik.getByRole('button', { name: /Hücre ve bölünmeler/ })
+  await expect(hucre).toContainText('7/14 öğrenci')
+  await expect(hucre).toContainText('grup önerilir')
+  // Üniteye dokununca zorlanan öğrenciler açılır
+  await hucre.click()
+  await expect(eksik).toContainText('Etüt Örnek 8')
+  await expect(eksik).toContainText(/2 denemede \d+ sorudan \d+ tanesi yanlış\/boş/)
   // Etiketleyici dil ve sıralama yok
   await expect(ak).not.toContainText(/başarısız|yetersiz|sıralama:/i)
 
@@ -71,6 +76,9 @@ test('rehber: ortak eksikler, grup önerisi ve programa aktarım', async ({ page
   await expect(grup).toHaveCount(1)
   await expect(grup).toContainText('6/15')
   await expect(grup.getByLabel('Öğretmen')).not.toHaveValue('') // branşı eşleşen öğretmen önerilir
+  // Ders saati öneride otomatik dolu gelir; öğrenci çakışması yok
+  for (const a of await ak.getByTestId('akilli-grup').all()) await expect(a.getByLabel('Ders saati')).not.toHaveValue('')
+  await expect(ak).not.toContainText(/hem .* hem .* grubunda/)
   await grup.getByLabel('Ders saati').selectOption({ index: 2 })
   await grup.getByLabel('Isınma ödevi').selectOption('10')
   await page.screenshot({ path: 'test-results/akilli-etut-gruplar.png', fullPage: true })
@@ -99,11 +107,43 @@ test('rehber: ortak eksikler, grup önerisi ve programa aktarım', async ({ page
   await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
 })
 
-test('branş öğretmeni: ortak eksikler salt okunur, grup kuramaz', async ({ page }) => {
+test('branş öğretmeni: ortak eksikleri öğrenci adlarıyla görür, etüt talep eder; grup kuramaz', async ({ page }) => {
+  test.setTimeout(120_000)
+  const ogretmen = (await svc.from('profiles').select('id').eq('email', DEMO.matematik[0]).single()).data!
+  await svc.from('etut_talepler').delete().eq('teacher_id', ogretmen.id).like('konu', 'Pekiştirme · %')
   await login(page, ...DEMO.matematik)
   await menu(page).filter({ hasText: 'Etüt' }).click()
   await page.getByRole('button', { name: 'Ortak eksikler' }).click()
-  await expect(page.getByText(/Akıllı Etüt|Akıllı Etüt 5, 6, 7/).first()).toBeVisible()
+  const ak = page.getByTestId('akilli-etut')
+  await expect(ak).toContainText('salt okunur')
   await expect(page.getByTestId('akilli-oner')).toHaveCount(0)
   await expect(page.getByTestId('akilli-aktar')).toHaveCount(0)
+  // 8. sınıf (LGS) artık var; yalnız kendi dersi (Matematik)
+  const eksik = ak.getByRole('region', { name: 'Ortak eksikler' })
+  await expect(eksik.locator('.ak-ders-kart header h3')).toHaveText(['Matematik'])
+  const unite = eksik.locator('.ak-unite:not([disabled])').first()
+  await unite.click()
+  await eksik.getByRole('button', { name: 'Etüt talep et' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Etüt talep et' })
+  await expect(dlg.getByRole('checkbox').first()).toBeChecked()
+  await dlg.getByRole('button', { name: 'Talep gönder' }).click()
+  await expect(page.getByText('Etüt talebin rehber öğretmene iletildi')).toBeVisible()
+  const t = (await svc.from('etut_talepler').select('id, konu, ogrenciler').eq('teacher_id', ogretmen.id).like('konu', 'Pekiştirme · %')).data!
+  expect(t).toHaveLength(1)
+  expect((t[0]!.ogrenciler as string[]).length).toBeGreaterThan(0)
+  await svc.from('etut_talepler').delete().eq('id', t[0]!.id)
+})
+
+test('telefonda Akıllı Etüt yatay taşmaz', async ({ page }) => {
+  await login(page, ...DEMO.rehber)
+  await menu(page).filter({ hasText: 'Etüt' }).click()
+  await page.getByRole('button', { name: 'Akıllı Etüt' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const ak = page.getByTestId('akilli-etut')
+  await ak.getByRole('button', { name: '7. sınıf' }).click()
+  await ak.getByTestId('akilli-oner').click()
+  await expect(ak.getByTestId('akilli-grup').first()).toBeVisible()
+  const tasan = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(tasan).toBeLessThanOrEqual(1)
+  await page.screenshot({ path: 'test-results/akilli-etut-telefon.png', fullPage: true })
 })

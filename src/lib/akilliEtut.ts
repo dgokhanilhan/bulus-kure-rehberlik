@@ -39,8 +39,8 @@ export const VARSAYILAN_AYAR: AkilliAyar = {
   yalnizTekrar: false,
 }
 
-/** Akıllı Etüt'ün açık olduğu sınıf düzeyleri (LGS / 8. sınıf şimdilik yok). */
-export const AKILLI_SINIFLAR = [5, 6, 7, 9, 10, 11] as const
+/** Akıllı Etüt'ün açık olduğu sınıf düzeyleri (5–12; 8 LGS, 12 YKS dahil). */
+export const AKILLI_SINIFLAR = [5, 6, 7, 8, 9, 10, 11, 12] as const
 
 export interface OgrenciUnite {
   sid: string
@@ -350,6 +350,143 @@ export function grupOner(tablo: IhtiyacTablosu, ayar: AkilliAyar, ders: (code: S
 export function ogrenciCumlesi(o: OgrenciUnite, bosZorlanma = true): string {
   const z = o.yanlis + (bosZorlanma ? o.bos : 0)
   return `${o.deneme} denemede ${o.soru} sorudan ${z} tanesi ${bosZorlanma ? 'yanlış/boş' : 'yanlış'} (%${yuzde(o.ihtiyac)})`
+}
+
+// ── Ders saati ataması ──────────────────────────────────────────────────────
+
+export interface SaatDoluluk {
+  /** O Cumartesi programda zaten dersi olan öğretmenler: öğretmen → ders saatleri */
+  ogretmen?: Map<string, Set<number>>
+  /** O Cumartesi zaten bir etütte olan öğrenciler: öğrenci → ders saatleri */
+  ogrenci?: Map<string, Set<number>>
+}
+
+const OGRETMEN_CEZA = 10_000 // aynı öğretmen aynı saatte iki yerde olamaz (veritabanı da reddeder)
+
+/** Bir saat düzeninin maliyeti: öğretmen çakışması çok ağır, öğrenci çakışması öğrenci başına 1. */
+function saatMaliyeti(gruplar: PlanGrup[], saat: number[], dolu: SaatDoluluk): number {
+  let m = 0
+  for (let i = 0; i < gruplar.length; i++) {
+    const a = gruplar[i]!
+    if (a.teacher_id && dolu.ogretmen?.get(a.teacher_id)?.has(saat[i]!)) m += OGRETMEN_CEZA
+    for (const o of a.ogrenciler) if (dolu.ogrenci?.get(o.id)?.has(saat[i]!)) m += 1
+    for (let j = i + 1; j < gruplar.length; j++) {
+      if (saat[i] !== saat[j]) continue
+      const b = gruplar[j]!
+      if (a.teacher_id && a.teacher_id === b.teacher_id) m += OGRETMEN_CEZA
+      const ids = new Set(a.ogrenciler.map((o) => o.id))
+      for (const o of b.ogrenciler) if (ids.has(o.id)) m += 1
+    }
+  }
+  return m
+}
+
+/**
+ * Gruplara ders saati (1..saatSayisi) verir: önce öğretmen çakışmasını, sonra öğrenci çakışmasını en aza indirir.
+ * Açgözlü yerleştirme (en çok komşusu olan önce) + yerel iyileştirme; aynı girdide hep aynı sonucu verir.
+ * Boş (öğrencisiz) gruplar saat almaz. Sonuç yeni dizi; girdi değişmez.
+ */
+export function saatAta(gruplar: PlanGrup[], saatSayisi = 5, dolu: SaatDoluluk = {}): PlanGrup[] {
+  const dolu_ = gruplar.filter((g) => g.ogrenciler.length)
+  if (!dolu_.length || saatSayisi < 1) return gruplar.map((g) => ({ ...g }))
+  const n = dolu_.length
+  const ortak = (a: PlanGrup, b: PlanGrup) => {
+    const ids = new Set(a.ogrenciler.map((o) => o.id))
+    return b.ogrenciler.filter((o) => ids.has(o.id)).length + (a.teacher_id && a.teacher_id === b.teacher_id ? 100 : 0)
+  }
+  const komsu = dolu_.map((a, i) => dolu_.reduce((t, b, j) => t + (i === j ? 0 : ortak(a, b)), 0))
+  const sira = [...dolu_.keys()].sort((i, j) => komsu[j]! - komsu[i]! || i - j)
+  const saat: number[] = new Array(n).fill(1)
+  const yerli: boolean[] = new Array(n).fill(false)
+  const yuk = new Array(saatSayisi + 1).fill(0) // eşitlikte saatlere dengeli dağıt
+  for (const i of sira) {
+    let enIyi = 1
+    let enAz = Infinity
+    for (let h = 1; h <= saatSayisi; h++) {
+      saat[i] = h
+      yerli[i] = true
+      const alt = dolu_.filter((_, k) => yerli[k])
+      const m = saatMaliyeti(alt, dolu_.map((_, k) => saat[k]!).filter((_, k) => yerli[k]), dolu) * 100 + yuk[h]
+      if (m < enAz) {
+        enAz = m
+        enIyi = h
+      }
+    }
+    saat[i] = enIyi
+    yuk[enIyi]++
+  }
+  // Yerel iyileştirme: bir grubu başka saate taşımak ya da iki grubun saatini değiştirmek maliyeti düşürüyorsa yap
+  let m0 = saatMaliyeti(dolu_, saat, dolu)
+  for (let tur = 0; tur < 50 && m0 > 0; tur++) {
+    let iyi = false
+    for (let i = 0; i < n && m0 > 0; i++) {
+      for (let h = 1; h <= saatSayisi; h++) {
+        if (h === saat[i]) continue
+        const eski = saat[i]!
+        saat[i] = h
+        const m = saatMaliyeti(dolu_, saat, dolu)
+        if (m < m0) {
+          m0 = m
+          iyi = true
+        } else saat[i] = eski
+      }
+      for (let j = i + 1; j < n; j++) {
+        if (saat[i] === saat[j]) continue
+        ;[saat[i], saat[j]] = [saat[j]!, saat[i]!]
+        const m = saatMaliyeti(dolu_, saat, dolu)
+        if (m < m0) {
+          m0 = m
+          iyi = true
+        } else [saat[i], saat[j]] = [saat[j]!, saat[i]!]
+      }
+    }
+    if (!iyi) break
+  }
+  const ata = new Map(dolu_.map((g, i) => [g.id, saat[i]!]))
+  return gruplar.map((g) => ({ ...g, ders_saati: ata.get(g.id) ?? g.ders_saati }))
+}
+
+export interface CakismaKarari {
+  sid: string
+  saat: number
+  /** Öğrencinin kaldığı (ihtiyacı en yüksek) grup */
+  kalan: string
+  kalanIhtiyac: number | null
+  /** Öğrencinin çıkarılıp yedeğe alındığı gruplar */
+  cikan: { grup: string; ihtiyac: number | null }[]
+}
+
+/**
+ * Aynı saatte iki gruba düşen öğrenciyi ihtiyacı en yüksek olan grupta bırakır, diğerlerinde yedeğe alır.
+ * Elle eklenen öğrenci (kaynak 'elle') yerinden oynatılmaz; yalnız öneriyle gelenler taşınır.
+ */
+export function cakismaCoz(gruplar: PlanGrup[]): { gruplar: PlanGrup[]; kararlar: CakismaKarari[] } {
+  const out = gruplar.map((g) => ({ ...g, ogrenciler: [...g.ogrenciler], yedek: [...g.yedek] }))
+  const kararlar: CakismaKarari[] = []
+  const yer = new Map<string, PlanGrup[]>()
+  for (const g of out) {
+    if (!g.ders_saati) continue
+    for (const o of g.ogrenciler) {
+      const k = `${o.id}|${g.ders_saati}`
+      yer.set(k, [...(yer.get(k) ?? []), g])
+    }
+  }
+  for (const [k, gs] of yer) {
+    if (gs.length < 2) continue
+    const [sid, h] = k.split('|') as [string, string]
+    const pay = (g: PlanGrup) => g.ogrenciler.find((o) => o.id === sid)!
+    const sirali = [...gs].sort((a, b) => Number(pay(b).kaynak === 'elle') - Number(pay(a).kaynak === 'elle') || (pay(b).once ?? -1) - (pay(a).once ?? -1))
+    const kalan = sirali[0]!
+    const cikan = sirali.slice(1).filter((g) => pay(g).kaynak !== 'elle')
+    if (!cikan.length) continue
+    kararlar.push({ sid, saat: Number(h), kalan: kalan.id, kalanIhtiyac: pay(kalan).once, cikan: cikan.map((g) => ({ grup: g.id, ihtiyac: pay(g).once })) })
+    for (const g of cikan) {
+      const o = pay(g)
+      g.ogrenciler = g.ogrenciler.filter((x) => x.id !== sid)
+      g.yedek = [o, ...g.yedek.filter((x) => x.id !== sid)]
+    }
+  }
+  return { gruplar: out, kararlar }
 }
 
 // ── Etki takibi ─────────────────────────────────────────────────────────────
