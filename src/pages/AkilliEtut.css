@@ -88,3 +88,19 @@
   .ak .ak-eylem .btn{flex:1 1 auto}
   .ak .ak-ayar .field{min-width:0;width:100%}
 }
+
+/* Ana öğretmenler (0115) ve küçük grup */
+.ak-ana { margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-sunken, var(--paper)); padding: 0 14px; }
+.ak-ana > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 600; list-style: none; }
+.ak-ana > summary::-webkit-details-marker { display: none; }
+.ak-ana[open] { padding-bottom: 12px; }
+.ak-ana > p { margin: 0 0 10px; font-size: 13px; }
+.ak-ana-liste { display: grid; gap: 8px; }
+.ak-ana-satir { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) minmax(0, 2fr); gap: 10px; align-items: end; padding: 8px 0; border-top: 1px dashed var(--line); }
+.ak-ana-satir > b { align-self: center; }
+.ak-ana-satir select { width: 100%; min-width: 0; }
+.ak-grup-kucuk { border-style: dashed; border-color: var(--primary); }
+.ak-kucuk-btn { min-height: 36px; }
+@media (max-width: 640px) {
+  .ak-ana-satir { grid-template-columns: 1fr; }
+}
