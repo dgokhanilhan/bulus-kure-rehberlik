@@ -1,0 +1,394 @@
+// Akıllı Etüt hesap motoru (kural tabanlı, tekrarlanabilir; yapay zekâ yok). Rapor: akilli-etut-oneri-raporu-2026-12-04.
+// 1) Soruları topla: kapsamdaki her denemede öğrencinin kendi kitapçığındaki, konu eşleşmesi güvenilir sorular.
+//    Okunamayan soru hiçbir zaman yanlış ya da boş sayılmaz. Girmediği deneme 0 sayılmaz.
+// 2) Üniteye bağla (etutUnite.ts). 3) İhtiyaç = (yanlış + boş) ÷ soru; son deneme daha ağır (1,0 · 0,8 · 0,6).
+// 4) Ünite puanı = eşiği geçen öğrenci sayısı (eşitlikte tekrar eden, sonra soru sayısı). 5) Ders ders en yüksek puanlı
+// üniteden başlayıp en çok zorlananları en çok 15 kişilik gruplara al; öğrenci bir derste bir gruba girer.
+// 6) Küçük kalan iki ünite aynı derste "karma grup" olur. Sonuç ve kazanım ayrıdır: D/Y/B/net hesabına dokunulmaz.
+import { RELIABLE, questionsFor, indexResults, type Dataset, type Subject } from './analiz'
+import { pdfTopicKey } from './pdfTopics'
+
+export interface AkilliAyar {
+  /** Zorlanma eşiği: (yanlış + boş) ÷ soru bu orandan büyük ya da eşitse "zorlanıyor". */
+  esik: number
+  /** Boş bırakılan soru zorlanma sayılır mı (kapalıysa yalnız yanlış). */
+  bosZorlanma: boolean
+  /** Son deneme daha ağır sayılır (1,0 · 0,8 · 0,6); kapalıysa eşit. */
+  agirlik: boolean
+  /** Öğrencinin o ünitede en az bu kadar sorusu olmalı; ünitenin kapsamda en az bu kadar sorusu olmalı. */
+  enAzSoru: number
+  grupMin: number
+  grupMax: number
+  dersBasinaGrup: number
+  ogrenciBasinaEtut: number
+  karma: boolean
+  /** Yalnız ≥ 2 denemede yanlış/boş yapanlar (tek denemede otomatik kapalı). */
+  yalnizTekrar: boolean
+}
+
+export const VARSAYILAN_AYAR: AkilliAyar = {
+  esik: 0.5,
+  bosZorlanma: true,
+  agirlik: true,
+  enAzSoru: 2,
+  grupMin: 6,
+  grupMax: 15,
+  dersBasinaGrup: 3,
+  ogrenciBasinaEtut: 3,
+  karma: true,
+  yalnizTekrar: false,
+}
+
+/** Akıllı Etüt'ün açık olduğu sınıf düzeyleri (LGS / 8. sınıf şimdilik yok). */
+export const AKILLI_SINIFLAR = [5, 6, 7, 9, 10, 11] as const
+
+export interface OgrenciUnite {
+  sid: string
+  soru: number
+  yanlis: number
+  bos: number
+  /** Ağırlıklı (yanlış + boş) ÷ ağırlıklı soru, 0–1. */
+  ihtiyac: number
+  /** Yanlış/boş yaptığı deneme sayısı. */
+  zorDeneme: number
+  deneme: number
+}
+
+export interface UniteSatir {
+  ders: Subject
+  unite: string
+  /** Kapsamdaki farklı soru sayısı (deneme × soru). */
+  soru: number
+  ogrenciler: OgrenciUnite[]
+  /** Eşiği geçen ve yeterli sorusu olanlar, ihtiyaca göre azalan. */
+  zorlanan: OgrenciUnite[]
+  tekrarEden: number
+  /** Verisi olan öğrencilerin yarısından fazlası zorlanıyor: etüt değil ders içi tekrar ihtiyacı. */
+  kademeGeneli: boolean
+  azSoru: boolean
+}
+
+export interface IhtiyacTablosu {
+  satirlar: UniteSatir[]
+  /** Okunamayan ya da eşleşmesi güvenilir olmayan soru sayısı (hesaba katılmadı). */
+  disarida: number
+  /** Kapsamdaki denemelerin hiçbirine girmemiş öğrenciler. */
+  veriYok: string[]
+  denemeSayisi: number
+}
+
+type Isaret = 'd' | 'y' | 'b'
+
+/** Bir sorunun öğrencideki işareti (okunamadıysa null). analiz.konuStatus ile aynı kural. */
+function isaret(ch: string | undefined, dogru: string | null, durumBicimi: boolean): Isaret | null {
+  if (durumBicimi) {
+    if (ch === '_' || ch === ' ') return 'b'
+    if (ch === '?' || (ch && /^[A-Z]$/.test(ch))) return 'd'
+    if (ch && /^[a-z]$/.test(ch)) return 'y'
+    return null
+  }
+  if (ch === undefined || ch === '?' || !dogru) return null
+  if (ch === '_' || ch === ' ') return 'b'
+  return ch === dogru ? 'd' : 'y'
+}
+
+/**
+ * Öğrenci × ünite ihtiyaç tablosu. `uniteBul(ders, kazanımKodu)` kazanım koduna (veri setindeki Outcome.code) ünite adı verir;
+ * null dönerse soru hesaba katılmaz.
+ */
+export function ihtiyacTablosu(
+  ds: Dataset,
+  examIds: string[],
+  studentIds: string[],
+  uniteBul: (ders: Subject, kod: string) => string | null,
+  ayar: AkilliAyar = VARSAYILAN_AYAR,
+): IhtiyacTablosu {
+  const idx = indexResults(ds.results)
+  const kazanimDers = new Map(ds.outcomes.map((o) => [o.code, o.subject]))
+  // Denemeler tarihe göre: en yeni 1,0 · bir önceki 0,8 · daha öncekiler 0,6
+  const sirali = ds.exams.filter((e) => examIds.includes(e.id)).sort((a, b) => b.exam_date.localeCompare(a.exam_date))
+  const agirlik = new Map(sirali.map((e, i) => [e.id, ayar.agirlik ? (i === 0 ? 1 : i === 1 ? 0.8 : 0.6) : 1]))
+  type Top = { soru: number; y: number; b: number; ws: number; wz: number; zorDen: Set<string>; den: Set<string> }
+  const tablo = new Map<string, { ders: Subject; unite: string; sorular: Set<string>; ogr: Map<string, Top> }>()
+  let disarida = 0
+  const veriVar = new Set<string>()
+  const ekle = (ders: Subject, unite: string, soruKey: string, sid: string, examId: string, m: Isaret, adet = 1, yAdet = 0, bAdet = 0) => {
+    const key = `${ders}|${unite}`
+    let t = tablo.get(key)
+    if (!t) tablo.set(key, (t = { ders, unite, sorular: new Set(), ogr: new Map() }))
+    t.sorular.add(soruKey)
+    let o = t.ogr.get(sid)
+    if (!o) t.ogr.set(sid, (o = { soru: 0, y: 0, b: 0, ws: 0, wz: 0, zorDen: new Set(), den: new Set() }))
+    const w = agirlik.get(examId) ?? 1
+    const y = m === 'y' ? adet : yAdet
+    const b = m === 'b' ? adet : bAdet
+    const z = y + (ayar.bosZorlanma ? b : 0)
+    o.soru += adet
+    o.y += y
+    o.b += b
+    o.ws += w * adet
+    o.wz += w * z
+    o.den.add(examId)
+    if (z > 0) o.zorDen.add(examId)
+  }
+
+  for (const examId of sirali.map((e) => e.id))
+    for (const sid of studentIds) {
+      const r = idx.get(`${examId}|${sid}`)
+      if (!r) continue
+      veriVar.add(sid)
+      // PDF konu analizi (yayınevi konusu)
+      for (const t of r.topics ?? []) {
+        const kod = pdfTopicKey(t)
+        const u = uniteBul(t.section, kod)
+        if (!u || !t.n) continue
+        ekle(t.section, u, `${examId}|${kod}`, sid, examId, 'd', t.n, t.y, t.b)
+      }
+      // Gruplu kazanım (LGS biçimi): g[kod] = [soru, d, y, b]
+      if (r.kazanim)
+        for (const [kod, g] of Object.entries(r.kazanim.g)) {
+          const ders = kazanimDers.get(kod)
+          if (!ders || !r.kazanim.subjects.includes(ders)) continue
+          const u = uniteBul(ders, kod)
+          if (!u || !g[0]) continue
+          ekle(ders, u, `${examId}|${kod}`, sid, examId, 'd', g[0], g[2], g[3])
+        }
+      // Soru bazlı (genel denemeler)
+      if (!r.outcomes_ok) continue
+      for (const q of questionsFor(ds, r)) {
+        if (!q.outcome_code || q.outcome_code.startsWith('pdf-topic:')) continue
+        if (!RELIABLE.includes(q.match)) {
+          disarida++
+          continue
+        }
+        const m = isaret(r.answers?.[q.subject]?.[q.q_no - 1], q.correct_answer, r.answer_format === 'status')
+        if (!m) {
+          disarida++
+          continue
+        }
+        const u = uniteBul(q.subject, q.outcome_code)
+        if (!u) {
+          disarida++
+          continue
+        }
+        ekle(q.subject, u, `${examId}|${q.subject}|${q.q_no}`, sid, examId, m)
+      }
+    }
+
+  const tekDeneme = sirali.length < 2
+  const satirlar: UniteSatir[] = [...tablo.values()].map((t) => {
+    const ogrenciler: OgrenciUnite[] = [...t.ogr.entries()].map(([sid, o]) => ({
+      sid,
+      soru: o.soru,
+      yanlis: o.y,
+      bos: o.b,
+      ihtiyac: o.ws ? o.wz / o.ws : 0,
+      zorDeneme: o.zorDen.size,
+      deneme: o.den.size,
+    }))
+    const zorlanan = ogrenciler
+      .filter((o) => o.soru >= ayar.enAzSoru && o.ihtiyac >= ayar.esik - 1e-9 && (!ayar.yalnizTekrar || tekDeneme || o.zorDeneme >= 2))
+      .sort((a, b) => b.ihtiyac - a.ihtiyac || b.soru - a.soru || a.sid.localeCompare(b.sid))
+    const verili = ogrenciler.filter((o) => o.soru >= ayar.enAzSoru).length
+    return {
+      ders: t.ders,
+      unite: t.unite,
+      soru: t.sorular.size,
+      ogrenciler,
+      zorlanan,
+      tekrarEden: zorlanan.filter((o) => o.zorDeneme >= 2).length,
+      kademeGeneli: verili >= 4 && zorlanan.length * 2 > verili,
+      azSoru: t.sorular.size < ayar.enAzSoru,
+    }
+  })
+  satirlar.sort((a, b) => a.ders.localeCompare(b.ders) || b.zorlanan.length - a.zorlanan.length || b.tekrarEden - a.tekrarEden || b.soru - a.soru || a.unite.localeCompare(b.unite, 'tr'))
+  return { satirlar, disarida, veriYok: studentIds.filter((s) => !veriVar.has(s)), denemeSayisi: sirali.length }
+}
+
+// ── Gruplar ─────────────────────────────────────────────────────────────────
+
+export interface PlanOgrenci {
+  id: string
+  kaynak: 'oneri' | 'elle'
+  /** Plan anındaki ihtiyaç (0–1); etki takibinde "önce" değeri. Elle eklenende o ünitedeki değer (yoksa null). */
+  once: number | null
+}
+
+export interface PlanGrup {
+  id: string
+  ad: string
+  ders: Subject
+  /** Görev/etüt için ders kodu (FEL2 → FEL). */
+  ders_kodu: string
+  unite: string
+  uniteler: string[]
+  karma: boolean
+  teacher_id: string | null
+  ders_saati: number | null
+  salon: string
+  isinma_soru: number
+  ogrenciler: PlanOgrenci[]
+  /** Eşiği geçen ama gruba sığmayanlar (en çok zorlanandan). */
+  yedek: PlanOgrenci[]
+  /** Aynı ünitede zorlanıp gruba girmeyenler (etki takibinde karşılaştırma). */
+  karsi: PlanOgrenci[]
+  neden: string
+  hucre_id?: string | null
+}
+
+export interface GrupOnerisi {
+  gruplar: PlanGrup[]
+  /** Grup kurulamayan küçük ihtiyaçlar: birebir / küçük grup önerisi. */
+  kucuk: { ders: Subject; unite: string; ogrenciler: OgrenciUnite[] }[]
+  /** Öğrenci başına etüt sınırı yüzünden yedeğe düşenler. */
+  sinirAsan: string[]
+}
+
+const HARF = 'ABCDEFGH'
+const yuzde = (x: number) => Math.round(x * 100)
+
+export function grupOner(tablo: IhtiyacTablosu, ayar: AkilliAyar, ders: (code: Subject) => { kisa: string; kod: string }): GrupOnerisi {
+  const gruplar: PlanGrup[] = []
+  const kucuk: GrupOnerisi['kucuk'] = []
+  const dersler = [...new Set(tablo.satirlar.map((s) => s.ders))]
+  for (const d of dersler) {
+    const atanan = new Set<string>()
+    const bekleyen: { satir: UniteSatir; aday: OgrenciUnite[] }[] = []
+    let sayi = 0
+    const yeni = (unite: string, uniteler: string[], uyeler: OgrenciUnite[], yedek: OgrenciUnite[], karsi: OgrenciUnite[], neden: string): PlanGrup => {
+      const dd = ders(d)
+      const g: PlanGrup = {
+        id: `${d}-${sayi}`,
+        ad: `${dd.kisa}-${HARF[sayi] ?? sayi + 1}`,
+        ders: d,
+        ders_kodu: dd.kod,
+        unite,
+        uniteler,
+        karma: uniteler.length > 1,
+        teacher_id: null,
+        ders_saati: null,
+        salon: '',
+        isinma_soru: 0,
+        ogrenciler: uyeler.map((o) => ({ id: o.sid, kaynak: 'oneri', once: o.ihtiyac })),
+        yedek: yedek.map((o) => ({ id: o.sid, kaynak: 'oneri', once: o.ihtiyac })),
+        karsi: karsi.map((o) => ({ id: o.sid, kaynak: 'oneri', once: o.ihtiyac })),
+        neden,
+      }
+      sayi++
+      return g
+    }
+    for (const s of tablo.satirlar.filter((x) => x.ders === d && !x.azSoru)) {
+      if (sayi >= ayar.dersBasinaGrup) break
+      const aday = s.zorlanan.filter((o) => !atanan.has(o.sid))
+      if (aday.length < ayar.grupMin) {
+        if (aday.length) bekleyen.push({ satir: s, aday })
+        continue
+      }
+      // Her grup en az grupMin kişi: 20 → 10 + 10; 3 kişi (en çok 2, en az 2) → tek grup + 1 yedek
+      const grupSayisi = Math.max(1, Math.min(Math.ceil(aday.length / ayar.grupMax), Math.floor(aday.length / ayar.grupMin), ayar.dersBasinaGrup - sayi))
+      const alinan = aday.slice(0, grupSayisi * ayar.grupMax)
+      const yedek = aday.slice(alinan.length)
+      const boy = Math.ceil(alinan.length / grupSayisi)
+      for (let i = 0; i < grupSayisi; i++) {
+        const uyeler = alinan.slice(i * boy, (i + 1) * boy)
+        uyeler.forEach((o) => atanan.add(o.sid))
+        const neden =
+          `${s.zorlanan.length} öğrenci bu ünitede zorlanıyor (${s.soru} soru)` +
+          (grupSayisi > 1 ? `; ${grupSayisi} gruba bölündü, bu grupta ${uyeler.length} kişi.` : aday.length > uyeler.length ? `; en çok zorlanan ${uyeler.length} kişi.` : '.') +
+          (s.kademeGeneli ? ' Kademenin yarısından fazlası zorlanıyor: ders içi tekrar da önerilir.' : '')
+        gruplar.push(yeni(s.unite, [s.unite], uyeler, i === grupSayisi - 1 ? yedek : [], s.zorlanan.filter((o) => !uyeler.includes(o) && !yedek.includes(o)).slice(0, 30), neden))
+      }
+    }
+    // Karma grup: aynı dersteki iki küçük ihtiyaç tek grupta (iki ünite × 20 dk); üç ünite birleştirilmez
+    const kalan = bekleyen.map((b) => ({ ...b, aday: b.aday.filter((o) => !atanan.has(o.sid)) })).filter((b) => b.aday.length)
+    const kullanilan = new Set<number>()
+    if (ayar.karma)
+      for (let i = 0; i < kalan.length && sayi < ayar.dersBasinaGrup; i++) {
+        if (kullanilan.has(i)) continue
+        for (let j = i + 1; j < kalan.length; j++) {
+          if (kullanilan.has(j)) continue
+          const a = kalan[i]!
+          const b = kalan[j]!
+          const birlesik = new Map<string, OgrenciUnite>()
+          for (const o of [...a.aday, ...b.aday]) if (!atanan.has(o.sid) && (!birlesik.has(o.sid) || birlesik.get(o.sid)!.ihtiyac < o.ihtiyac)) birlesik.set(o.sid, o)
+          const liste = [...birlesik.values()].sort((x, y) => y.ihtiyac - x.ihtiyac)
+          if (liste.length < ayar.grupMin) continue
+          const uyeler = liste.slice(0, ayar.grupMax)
+          uyeler.forEach((o) => atanan.add(o.sid))
+          kullanilan.add(i)
+          kullanilan.add(j)
+          gruplar.push(
+            yeni(`${a.satir.unite} + ${b.satir.unite}`, [a.satir.unite, b.satir.unite], uyeler, liste.slice(ayar.grupMax), [], `Karma grup: iki küçük ihtiyaç tek grupta (iki ünite × 20 dk) · ${uyeler.length} öğrenci.`),
+          )
+          break
+        }
+      }
+    kalan.forEach((b, i) => {
+      if (kullanilan.has(i)) return
+      const ogr = b.aday.filter((o) => !atanan.has(o.sid))
+      if (ogr.length) kucuk.push({ ders: d, unite: b.satir.unite, ogrenciler: ogr })
+    })
+  }
+  // Öğrenci başına etüt sınırı: aşılırsa en düşük ihtiyaçlı grubundan yedeğe düşer
+  const sinirAsan: string[] = []
+  const say = new Map<string, PlanGrup[]>()
+  for (const g of gruplar) for (const o of g.ogrenciler) say.set(o.id, [...(say.get(o.id) ?? []), g])
+  for (const [sid, gs] of say) {
+    if (gs.length <= ayar.ogrenciBasinaEtut) continue
+    sinirAsan.push(sid)
+    const sirali = [...gs].sort((a, b) => (a.ogrenciler.find((o) => o.id === sid)!.once ?? 0) - (b.ogrenciler.find((o) => o.id === sid)!.once ?? 0))
+    for (const g of sirali.slice(0, gs.length - ayar.ogrenciBasinaEtut)) {
+      const o = g.ogrenciler.find((x) => x.id === sid)!
+      g.ogrenciler = g.ogrenciler.filter((x) => x.id !== sid)
+      g.yedek = [o, ...g.yedek]
+    }
+  }
+  return { gruplar, kucuk, sinirAsan }
+}
+
+/** Öğrencinin bir ünitedeki durumu için tek cümle (öğretmen ekranı; etiketsiz). */
+export function ogrenciCumlesi(o: OgrenciUnite, bosZorlanma = true): string {
+  const z = o.yanlis + (bosZorlanma ? o.bos : 0)
+  return `${o.deneme} denemede ${o.soru} sorudan ${z} tanesi ${bosZorlanma ? 'yanlış/boş' : 'yanlış'} (%${yuzde(o.ihtiyac)})`
+}
+
+// ── Etki takibi ─────────────────────────────────────────────────────────────
+
+export interface GrupEtki {
+  grupId: string
+  /** Grubun plan anındaki ortalama ihtiyacı ve sonraki denemelerdeki ortalaması (yalnız iki değeri de olanlar). */
+  once: number | null
+  sonra: number | null
+  olculen: number
+  /** Gruba girmeyen benzer öğrencilerin değişimi (karşılaştırma). */
+  karsiOnce: number | null
+  karsiSonra: number | null
+  karsiOlculen: number
+  /** Ölçüm tek denemeye dayanıyor: "ilk işaret". */
+  ilkIsaret: boolean
+}
+
+/** Plan sonrası denemelerden (yalnız plan tarihinden sonraki) grup ve karşılaştırma öğrencilerinin aynı ünitelerdeki değişimi. */
+export function etkiHesapla(gruplar: PlanGrup[], sonraki: IhtiyacTablosu): GrupEtki[] {
+  const deger = new Map<string, number>()
+  for (const s of sonraki.satirlar) for (const o of s.ogrenciler) if (o.soru > 0) deger.set(`${s.ders}|${s.unite}|${o.sid}`, o.ihtiyac)
+  const olc = (g: PlanGrup, liste: PlanOgrenci[]) => {
+    let o1 = 0
+    let o2 = 0
+    let n = 0
+    for (const p of liste) {
+      if (p.once == null) continue
+      const vs = g.uniteler.map((u) => deger.get(`${g.ders}|${u}|${p.id}`)).filter((v): v is number => v != null)
+      if (!vs.length) continue
+      o1 += p.once
+      o2 += vs.reduce((a, b) => a + b, 0) / vs.length
+      n++
+    }
+    return n ? { once: o1 / n, sonra: o2 / n, n } : { once: null, sonra: null, n: 0 }
+  }
+  return gruplar.map((g) => {
+    const a = olc(g, g.ogrenciler)
+    const k = olc(g, [...g.karsi, ...g.yedek])
+    return { grupId: g.id, once: a.once, sonra: a.sonra, olculen: a.n, karsiOnce: k.once, karsiSonra: k.sonra, karsiOlculen: k.n, ilkIsaret: sonraki.denemeSayisi < 2 }
+  })
+}

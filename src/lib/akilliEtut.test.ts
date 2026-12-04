@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest'
+import type { Dataset, Question, Result } from './analiz'
+import { VARSAYILAN_AYAR, etkiHesapla, grupOner, ihtiyacTablosu, ogrenciCumlesi, type AkilliAyar } from './akilliEtut'
+
+// Durum biçimi: büyük harf doğru, küçük harf yanlış, '_' boş, '*' okunamadı
+const soru = (exam: string, subject: string, q_no: number, kod: string | null, match: Question['match'] = 'code_exact'): Question => ({
+  exam_id: exam,
+  subject,
+  q_no,
+  correct_answer: null,
+  outcome_code: kod,
+  match,
+})
+const sonuc = (exam: string, sid: string, answers: Record<string, string>): Result => ({
+  exam_id: exam,
+  student_id: sid,
+  score: null,
+  subjects: {},
+  answers,
+  answer_format: 'status',
+  outcomes_ok: true,
+})
+
+function veriSeti(results: Result[], questions: Question[], exams = [{ id: 'e1', d: '2026-11-01' }, { id: 'e2', d: '2026-11-15' }]): Dataset {
+  const byExam = new Map<string, Question[]>()
+  for (const q of questions) byExam.set(q.exam_id, [...(byExam.get(q.exam_id) ?? []), q])
+  return {
+    subjects: [{ code: 'MAT', ad: 'Matematik', short: 'Mat', q: 4 }, { code: 'FEN', ad: 'Fen', short: 'Fen', q: 2 }],
+    exams: exams.map((e) => ({ id: e.id, name: e.id, publisher: null, exam_date: e.d })),
+    questionsByExam: byExam,
+    outcomes: [],
+    results,
+  }
+}
+
+// MAT: 1-2. soru "kesir" kazanımı → Kesirler; 3-4. soru "aci" → Açılar; FEN 1-2 "kuvvet" → Kuvvet
+const UNITE: Record<string, string> = { 'MAT:kesir': 'Kesirler', 'MAT:aci': 'Açılar', 'FEN:kuvvet': 'Kuvvet', 'MAT:yuzde': 'Yüzdeler' }
+const uniteBul = (_d: string, kod: string) => UNITE[kod] ?? null
+const SORULAR = ['e1', 'e2'].flatMap((e) => [
+  soru(e, 'MAT', 1, 'MAT:kesir'),
+  soru(e, 'MAT', 2, 'MAT:kesir'),
+  soru(e, 'MAT', 3, 'MAT:aci'),
+  soru(e, 'MAT', 4, 'MAT:aci'),
+  soru(e, 'FEN', 1, 'FEN:kuvvet'),
+  soru(e, 'FEN', 2, 'FEN:kuvvet'),
+])
+const ders = (c: string) => ({ kisa: c === 'MAT' ? 'Mat' : 'Fen', kod: c })
+
+describe('Akıllı Etüt ihtiyaç tablosu', () => {
+  it('yanlış ve boş zorlanma sayılır; okunamayan ve güvenilmeyen eşleşme hesaba girmez; son deneme daha ağır', () => {
+    const ds = veriSeti(
+      [sonuc('e1', 's1', { MAT: 'ab**', FEN: 'AB' }), sonuc('e2', 's1', { MAT: 'A_CD', FEN: 'AB' })],
+      [...SORULAR, soru('e1', 'MAT', 5, 'MAT:kesir', 'semantic')],
+    )
+    const t = ihtiyacTablosu(ds, ['e1', 'e2'], ['s1'], uniteBul)
+    const kesir = t.satirlar.find((s) => s.unite === 'Kesirler')!.ogrenciler[0]!
+    // e1 (eski, ×0,8): 2 yanlış / 2 · e2 (yeni, ×1): 1 boş / 2 → (1,6 + 1) / (1,6 + 2)
+    expect(kesir).toMatchObject({ soru: 4, yanlis: 2, bos: 1, deneme: 2, zorDeneme: 2 })
+    expect(kesir.ihtiyac).toBeCloseTo(2.6 / 3.6, 5)
+    // e1'deki 3-4 okunamadı: Açılar yalnız e2'den (2 soru, 0 zorlanma)
+    expect(t.satirlar.find((s) => s.unite === 'Açılar')!.ogrenciler[0]).toMatchObject({ soru: 2, yanlis: 0, ihtiyac: 0 })
+    expect(t.disarida).toBe(3) // iki okunamayan + güvenilir olmayan (semantic) eşleşmeli 5. soru
+  })
+
+  it('boş zorlanma ayarı kapalıysa yalnız yanlış sayılır; girmediği deneme 0 sayılmaz', () => {
+    const ds = veriSeti([sonuc('e2', 's1', { MAT: '__CD', FEN: 'AB' })], SORULAR)
+    const kapali: AkilliAyar = { ...VARSAYILAN_AYAR, bosZorlanma: false }
+    expect(ihtiyacTablosu(ds, ['e1', 'e2'], ['s1'], uniteBul, kapali).satirlar.find((s) => s.unite === 'Kesirler')!.ogrenciler[0]!.ihtiyac).toBe(0)
+    const t = ihtiyacTablosu(ds, ['e1', 'e2'], ['s1', 's2'], uniteBul)
+    expect(t.satirlar.find((s) => s.unite === 'Kesirler')!.ogrenciler[0]).toMatchObject({ deneme: 1, ihtiyac: 1 })
+    expect(t.veriYok).toEqual(['s2'])
+  })
+
+  it('kademenin yarısından fazlası zorlanıyorsa "kademe geneli" işaretlenir', () => {
+    const r = ['a', 'b', 'c', 'd', 'e'].map((s, i) => sonuc('e2', s, { MAT: i < 3 ? 'abCD' : 'ABCD', FEN: 'AB' }))
+    const t = ihtiyacTablosu(veriSeti(r, SORULAR), ['e2'], ['a', 'b', 'c', 'd', 'e'], uniteBul)
+    expect(t.satirlar.find((s) => s.unite === 'Kesirler')).toMatchObject({ kademeGeneli: true, tekrarEden: 0 })
+    expect(t.satirlar.find((s) => s.unite === 'Açılar')!.kademeGeneli).toBe(false)
+  })
+})
+
+describe('Akıllı Etüt grup önerisi', () => {
+  const ogr = (n: number, p = 's') => Array.from({ length: n }, (_, i) => `${p}${String(i).padStart(2, '0')}`)
+
+  it('en çok 15 kişi: 20 zorlanan iki gruba bölünür, öğrenci bir derste bir gruba girer', () => {
+    const ids = ogr(20)
+    const r = ids.flatMap((s) => [sonuc('e1', s, { MAT: 'abcd', FEN: 'AB' }), sonuc('e2', s, { MAT: 'abcd', FEN: 'AB' })])
+    const t = ihtiyacTablosu(veriSeti(r, SORULAR), ['e1', 'e2'], ids, uniteBul)
+    const o = grupOner(t, VARSAYILAN_AYAR, ders)
+    const mat = o.gruplar.filter((g) => g.ders === 'MAT')
+    // Eşit puanda ünite adı sırası: Açılar 20 → 10 + 10; Kesirler: aynı öğrenciler zaten atandı → grup yok
+    expect(mat.map((g) => [g.unite, g.ogrenciler.length])).toEqual([
+      ['Açılar', 10],
+      ['Açılar', 10],
+    ])
+    expect(mat.map((g) => g.ad)).toEqual(['Mat-A', 'Mat-B'])
+    expect(new Set(mat.flatMap((g) => g.ogrenciler.map((x) => x.id))).size).toBe(20)
+    expect(mat.every((g) => g.ogrenciler.length <= 15)).toBe(true)
+    expect(o.gruplar.some((g) => g.ders === 'FEN')).toBe(false)
+  })
+
+  it('ders başına 3 grup sınırını aşan ihtiyaç yedeğe düşer', () => {
+    const ids = ogr(50)
+    const r = ids.map((s) => sonuc('e2', s, { MAT: 'abCD', FEN: 'AB' }))
+    const o = grupOner(ihtiyacTablosu(veriSeti(r, SORULAR), ['e2'], ids, uniteBul), VARSAYILAN_AYAR, ders)
+    expect(o.gruplar.map((g) => g.ogrenciler.length)).toEqual([15, 15, 15])
+    expect(o.gruplar[2]!.yedek).toHaveLength(5)
+    expect(o.gruplar[0]!.neden).toContain('ders içi tekrar')
+  })
+
+  it('6 kişiden az iki ünite aynı derste karma grup olur; tek kalan küçük ihtiyaç birebire önerilir', () => {
+    const qs = [...SORULAR.filter((q) => q.exam_id === 'e2'), soru('e2', 'MAT', 5, 'MAT:yuzde'), soru('e2', 'MAT', 6, 'MAT:yuzde')]
+    // 4 kişi Kesirler'de, 4 kişi Açılar'da zorlanıyor (farklı kişiler), 2 kişi Yüzdeler'de
+    const r = [
+      ...ogr(4, 'k').map((s) => sonuc('e2', s, { MAT: 'abCDEF', FEN: 'AB' })),
+      ...ogr(4, 'a').map((s) => sonuc('e2', s, { MAT: 'ABcdEF', FEN: 'AB' })),
+      ...ogr(2, 'y').map((s) => sonuc('e2', s, { MAT: 'ABCDef', FEN: 'AB' })),
+    ]
+    const ids = [...ogr(4, 'k'), ...ogr(4, 'a'), ...ogr(2, 'y')]
+    const o = grupOner(ihtiyacTablosu(veriSeti(r, qs), ['e2'], ids, uniteBul), VARSAYILAN_AYAR, ders)
+    expect(o.gruplar).toHaveLength(1)
+    expect(o.gruplar[0]).toMatchObject({ karma: true, unite: 'Açılar + Kesirler', uniteler: ['Açılar', 'Kesirler'] })
+    expect(o.gruplar[0]!.ogrenciler).toHaveLength(8)
+    expect(o.kucuk).toEqual([expect.objectContaining({ unite: 'Yüzdeler' })])
+    const kapali = grupOner(ihtiyacTablosu(veriSeti(r, qs), ['e2'], ids, uniteBul), { ...VARSAYILAN_AYAR, karma: false }, ders)
+    expect(kapali.gruplar).toHaveLength(0)
+    expect(kapali.kucuk).toHaveLength(3)
+  })
+
+  it('öğrenci başına etüt sınırı aşılırsa en düşük ihtiyaçlı grubundan yedeğe düşer', () => {
+    const ids = ogr(6)
+    const r = ids.map((s) => sonuc('e2', s, { MAT: 'abcd', FEN: 'ab' }))
+    const o = grupOner(ihtiyacTablosu(veriSeti(r, SORULAR), ['e2'], ids, uniteBul), { ...VARSAYILAN_AYAR, ogrenciBasinaEtut: 1 }, ders)
+    expect(o.sinirAsan).toHaveLength(6)
+    const toplam = o.gruplar.reduce((a, g) => a + g.ogrenciler.length, 0)
+    expect(toplam).toBe(6)
+  })
+
+  it('öğrenci cümlesi etiketsizdir', () => {
+    expect(ogrenciCumlesi({ sid: 's', soru: 8, yanlis: 5, bos: 1, ihtiyac: 0.75, zorDeneme: 2, deneme: 3 })).toBe('3 denemede 8 sorudan 6 tanesi yanlış/boş (%75)')
+  })
+})
+
+describe('Akıllı Etüt etki takibi', () => {
+  it('grup ve gruba girmeyen benzer öğrencilerin aynı ünitedeki değişimini ayrı verir', () => {
+    const ids = ['g1', 'g2', 'k1']
+    const once = ihtiyacTablosu(veriSeti(ids.map((s) => sonuc('e1', s, { MAT: 'abCD', FEN: 'AB' })), SORULAR), ['e1'], ids, uniteBul)
+    const g = grupOner(once, { ...VARSAYILAN_AYAR, grupMin: 2, grupMax: 2 }, ders).gruplar[0]!
+    expect(g.ogrenciler.map((o) => o.id)).toEqual(['g1', 'g2'])
+    expect(g.yedek.map((o) => o.id)).toEqual(['k1'])
+    const sonra = ihtiyacTablosu(
+      veriSeti([sonuc('e2', 'g1', { MAT: 'ABCD', FEN: 'AB' }), sonuc('e2', 'g2', { MAT: 'aBCD', FEN: 'AB' }), sonuc('e2', 'k1', { MAT: 'abCD', FEN: 'AB' })], SORULAR),
+      ['e2'],
+      ids,
+      uniteBul,
+    )
+    const [e] = etkiHesapla([g], sonra)
+    expect(e).toMatchObject({ once: 1, olculen: 2, karsiOnce: 1, karsiSonra: 1, karsiOlculen: 1, ilkIsaret: true })
+    expect(e!.sonra).toBeCloseTo(0.25, 5)
+  })
+})
