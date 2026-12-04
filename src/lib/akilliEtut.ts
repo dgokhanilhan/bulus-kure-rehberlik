@@ -116,7 +116,7 @@ export function ihtiyacTablosu(
     const key = `${ders}|${unite}`
     let t = tablo.get(key)
     if (!t) tablo.set(key, (t = { ders, unite, sorular: new Set(), ogr: new Map() }))
-    t.sorular.add(soruKey)
+    for (let k = 0; k < adet; k++) t.sorular.add(`${soruKey}|${k}`) // konu/kazanım grubunda her soru ayrı sayılır
     let o = t.ogr.get(sid)
     if (!o) t.ogr.set(sid, (o = { soru: 0, y: 0, b: 0, ws: 0, wz: 0, zorDen: new Set(), den: new Set() }))
     const w = agirlik.get(examId) ?? 1

@@ -53,6 +53,8 @@ import { EtutIceAktar } from './EtutIceAktar'
 import { EtutGruplariBolum } from './EtutGruplari'
 import { useEtutGruplari } from '@/lib/etutData'
 import './Etut.css'
+import { AkilliEtut } from './AkilliEtut'
+import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
 
 const kademeOf = (grade?: number | null): Kademe | null => (!grade ? null : grade >= 9 ? 'lise' : grade >= 5 ? 'ortaokul' : null)
@@ -62,10 +64,38 @@ export default function EtutPage() {
   const { role } = useAuth()
   const mods = useModules()
   if (!mods.etut && role !== 'admin') return <p className="m">Etüt bölümü okul yönetimi tarafından kapatıldı.</p>
+  const tam = isFullAccess(role!)
   return (
     <div className="et">
-      {isFullAccess(role!) ? <PlanView /> : role === 'brans' ? <OgretmenView /> : <AileView />}
+      {tam || role === 'brans' ? <PersonelSekmeler tam={tam} /> : <AileView />}
     </div>
+  )
+}
+
+// Personel: program / etütlerim ile Akıllı Etüt arasında sekme (?sekme=akilli — bildirim bağlantısı buraya gelir)
+function PersonelSekmeler({ tam }: { tam: boolean }) {
+  const [sp, setSp] = useSearchParams()
+  const sekme = sp.get('sekme') === 'akilli' ? 'akilli' : 'program'
+  const sec = (k: 'program' | 'akilli') => {
+    const n = new URLSearchParams(sp)
+    if (k === 'akilli') n.set('sekme', 'akilli')
+    else n.delete('sekme')
+    setSp(n, { replace: true })
+  }
+  return (
+    <>
+      <Seg
+        value={sekme}
+        options={[
+          ['program', tam ? 'Program' : 'Etütlerim'],
+          ['akilli', tam ? 'Akıllı Etüt' : 'Ortak eksikler'],
+        ]}
+        onChange={sec}
+        label="Etüt bölümü"
+        className="et-sekme"
+      />
+      {sekme === 'akilli' ? <AkilliEtut salt={!tam} /> : tam ? <PlanView /> : <OgretmenView />}
+    </>
   )
 }
 
