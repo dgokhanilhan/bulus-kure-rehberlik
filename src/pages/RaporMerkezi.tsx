@@ -1,8 +1,9 @@
 // Raporlar (öğretmen tarafı): denemelerden çıkan veli ve öğretmen raporlarının tek merkezi.
 // • Yönetici / rehber: son denemenin rapor durumu, denemeye göre rapor kartları (toplu rapor merkezi: PDF, WhatsApp,
 //   toplu gönderim), bütün raporlar listesi (arama, süzgeç, aç, PDF) ve gelişim dosyası.
-// • Branş öğretmeni: yalnız okur. Derse girdiği öğrencilere gönderilmiş veli raporları ve kendisine gönderilen öğretmen
-//   raporları; açar ve PDF indirir. Gönderme / düzenleme yok (veritabanında da: 0106 yalnız okuma politikası).
+// • Branş öğretmeni: veli raporlarını görmez (mentör ve rehber yorumu içerir). Derse girdiği sınıflardaki öğrencilerin
+//   kendi değerlendirme raporlarını sınıf ve denemeye göre listeler; açar ve PDF indirir. Bu rapor o an üretilir,
+//   kaydedilmez, veliye / öğrenciye gitmez.
 // Mevcut akışlar (Denemeler → Raporlar, öğrenci dosyası → Raporlar) aynen durur; bu sayfa onları tek yerde toplar.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -12,6 +13,7 @@ import { isFullAccess } from '@/lib/roles'
 import { useReports, useStudents } from '@/lib/data'
 import { useDatasetForExam, useExamContext } from '@/lib/sinavBaglami'
 import { reportData, type VeliBody } from '@/lib/rapor'
+import { pages } from '@/lib/sayfali'
 import { veliPdfDosyaAdi, veliPdfVerisi } from '@/lib/raporPdfVeri'
 import { useAyar } from '@/lib/ayarlar'
 import { ago, fold, trD } from '@/lib/format'
@@ -49,6 +51,16 @@ function useDenemeler() {
       for (const x of r.data ?? []) say.set(x.exam_id, (say.get(x.exam_id) ?? 0) + 1)
       return (e.data ?? []).map((x) => ({ ...(x as Omit<DenemeSatiri, 'ogrenci'>), ogrenci: say.get(x.id) ?? 0 }))
     },
+  })
+}
+
+/** Branş öğretmeninin görebildiği öğrencilerin hangi denemeye girdiği (RLS: yalnız derse girdiği sınıflar). */
+function useSonucCiftleri(enabled: boolean) {
+  return useQuery({
+    queryKey: ['rapor-merkezi-sonuclar'],
+    enabled,
+    queryFn: async () =>
+      pages<{ student_id: string; exam_id: string }>((a, b) => supabase.from('exam_results').select('student_id, exam_id').order('exam_id').order('student_id').range(a, b)),
   })
 }
 
@@ -150,6 +162,7 @@ export default function RaporMerkezi() {
 
   const simdi = Date.now()
   const veliG = tum.filter((r) => r.type === 'veli' && r.status === 'sent')
+  if (!E) return <BransRaporlari />
   const sayilar: [string, string][] = E
     ? [
         [String(veliG.length), 'Gönderilen veli raporu'],
@@ -531,5 +544,147 @@ function GelisimSekmesi({ students }: { students: Student[] }) {
       </section>
       {s && (ds.data ? <GelisimDosyasiKart key={s.id} ds={ds.data} s={s} /> : <div className="m">Yükleniyor…</div>)}
     </div>
+  )
+}
+
+/** Branş öğretmeni: derse girdiği sınıfların öğrencileri × girdikleri denemeler; her satırda kendi değerlendirme raporu. */
+function BransRaporlari() {
+  const students = useStudents()
+  const denemeler = useDenemeler()
+  const ciftler = useSonucCiftleri(true)
+  const openReport = useOpenReport()
+  const [ara, setAra] = useState('')
+  const [sinif, setSinif] = useState<string | null>(null)
+  const [deneme, setDeneme] = useState('')
+  const [adet, setAdet] = useState(40)
+
+  const ogr = useMemo(() => new Map((students.data ?? []).map((s) => [s.id, s])), [students.data])
+  const dMap = useMemo(() => new Map((denemeler.data ?? []).map((d) => [d.id, d])), [denemeler.data])
+  const tum = useMemo(
+    () => (ciftler.data ?? []).filter((c) => ogr.has(c.student_id) && dMap.has(c.exam_id)),
+    [ciftler.data, ogr, dMap],
+  )
+  const siniflar = useMemo(() => [...new Set(tum.map((c) => ogr.get(c.student_id)!.class_name))].sort(cmp), [tum, ogr])
+  // Varsayılan: ilk sınıf (liste sınıf sınıf görülür); "Bütün sınıflar" da seçilebilir
+  const secili = sinif ?? siniflar[0] ?? ''
+  const sinifta = tum.filter((c) => !secili || ogr.get(c.student_id)!.class_name === secili)
+  const denemeIds = [...new Set(sinifta.map((c) => c.exam_id))].sort((a, b) => dMap.get(b)!.exam_date.localeCompare(dMap.get(a)!.exam_date))
+  const q = fold(ara.trim())
+  const liste = sinifta
+    .filter((c) => !deneme || c.exam_id === deneme)
+    .filter((c) => !q || fold(ogr.get(c.student_id)!.full_name).includes(q))
+    .sort((a, b) => dMap.get(b.exam_id)!.exam_date.localeCompare(dMap.get(a.exam_id)!.exam_date) || cmp(ogr.get(a.student_id)!.full_name, ogr.get(b.student_id)!.full_name))
+  useEffect(() => setAdet(40), [ara, secili, deneme])
+  const yukleniyor = students.isLoading || denemeler.isLoading || ciftler.isLoading
+
+  const sayilar: [string, string][] = [
+    [String(siniflar.length), 'Sınıf'],
+    [String(new Set(tum.map((c) => c.student_id)).size), 'Öğrenci'],
+    [String(new Set(tum.map((c) => c.exam_id)).size), 'Deneme'],
+  ]
+
+  return (
+    <>
+      <SayfaBasligi baslik="Raporlar" alt="Derse girdiğin sınıflardaki öğrencilerin değerlendirme raporları. Sınıfı ve denemeyi seç; raporu aç ya da PDF indir." />
+      <div className="rm-serit a" role="group" aria-label="Rapor merkezi özeti" style={{ ['--d' as string]: 1 }}>
+        {sayilar.map(([v, l]) => (
+          <div className="rm-sayi" key={l} data-testid="rm-sayi">
+            <b>{yukleniyor ? '…' : v}</b>
+            <span>{l}</span>
+          </div>
+        ))}
+      </div>
+      <div className="rm-bilgi a" style={{ ['--d' as string]: 1 }} role="note">
+        <Icon name="lock" size={18} />
+        <span>Değerlendirme raporu yalnız sana özeldir: açtığında o an hazırlanır, kaydedilmez, veliye ya da öğrenciye gitmez.</span>
+      </div>
+      <section className="card rm-liste-kart a" style={{ ['--d' as string]: 3 }} aria-label="Değerlendirme raporları">
+        <div className="rm-filtre">
+          <label className="rm-ara">
+            <Icon name="search" size={17} />
+            <input value={ara} onChange={(e) => setAra(e.target.value)} placeholder="Öğrenci ara" aria-label="Öğrenci ara" type="search" />
+          </label>
+          {siniflar.length > 0 && (
+            <select
+              value={secili}
+              onChange={(e) => {
+                setSinif(e.target.value)
+                setDeneme('')
+              }}
+              aria-label="Sınıf"
+            >
+              <option value="">Bütün sınıflar</option>
+              {siniflar.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          )}
+          {denemeIds.length > 0 && (
+            <select value={deneme} onChange={(e) => setDeneme(e.target.value)} aria-label="Deneme">
+              <option value="">Bütün denemeler</option>
+              {denemeIds.map((id) => (
+                <option key={id} value={id}>
+                  {dMap.get(id)!.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <div className="rm-sonuc m" aria-live="polite">
+          {yukleniyor ? 'Yükleniyor…' : `${liste.length} rapor`}
+        </div>
+        {!yukleniyor && !liste.length ? (
+          <div className="empty" style={{ margin: '4px 16px 16px' }}>
+            {tum.length ? 'Bu seçime uyan rapor yok.' : 'Derse girdiğin sınıflarda henüz sonucu olan deneme yok.'}
+          </div>
+        ) : (
+          <ul className="rm-liste">
+            {liste.slice(0, adet).map((c) => {
+              const s = ogr.get(c.student_id)!
+              const d = dMap.get(c.exam_id)!
+              const ad = s.full_name
+              return (
+                <li className="rm-satir" key={`${c.student_id}:${c.exam_id}`} data-testid="rm-satir">
+                  <span className="rm-avatar o" aria-hidden="true">
+                    {ad
+                      .split(/\s+/)
+                      .map((p) => p[0])
+                      .slice(0, 2)
+                      .join('')
+                      .toLocaleUpperCase('tr')}
+                  </span>
+                  <div className="rm-satir-ad">
+                    <b>{ad}</b>
+                    <span className="m">
+                      {s.class_name} · {d.name}
+                    </span>
+                  </div>
+                  <div className="rm-satir-etiket">
+                    <span className="chip dark">Değerlendirme raporu</span>
+                  </div>
+                  <div className="rm-satir-zaman m">
+                    <span>{trD(d.exam_date)}</span>
+                  </div>
+                  <div className="rm-satir-btn">
+                    <button className="btn sm" onClick={() => openReport({ kendi: true, sid: s.id, eid: d.id })} aria-label={`${ad} değerlendirme raporunu aç (${d.name})`}>
+                      Aç
+                    </button>
+                    <button className="btn sm" onClick={() => openReport({ kendi: true, sid: s.id, eid: d.id, pdf: true })} aria-label={`${ad} değerlendirme raporu PDF indir (${d.name})`}>
+                      <Icon name="doc" size={14} />
+                      PDF
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {liste.length > adet && (
+          <button className="btn rm-daha" style={{ margin: '0 16px 16px' }} onClick={() => setAdet(adet + 40)}>
+            Daha fazla göster ({liste.length - adet} rapor daha)
+          </button>
+        )}
+      </section>
+    </>
   )
 }

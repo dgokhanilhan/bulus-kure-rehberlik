@@ -518,7 +518,7 @@ function OgretmenOzetSayfa({ d }: { d: PdfVeli }) {
       <View style={[OZ.kart, { backgroundColor: '#fbf8f1', borderLeftWidth: 3, borderLeftColor: C.hl }]}>
         <Maddeler list={o.oneriler} renk={C.hl} />
       </View>
-      <Text style={[s.sub, { marginTop: 10 }]}>Ayrıntılı rapor sonraki sayfada devam ediyor (veli raporundakiyle aynı).</Text>
+      <Text style={[s.sub, { marginTop: 10 }]}>Sonraki sayfada genel değerlendirme, öneriler ve çalışma hedefleri yer alıyor.</Text>
       <View style={s.foot} fixed>
         <Text>Öğretmen değerlendirmesi · kaydedilmez, veliye gönderilmez.</Text>
         <Text render={sayfaNo} />
@@ -548,8 +548,9 @@ function Report(d: PdfVeli | PdfOgretmen) {
           </View>
         </View>
         <Serit />
-        <H>Öğrenci Bilgileri</H>
-        <View style={s.info}>
+        {/* Öğretmenin kendi raporunda öğrenci bilgisi ve ders tablosu ilk sayfada var; ikinci sayfa yalnız değerlendirme ve hedefler */}
+        {!(V && d.kendi) && <H>Öğrenci Bilgileri</H>}
+        {!(V && d.kendi) && <View style={s.info}>
           {[
             ['Ad Soyad', d.student],
             ['Şube', d.className],
@@ -565,7 +566,7 @@ function Report(d: PdfVeli | PdfOgretmen) {
               </View>
             </View>
           ))}
-        </View>
+        </View>}
         {!V && (
           <>
             <H>Net gelişimi</H>
@@ -577,8 +578,8 @@ function Report(d: PdfVeli | PdfOgretmen) {
             />
           </>
         )}
-        <H>Ders Performansı</H>
-        <DersTablosu rows={d.subjects} />
+        {!(V && d.kendi) && <H>Ders Performansı</H>}
+        {!(V && d.kendi) && <DersTablosu rows={d.subjects} />}
         {!V && <>
         <Hedefler w={d.weaknesses ?? []} veli={V} />
         </>}
@@ -601,11 +602,11 @@ function Report(d: PdfVeli | PdfOgretmen) {
                 <Text style={{ flex: 1 }}>{o}</Text>
               </View>
             ))}
-            <H>Mentör Yorumu</H>
-            <View style={s.kutu}>
+            {!d.kendi && <H>Mentör Yorumu</H>}
+            {!d.kendi && <View style={s.kutu}>
               <Text style={{ fontSize: 10 }}>{d.mentor || '—'}</Text>
-            </View>
-            {!!d.rehber.trim() && (
+            </View>}
+            {!d.kendi && !!d.rehber.trim() && (
               <>
                 <H>Rehber Öğretmen Yorumu</H>
                 <View style={s.kutu}>

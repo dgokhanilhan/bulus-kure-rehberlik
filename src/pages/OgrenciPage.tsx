@@ -105,7 +105,6 @@ export default function OgrenciPage() {
   const setTab = (t: Tab) => setSp(t === 'gelisim' ? {} : { sekme: t }, { replace: true })
   const { role } = useAuth()
   const F = isFullAccess(role!)
-  const ayar = useAyar()
 
   const students = useStudents()
   // Tek kaynak: 8 → LGS veri seti (değişmedi); 5–7 okul denemeleri; 9–12 seçili TYT ya da AYT (kartlar, Gelişim, Denemeler, Konular, raporlar)
@@ -461,7 +460,7 @@ export default function OgrenciPage() {
                                 etiket={`${exam.name} raporları`}
                                 ogeler={[
                                   { etiket: 'Veli raporu', ikon: 'doc', onClick: () => openReport({ type: 'veli', sid: s.id, eid: exam.id }) },
-                                  { etiket: 'Öğretmen raporu', ikon: 'rapor', onClick: () => openReport({ type: 'ogretmen', sid: s.id, eid: exam.id }) },
+                                  { etiket: 'Öğretmen raporu', ikon: 'rapor', onClick: () => openReport({ kendi: true, sid: s.id, eid: exam.id }) },
                                 ]}
                               />
                             ) : (
@@ -657,7 +656,8 @@ export default function OgrenciPage() {
         <>
           {F && <GelisimDosyasiKart ds={ds} s={s} />}
           <KendiRaporOlustur sid={s.id} denemeler={ex.map((x) => x.exam)} onOlustur={(eid) => openReport({ kendi: true, sid: s.id, eid })} />
-          {(F || ayar.bool('ogretmen.rapor_gorme')) && <ReportsTab sid={s.id} F={F} examName={(eid) => ds.exams.find((e) => e.id === eid)?.name ?? ''} />}
+          {/* Branş öğretmeni veli raporlarını görmez (mentör / rehber yorumu içerir); kendi değerlendirme raporu yukarıda */}
+          {F && <ReportsTab sid={s.id} F={F} examName={(eid) => ds.exams.find((e) => e.id === eid)?.name ?? ''} />}
         </>
       )}
 
@@ -693,7 +693,7 @@ export default function OgrenciPage() {
               prev={ex[i - 1]?.result}
               studentName={s.full_name}
               onClose={() => setModal(null)}
-              onReport={F ? (t) => (setModal(null), openReport({ type: t, sid: s.id, eid: cur.exam.id })) : undefined}
+              onReport={F ? (t) => (setModal(null), openReport(t === 'veli' ? { type: 'veli', sid: s.id, eid: cur.exam.id } : { kendi: true, sid: s.id, eid: cur.exam.id })) : undefined}
             />
           )
         })()}

@@ -1,6 +1,6 @@
 // Raporlar sayfası: rehber son denemeyi, denemeye göre kartları, bütün raporlar listesini ve gelişim dosyasını görür;
-// toplu rapor merkezinden seçtiği öğrencinin raporunu (otomatik metinle) gönderir. Branş öğretmeni gönderilen raporu
-// yalnız okur ve PDF indirir; düzenleme / gönderme düğmesi yoktur. Test sonunda gönderilen rapor silinir.
+// toplu rapor merkezinden seçtiği öğrencinin raporunu (otomatik metinle) gönderir. Branş öğretmeni veli raporlarını
+// görmez; sınıf ve denemeye göre kendi değerlendirme raporlarını açar ve PDF indirir. Test sonunda gönderilen rapor silinir.
 import { test, expect } from '@playwright/test'
 import { DEMO, ELIF, login, logout, openStudent, service , satirRaporu } from './helpers'
 
@@ -53,23 +53,28 @@ test('rehber Raporlar sayfasından toplu gönderir; branş öğretmeni yalnız o
   await expect(page.getByTestId('gelisim-dosyasi')).toBeVisible()
   await logout(page)
 
-  // Branş öğretmeni: okur, PDF indirir, düzenleyemez / gönderemez
+  // Branş öğretmeni: veli raporlarını görmez; sınıf sınıf kendi değerlendirme raporlarını açar ve PDF indirir
   await login(page, ...DEMO.matematik)
   await page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'Raporlar' }).click()
-  await expect(page.getByRole('note')).toContainText('yalnız okuma ve PDF indirme')
+  await expect(page.getByRole('note')).toContainText('yalnız sana özeldir')
   await expect(page.getByRole('button', { name: 'Denemeye göre' })).toHaveCount(0)
   await expect(page.getByTestId('rm-son-deneme')).toHaveCount(0)
+  await expect(page.getByText('Veli raporu', { exact: true })).toHaveCount(0)
+  await page.getByLabel('Sınıf', { exact: true }).selectOption('8/A')
+  await page.getByLabel('Deneme', { exact: true }).selectOption({ label: 'TG-5' })
   const ms = page.getByTestId('rm-satir').filter({ hasText: OGR })
   await expect(ms).toHaveCount(1)
+  await expect(ms).toContainText('Değerlendirme raporu')
   const dl = page.waitForEvent('download')
-  await ms.getByRole('button', { name: `${OGR} veli raporu PDF indir (TG-5)` }).click()
-  expect((await dl).suggestedFilename()).toBe('Veli-Raporu_burak-sahin_TG-5.pdf')
-  await ms.getByRole('button', { name: `${OGR} veli raporunu aç (TG-5)` }).click()
+  await ms.getByRole('button', { name: `${OGR} değerlendirme raporu PDF indir (TG-5)` }).click()
+  expect((await dl).suggestedFilename()).toBe('Degerlendirme-Raporu_burak-sahin_TG-5.pdf')
+  await expect(page.getByRole('dialog', { name: 'Rapor' })).toHaveCount(0)
+  await ms.getByRole('button', { name: `${OGR} değerlendirme raporunu aç (TG-5)` }).click()
   const dlg = page.getByRole('dialog', { name: 'Rapor' })
-  await expect(dlg.getByTestId('report-paper')).toBeVisible()
+  await expect(dlg.getByTestId('report-paper')).toContainText('Değerlendirme ayrıntıları')
+  await expect(dlg.getByTestId('report-paper')).not.toContainText('Mentör Yorumu')
   await expect(dlg.getByRole('button', { name: 'PDF indir', exact: true })).toBeVisible()
   for (const b of ['Kaydet', 'Gönder', 'Yapay zekâ ile yaz']) await expect(dlg.getByRole('button', { name: b, exact: true })).toHaveCount(0)
-  await expect(dlg.getByRole('textbox')).toHaveCount(0)
 })
 
 test('rapor penceresi: kaydırma çubuğuna basmak pencereyi kapatmaz, boşluğa basmak kapatır', async ({ page }) => {
