@@ -1,6 +1,6 @@
 // Görünüm teması: kişinin kendi seçimi; yalnız renk, yazı tipi ve köşe görünümünü değiştirir (veri, yetki ve hesaplara dokunmaz).
 // Varsayılan "Buluş Küre" temasında okulun vurgu ayarı ve cihazın açık/koyu tercihi geçerlidir; diğer temalar kendi renk setini getirir.
-// Tasarım bütünlüğü için 4 tema tutulur (2 Aralık 2026 denetimi, D4). Kaldırılan temayı seçmiş kişi en yakın temaya geçer (ESKI_TEMA).
+// Tasarım bütünlüğü için az tema tutulur (2 Aralık 2026 denetimi, D4; Sakura 4 Aralık'ta kullanıcı isteğiyle geri geldi). Kaldırılan temayı seçmiş kişi en yakın temaya geçer (ESKI_TEMA).
 export const VARSAYILAN_TEMA = 'buluskure'
 
 export interface Tema { id: string; ad: string; aciklama: string; vurgu: string; zemin: string }
@@ -9,13 +9,14 @@ export const TEMALAR: readonly Tema[] = [
   { id: 'defter', ad: 'Okul Defteri', aciklama: 'Açık, mavi', vurgu: '#2251c7', zemin: '#fbfaf6' },
   { id: 'gece', ad: 'Gece Mavisi', aciklama: 'Koyu, altın', vurgu: '#f2c46d', zemin: '#0b1226' },
   { id: 'uzay', ad: 'Uzay Üssü', aciklama: 'Koyu, yıldızlı', vurgu: '#7dd3fc', zemin: '#060818' },
+  { id: 'sakura', ad: 'Sakura', aciklama: 'Açık, pembe', vurgu: '#b0275a', zemin: '#fdf6f7' },
 ]
 
 /** Kaldırılan temalar → en yakın kalan tema (koyu → koyu, açık → açık). */
 export const ESKI_TEMA: Readonly<Record<string, string>> = {
   neon: 'gece', zaman: 'gece', noir: 'gece', grafit: 'buluskure',
   gunbatimi: 'buluskure', lavanta: 'buluskure', akademi: 'buluskure', ag: 'buluskure',
-  piksel: 'buluskure', sakura: 'buluskure', kutup: 'buluskure',
+  piksel: 'buluskure', kutup: 'buluskure',
 }
 
 export const temaGecerli = (id: string | null | undefined): string =>
@@ -30,6 +31,8 @@ const FONTLAR: Record<string, () => Promise<unknown>> = {
     import('@fontsource/source-sans-3/latin-400.css'), import('@fontsource/source-sans-3/latin-ext-400.css'), import('@fontsource/source-sans-3/latin-600.css'), import('@fontsource/source-sans-3/latin-ext-600.css')),
   uzay: () => f(import('@fontsource/exo-2/latin-400.css'), import('@fontsource/exo-2/latin-ext-400.css'), import('@fontsource/exo-2/latin-600.css'), import('@fontsource/exo-2/latin-ext-600.css'),
     import('@fontsource/exo-2/latin-800.css'), import('@fontsource/exo-2/latin-ext-800.css')),
+  sakura: () => f(import('@fontsource/shippori-mincho/latin-800.css'), import('@fontsource/shippori-mincho/latin-ext-800.css'),
+    import('@fontsource/m-plus-rounded-1c/latin-400.css'), import('@fontsource/m-plus-rounded-1c/latin-ext-400.css'), import('@fontsource/m-plus-rounded-1c/latin-700.css'), import('@fontsource/m-plus-rounded-1c/latin-ext-700.css')),
 }
 
 /** Temayı sayfaya uygular. Buluş Küre'de öznitelik kaldırılır; okulun açık/koyu ve vurgu ayarları devreye girer. */

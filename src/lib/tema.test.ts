@@ -9,11 +9,12 @@ describe('tema', () => {
     expect(temaGecerli('silinmis-tema')).toBe('buluskure')
     expect(temaGecerli('gece')).toBe('gece')
   })
-  it('4 tema kalır; kaldırılan temayı seçmiş kişi en yakın temaya geçer (koyu → koyu)', () => {
-    expect(TEMALAR.map((t) => t.id)).toEqual(['buluskure', 'defter', 'gece', 'uzay'])
+  it('5 tema var (Sakura geri geldi); kaldırılan temayı seçmiş kişi en yakın temaya geçer (koyu → koyu)', () => {
+    expect(TEMALAR.map((t) => t.id)).toEqual(['buluskure', 'defter', 'gece', 'uzay', 'sakura'])
     expect(temaGecerli('neon')).toBe('gece')
     expect(temaGecerli('noir')).toBe('gece')
-    expect(temaGecerli('sakura')).toBe('buluskure')
+    expect(temaGecerli('sakura')).toBe('sakura')
+    expect(temaGecerli('kutup')).toBe('buluskure')
     for (const hedef of Object.values(ESKI_TEMA)) expect(TEMALAR.some((t) => t.id === hedef)).toBe(true)
     for (const eski of Object.keys(ESKI_TEMA)) expect(TEMALAR.some((t) => t.id === eski)).toBe(false)
   })
