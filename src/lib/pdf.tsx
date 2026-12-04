@@ -518,7 +518,7 @@ function OgretmenOzetSayfa({ d }: { d: PdfVeli }) {
       <View style={[OZ.kart, { backgroundColor: '#fbf8f1', borderLeftWidth: 3, borderLeftColor: C.hl }]}>
         <Maddeler list={o.oneriler} renk={C.hl} />
       </View>
-      <Text style={[s.sub, { marginTop: 10 }]}>Ayrıntılı rapor sonraki sayfada devam ediyor (veli raporundakiyle aynı).</Text>
+      <Text style={[s.sub, { marginTop: 10 }]}>Sonraki sayfada genel değerlendirme, öneriler ve çalışma hedefleri yer alıyor.</Text>
       <View style={s.foot} fixed>
         <Text>Öğretmen değerlendirmesi · kaydedilmez, veliye gönderilmez.</Text>
         <Text render={sayfaNo} />
