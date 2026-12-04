@@ -427,7 +427,7 @@ function ReportView({
       })),
     }
     const data: PdfVeli | PdfOgretmen = V
-      ? veliPdfVerisi({ R: R!, student: s, exam, body: vb, ayar, mod: ozMod, lastWrong })
+      ? { ...veliPdfVerisi({ R: R!, student: s, exam, body: vb, ayar, mod: ozMod, lastWrong }), ...(kendi && kendiO ? { kendi: { o: kendiO, brans: profile?.branch ?? null } } : {}) }
       : {
           ...common,
           kind: 'ogretmen',
@@ -469,7 +469,9 @@ function ReportView({
       const blob = await pdfOlustur()
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = V ? veliPdfDosyaAdi(s.full_name, exam.name) : `Ogretmen-Raporu_${fold(s.full_name).replace(/\s+/g, '-')}_${exam.name.replace(/[^\p{L}\d-]+/gu, '-')}.pdf`
+      a.download = kendi
+        ? `Degerlendirme-Raporu_${fold(s.full_name).replace(/\s+/g, '-')}_${exam.name.replace(/[^\p{L}\d-]+/gu, '-')}.pdf`
+        : V ? veliPdfDosyaAdi(s.full_name, exam.name) : `Ogretmen-Raporu_${fold(s.full_name).replace(/\s+/g, '-')}_${exam.name.replace(/[^\p{L}\d-]+/gu, '-')}.pdf`
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -577,12 +579,10 @@ function ReportView({
             Kaydet
           </button>
         )}
-        {!kendi && (
         <button className="btn sm" onClick={downloadPdf}>
           <Icon name="up" size={16} />
           PDF indir
         </button>
-        )}
         {V && !kendi && (
           <button className="btn sm" onClick={yolPdf} aria-label="Konu yol haritası PDF indir" title="Önümüzdeki iki hafta için konu çalışma sırası (tek sayfa)">
             <Icon name="flag" size={16} />

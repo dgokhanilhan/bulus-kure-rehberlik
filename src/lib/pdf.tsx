@@ -8,6 +8,7 @@ import sansSemi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.wo
 import monoMedium from '@ibm/plex-mono/fonts/complete/woff/IBMPlexMono-Medium.woff?url'
 import type { RaporOzet, YolHaritasi } from './rapor'
 import type { GelisimDosyasi } from './gelisimDosyasi'
+import type { DersSatiri, OgretmenDegerlendirme } from './ogretmenDegerlendirme'
 import { yaziTipiAilesi } from './pdfFont'
 import { KURUM } from './kurum'
 
@@ -110,6 +111,8 @@ export interface PdfVeli extends PdfCommon {
   rehber: string
   /** İlk sayfa: veliye "Bir Bakışta", öğrenciye "Öğrenci Sürümü"; tam rapor sonraki sayfadan başlar */
   ozet?: RaporOzet & { mod: 'veli' | 'ogrenci' }
+  /** Öğretmenin kendi değerlendirme raporu: ilk sayfa öğretmene özel (kaydedilmez, gönderilmez); ayrıntılar veli raporuyla aynı */
+  kendi?: { o: OgretmenDegerlendirme; brans: string | null }
 }
 export interface PdfOgretmen extends PdfCommon {
   kind: 'ogretmen'
@@ -361,12 +364,175 @@ function OzetSayfa({ d }: { d: PdfVeli }) {
   )
 }
 
+// ---------- Öğretmenin kendi değerlendirme raporu: ilk sayfa (ekrandaki OgretmenIlkSayfa ile aynı içerik) ----------
+const n2p = (v: number) => v.toFixed(2).replace('.', ',')
+const farkYazi = (v: number | null, bos = '—') => (v == null ? bos : Math.abs(v) < 0.005 ? 'aynı' : `${v > 0 ? '↑' : '↓'} ${n2p(Math.abs(v))} net`)
+const farkRenk = (v: number | null) => (v == null || Math.abs(v) < 0.005 ? C.muted : v > 0 ? C.primary : C.signal)
+const oranP = (v: number, q: number) => `${Math.round(Math.max(0, Math.min(1, v / (q || 1))) * 100)}%`
+function OgDersler({ satirlar, sinifVar }: { satirlar: DersSatiri[]; sinifVar: boolean }) {
+  const num = useNum()
+  return (
+    <View>
+      {satirlar.map((d) => (
+        <View key={d.code} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }} wrap={false}>
+          <Text style={{ width: 120, fontSize: 9.5 }}>{d.ad}</Text>
+          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: '#ece6d9', position: 'relative' }}>
+            <View style={{ width: oranP(d.net, d.q), height: 6, borderRadius: 3, backgroundColor: C.primary }} />
+            {sinifVar && d.sinifOrt != null && <View style={{ position: 'absolute', left: oranP(d.sinifOrt, d.q), top: -2, width: 1.5, height: 10, backgroundColor: C.hl }} />}
+          </View>
+          <Text style={[num, { width: 64, color: d.yon === 'yukselis' ? C.primary : d.yon === 'dusus' ? C.signal : C.ink }]}>
+            {`${n2p(d.net)}${d.yon === 'yukselis' ? ' ↑' : d.yon === 'dusus' ? ' ↓' : ''}`}
+          </Text>
+        </View>
+      ))}
+      {sinifVar && <Text style={{ fontSize: 7.5, color: C.muted, marginTop: 2 }}>Dolgu: öğrencinin neti · ince çizgi: sınıf ortalaması · ↑ ↓ önceki denemeye göre</Text>}
+    </View>
+  )
+}
+function Maddeler({ list, renk = C.primary, sirali = false }: { list: string[]; renk?: string; sirali?: boolean }) {
+  return (
+    <>
+      {list.map((x, i) => (
+        <View style={s.li} key={i} wrap={false}>
+          <Text style={{ width: 14, color: renk, fontWeight: 600 }}>{sirali ? `${i + 1}.` : '•'}</Text>
+          <Text style={{ flex: 1, fontSize: 9.5 }}>{x}</Text>
+        </View>
+      ))}
+    </>
+  )
+}
+function OgretmenOzetSayfa({ d }: { d: PdfVeli }) {
+  const { o, brans } = d.kendi!
+  const num = useNum()
+  const b = o.brans
+  const sinifVar = o.sinifOrt != null
+  const kutu = (baslik: string, deger: string, alt: string, altRenk: string, zemin: string, cizgi: string) => (
+    <View style={{ flex: 1, padding: 3 }}>
+      <View style={[OZ.kart, { backgroundColor: zemin, borderTopWidth: 2.5, borderTopColor: cizgi, marginBottom: 0, minHeight: 58 }]}>
+        <Text style={s.infoK}>{baslik.toLocaleUpperCase('tr')}</Text>
+        <Text style={[num, { fontSize: 16, fontWeight: 600, textAlign: 'left', lineHeight: 1.3, marginVertical: 2 }]}>{deger}</Text>
+        <Text style={{ fontSize: 8.5, color: altRenk }}>{alt}</Text>
+      </View>
+    </View>
+  )
+  return (
+    <Sayfa size="A4" style={s.page}>
+      <View style={s.head}>
+        <View style={s.brandRow}>
+          {d.logo !== false && <Image src={logo} style={s.logo} />}
+          <View>
+            <Text style={s.brand}>{KURUM.ad}</Text>
+            <Text style={s.sub}>Rehberlik & Mentörlük · Öğretmen değerlendirmesi</Text>
+          </View>
+        </View>
+        <View>
+          <Text style={[s.sub, { textAlign: 'right' }]}>Deneme tarihi</Text>
+          <Text style={{ fontSize: 10, fontWeight: 600, textAlign: 'right' }}>{d.date}</Text>
+        </View>
+      </View>
+      <Serit />
+      <Text style={{ fontSize: 8, fontWeight: 600, color: C.primary, letterSpacing: 0.5 }}>ÖĞRETMEN DEĞERLENDİRMESİ · YALNIZ ÖĞRETMEN İÇİNDİR</Text>
+      <Text style={OZ.h2}>{`${d.student} · ${o.deneme}`}</Text>
+      <Text style={s.sub}>{`${KURUM.ad} · ${d.className} · ${d.date}`}</Text>
+      <View style={{ flexDirection: 'row', marginTop: 8 }}>
+        <View style={[OZ.kart, { width: 150, marginRight: 14, marginBottom: 0 }]}>
+          <Text style={s.infoK}>TOPLAM NET</Text>
+          <Text style={{ fontSize: 30, fontWeight: 600, color: C.primary, lineHeight: 1.15 }}>{n2p(o.net)}</Text>
+          <Text style={{ fontSize: 8.5, color: farkRenk(o.fark) }}>{farkYazi(o.fark, 'İlk deneme')}</Text>
+          <Text style={{ fontSize: 8.5, color: C.muted }}>{`${o.denemeSayisi}. denemesi`}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.th, { marginBottom: 4 }]}>DERSLER</Text>
+          <OgDersler satirlar={o.dersler} sinifVar={sinifVar} />
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', marginHorizontal: -3, marginTop: 8 }}>
+        {kutu('Önceki deneme', o.onceki == null ? '—' : n2p(o.onceki), farkYazi(o.fark), farkRenk(o.fark), '#eef4f7', '#3d7590')}
+        {kutu('Kendi ortalaması', o.kendiOrt == null ? '—' : n2p(o.kendiOrt), farkYazi(o.kendiOrt == null ? null : o.net - o.kendiOrt, 'önceki deneme yok'), farkRenk(o.kendiOrt == null ? null : o.net - o.kendiOrt), '#edf5f1', C.primary)}
+        {sinifVar && kutu('Sınıf ortalaması', n2p(o.sinifOrt!), farkYazi(o.sinifFark), farkRenk(o.sinifFark), '#fbf8f1', C.hl)}
+        {kutu('Tekrar eden konu', b ? String(b.tekrarKonular.length) : '—', b ? 'senin dersinde' : 'branş dersi yok', C.muted, '#f4f0fa', '#7a5aa6')}
+      </View>
+      <H>Denemenin genel yorumu</H>
+      <View style={[OZ.kart, { backgroundColor: '#eef4f7', borderLeftWidth: 3, borderLeftColor: '#3d7590' }]}>
+        <Maddeler list={o.genel} renk="#3d7590" />
+      </View>
+      {b ? (
+        <>
+          <H>{`Senin dersin: ${b.ad}`}</H>
+          {b.satirlar.map((x) => (
+            <View key={x.code} style={{ flexDirection: 'row', marginHorizontal: -3, marginBottom: 4 }} wrap={false}>
+              {([['doğru', String(x.d)], ['yanlış', String(x.y)], ['boş', String(x.b)], ['net', n2p(x.net)]] as const).map(([k, v]) => (
+                <View key={k} style={{ flex: 1, padding: 3 }}>
+                  <View style={[OZ.kart, { backgroundColor: '#edf5f1', marginBottom: 0, alignItems: 'center' }]}>
+                    <Text style={[num, { fontSize: 14, fontWeight: 600, color: C.primary, textAlign: 'center' }]}>{v}</Text>
+                    <Text style={{ fontSize: 8.5, color: C.muted }}>{k}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ))}
+          {b.seri.length > 1 && (
+            <View style={{ marginTop: 4 }} wrap={false}>
+              <Text style={[s.th, { marginBottom: 3 }]}>SON DENEMELERDE BU DERSTEKİ NET</Text>
+              {b.seri.map((x, i) => (
+                <View key={i} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 3 }}>
+                  <Text style={{ width: 170, fontSize: 8.5 }}>{x.deneme}</Text>
+                  <Text style={[num, { width: 50, fontSize: 9 }]}>{x.net == null ? '—' : n2p(x.net)}</Text>
+                  <Text style={{ flex: 1, fontSize: 8, color: C.muted, marginLeft: 8 }}>{x.sinifOrt == null ? '' : `sınıf ortalaması ${n2p(x.sinifOrt)}`}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          <Text style={[s.th, { marginTop: 6, marginBottom: 3 }]} minPresenceAhead={40}>AYRINTILI DEĞERLENDİRME</Text>
+          <Maddeler list={b.yorumlar} />
+          {b.tekrarKonular.length > 0 && (
+            <>
+              <H>Tekrar eden konular</H>
+              <Maddeler list={b.tekrarKonular.map((k) => `${k.konu} · ${k.denemeler.length} denemede`)} renk={C.signal} />
+            </>
+          )}
+          {b.yanlisKonular.length > 0 && (
+            <>
+              <H>Bu denemede yanlış yaptığı konular</H>
+              <Text style={{ fontSize: 9.5 }}>{b.yanlisKonular.join(' · ')}</Text>
+            </>
+          )}
+          {b.konuNotu && <Text style={{ fontSize: 9, color: C.muted, marginTop: 3 }}>{b.konuNotu}</Text>}
+          {b.oneriler.length > 0 && (
+            <>
+              <H>Derste neler yapılabilir?</H>
+              <Maddeler list={b.oneriler} sirali />
+            </>
+          )}
+        </>
+      ) : (
+        brans &&
+        o.bransNotu && (
+          <>
+            <H>Branş dersi</H>
+            <Text style={{ fontSize: 9.5 }}>{o.bransNotu}</Text>
+          </>
+        )
+      )}
+      <H>Öğretmene öneriler</H>
+      <View style={[OZ.kart, { backgroundColor: '#fbf8f1', borderLeftWidth: 3, borderLeftColor: C.hl }]}>
+        <Maddeler list={o.oneriler} renk={C.hl} />
+      </View>
+      <Text style={[s.sub, { marginTop: 10 }]}>Ayrıntılı rapor sonraki sayfada devam ediyor (veli raporundakiyle aynı).</Text>
+      <View style={s.foot} fixed>
+        <Text>Öğretmen değerlendirmesi · kaydedilmez, veliye gönderilmez.</Text>
+        <Text render={sayfaNo} />
+      </View>
+    </Sayfa>
+  )
+}
+
 function Report(d: PdfVeli | PdfOgretmen) {
   const V = d.kind === 'veli'
   const baslik = d.baslik || (V ? 'Veli Gelişim Raporu' : 'Öğretmen Bilgilendirme Raporu')
   return (
     <Document title={`${baslik} · ${d.student} · ${d.exam}`} author={KURUM.ad} language="tr">
-      {V && d.ozet && <OzetSayfa d={d} />}
+      {V && d.kendi ? <OgretmenOzetSayfa d={d} /> : V && d.ozet && <OzetSayfa d={d} />}
       <Sayfa size="A4" style={s.page}>
         <View style={s.head}>
           <View style={s.brandRow}>
