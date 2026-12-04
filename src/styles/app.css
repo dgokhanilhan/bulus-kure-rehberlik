@@ -1967,3 +1967,23 @@ tr.sinif-ayirici th{background:var(--paper);font-size:13px;font-weight:700;color
 /* Küçük dokunma hedefleri (S52): onay kutuları büyür; metin içi e-posta bağlantısının dokunma alanı satırı itmeden genişler */
 input[type="checkbox"]:not([role="switch"]){width:20px;height:20px;flex-shrink:0;accent-color:var(--primary);cursor:pointer}
 p a[href^="mailto:"]{display:inline-block;padding-block:12px;margin-block:-12px}
+
+/* Öğretmenin kendi değerlendirme raporu (öğrenci › Raporlar) */
+.kendi-rapor{padding:18px 20px;display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end;margin-bottom:14px}
+.kendi-rapor-eylem{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;flex:1 1 300px;justify-content:flex-end}
+.kendi-rapor-eylem select{min-height:44px;max-width:100%}
+.kendi-rapor-eylem .field{flex:1 1 200px}
+.paper.ogr-ilk{margin-bottom:18px}
+.ogr-ilk-ad{font-family:var(--font-display);font-size:22px;margin:14px 0 10px;color:#1b2a2f}
+.ogr-ilk-ad span{font-size:15px;color:#56636a;font-weight:500}
+.ogr-ilk-kutular{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:8px}
+.ogr-ilk-kutular>div{border:1px solid #dfe5e3;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.ogr-ilk-kutular span{font-size:12px;color:#56636a}
+.ogr-ilk-kutular b{font-size:20px;color:#1b2a2f}
+.ogr-ilk-kutular small{font-size:12px;color:#56636a}
+.ogr-ilk-not{font-size:12px;color:#56636a;margin:6px 0}
+.ogr-ilk-liste{margin:4px 0 8px;padding-left:20px;line-height:1.55}
+.ogr-ilk-liste li{margin-bottom:3px}
+.ogr-ilk h4{font-size:14px;margin:12px 0 4px;color:#1b2a2f}
+.ogr-ilk table{width:100%}
+@media (max-width:640px){.ogr-ilk .sec{overflow-x:auto}}
