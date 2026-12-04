@@ -105,3 +105,26 @@ export async function uniteEslemeKaydet(schoolId: string, learningOutcomeId: str
     : await supabase.from('unite_esleme').delete().eq('learning_outcome_id', learningOutcomeId)
   if (r.error) throw new Error(r.error.message)
 }
+
+/** Seçilen Cumartesi programda dolu olan saatler (öğretmen ve öğrenci); öneride bu saatlerden kaçılır. */
+export function useGunDoluluk(tarih: string | null) {
+  return useQuery({
+    queryKey: ['akilli-etut', 'doluluk', tarih],
+    enabled: !!tarih,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('etut_hucreler')
+        .select('ders, teacher_id, etut_gunler!inner(tarih), etut_ogrenciler(student_id)')
+        .eq('etut_gunler.tarih', tarih!)
+      if (error) throw new Error(error.message)
+      const ogretmen = new Map<string, Set<number>>()
+      const ogrenci = new Map<string, Set<number>>()
+      const ekle = (m: Map<string, Set<number>>, k: string, h: number) => m.set(k, (m.get(k) ?? new Set()).add(h))
+      for (const r of (data ?? []) as unknown as { ders: number; teacher_id: string | null; etut_ogrenciler: { student_id: string }[] | null }[]) {
+        if (r.teacher_id) ekle(ogretmen, r.teacher_id, r.ders)
+        for (const o of r.etut_ogrenciler ?? []) ekle(ogrenci, o.student_id, r.ders)
+      }
+      return { ogretmen, ogrenci }
+    },
+  })
+}

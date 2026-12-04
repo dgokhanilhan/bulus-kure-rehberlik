@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Dataset, Question, Result } from './analiz'
-import { VARSAYILAN_AYAR, etkiHesapla, grupOner, ihtiyacTablosu, ogrenciCumlesi, type AkilliAyar } from './akilliEtut'
+import { VARSAYILAN_AYAR, cakismaCoz, etkiHesapla, grupOner, ihtiyacTablosu, ogrenciCumlesi, saatAta, type AkilliAyar, type PlanGrup } from './akilliEtut'
 
 // Durum biçimi: büyük harf doğru, küçük harf yanlış, '_' boş, '*' okunamadı
 const soru = (exam: string, subject: string, q_no: number, kod: string | null, match: Question['match'] = 'code_exact'): Question => ({
@@ -157,5 +157,50 @@ describe('Akıllı Etüt etki takibi', () => {
     const [e] = etkiHesapla([g], sonra)
     expect(e).toMatchObject({ once: 1, olculen: 2, karsiOnce: 1, karsiSonra: 1, karsiOlculen: 1, ilkIsaret: true })
     expect(e!.sonra).toBeCloseTo(0.25, 5)
+  })
+})
+
+describe('saatAta / cakismaCoz', () => {
+  const g = (id: string, ogr: string[], teacher: string | null = null, once = 0.6): PlanGrup => ({
+    id, ad: id, ders: 'MAT', ders_kodu: 'MAT', unite: id, uniteler: [id], karma: false, teacher_id: teacher, ders_saati: null, salon: '', isinma_soru: 0,
+    ogrenciler: ogr.map((x) => ({ id: x, kaynak: 'oneri' as const, once })), yedek: [], karsi: [], neden: '',
+  })
+  const cakisma = (gs: PlanGrup[]) => {
+    let n = 0
+    for (let i = 0; i < gs.length; i++)
+      for (let j = i + 1; j < gs.length; j++) {
+        if (gs[i]!.ders_saati !== gs[j]!.ders_saati) continue
+        if (gs[i]!.teacher_id && gs[i]!.teacher_id === gs[j]!.teacher_id) n += 100
+        n += gs[j]!.ogrenciler.filter((o) => gs[i]!.ogrenciler.some((x) => x.id === o.id)).length
+      }
+    return n
+  }
+
+  it('ortak öğrencisi ve öğretmeni olan grupları farklı saatlere koyar', () => {
+    const gs = [g('A', ['1', '2', '3'], 't1'), g('B', ['3', '4'], 't1'), g('C', ['1', '5'], 't2'), g('D', ['2', '4', '5'], 't3'), g('E', ['6'], 't1')]
+    const r = saatAta(gs, 5)
+    expect(r.every((x) => x.ders_saati! >= 1 && x.ders_saati! <= 5)).toBe(true)
+    expect(cakisma(r)).toBe(0)
+    expect(gs[0]!.ders_saati).toBeNull() // girdi değişmez
+  })
+
+  it('kaçınılmaz çakışmada en az çakışmayı seçer; programdaki dolu saatlerden kaçar', () => {
+    // 3 grup hepsi aynı öğrenciyi paylaşıyor, 2 saat var → en az 1 çakışma kaçınılmaz
+    const r = saatAta([g('A', ['1']), g('B', ['1']), g('C', ['1'])], 2)
+    expect(cakisma(r)).toBe(1)
+    const d = saatAta([g('A', ['1'], 't1')], 3, { ogretmen: new Map([['t1', new Set([1, 2])]]) })
+    expect(d[0]!.ders_saati).toBe(3)
+  })
+
+  it('çakışan öğrenci ihtiyacı yüksek grupta kalır, diğerinde yedeğe geçer; elle eklenen yerinden oynamaz', () => {
+    const a = { ...g('A', ['1', '2'], null, 0.75), ders_saati: 5 }
+    const b = { ...g('B', ['1'], null, 0.9), ders_saati: 5 }
+    const { gruplar, kararlar } = cakismaCoz([a, b])
+    expect(gruplar.find((x) => x.id === 'B')!.ogrenciler.map((o) => o.id)).toEqual(['1'])
+    expect(gruplar.find((x) => x.id === 'A')!.ogrenciler.map((o) => o.id)).toEqual(['2'])
+    expect(gruplar.find((x) => x.id === 'A')!.yedek.map((o) => o.id)).toEqual(['1'])
+    expect(kararlar).toEqual([{ sid: '1', saat: 5, kalan: 'B', kalanIhtiyac: 0.9, cikan: [{ grup: 'A', ihtiyac: 0.75 }] }])
+    const elle = { ...a, ogrenciler: [{ id: '1', kaynak: 'elle' as const, once: 0.1 }] }
+    expect(cakismaCoz([elle, b]).gruplar.find((x) => x.id === 'A')!.ogrenciler).toHaveLength(1)
   })
 })
