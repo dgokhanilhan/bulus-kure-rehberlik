@@ -410,7 +410,7 @@ function OgretmenOzetSayfa({ d }: { d: PdfVeli }) {
     <View style={{ flex: 1, padding: 3 }}>
       <View style={[OZ.kart, { backgroundColor: zemin, borderTopWidth: 2.5, borderTopColor: cizgi, marginBottom: 0, minHeight: 58 }]}>
         <Text style={s.infoK}>{baslik.toLocaleUpperCase('tr')}</Text>
-        <Text style={[num, { fontSize: 16, fontWeight: 600, textAlign: 'left' }]}>{deger}</Text>
+        <Text style={[num, { fontSize: 16, fontWeight: 600, textAlign: 'left', lineHeight: 1.3, marginVertical: 2 }]}>{deger}</Text>
         <Text style={{ fontSize: 8.5, color: altRenk }}>{alt}</Text>
       </View>
     </View>
@@ -483,7 +483,7 @@ function OgretmenOzetSayfa({ d }: { d: PdfVeli }) {
               ))}
             </View>
           )}
-          <Text style={[s.th, { marginTop: 6, marginBottom: 3 }]}>AYRINTILI DEĞERLENDİRME</Text>
+          <Text style={[s.th, { marginTop: 6, marginBottom: 3 }]} minPresenceAhead={40}>AYRINTILI DEĞERLENDİRME</Text>
           <Maddeler list={b.yorumlar} />
           {b.tekrarKonular.length > 0 && (
             <>
