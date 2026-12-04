@@ -74,12 +74,16 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number][0]
 
-// 12 sekme 4 grupta (tasarım dalgası 4, E1). Adres değişmez: ?sekme=konular → Akademik › Konular (eski bağlantılar çalışır).
+// Üst sekmeler: Genel bakış, Denemeler, Konular, Hedef, Takip, Devam ve kayıtlar, Raporlar. Tek sekmeli grupta alt sekme
+// çubuğu çıkmaz. Adres değişmez: ?sekme=konular, ?sekme=raporlar (eski bağlantılar çalışır).
 const GRUPLAR: readonly { id: string; ad: string; sekmeler: readonly Tab[] }[] = [
   { id: 'genel', ad: 'Genel bakış', sekmeler: ['gelisim'] },
-  { id: 'akademik', ad: 'Akademik', sekmeler: ['denemeler', 'konular', 'hedef'] },
+  { id: 'denemeler', ad: 'Denemeler', sekmeler: ['denemeler'] },
+  { id: 'konular', ad: 'Konular', sekmeler: ['konular'] },
+  { id: 'hedef', ad: 'Hedef', sekmeler: ['hedef'] },
   { id: 'takip', ad: 'Takip', sekmeler: ['gorevler', 'gorusmeler', 'notlar', 'etut'] },
-  { id: 'kayitlar', ad: 'Devam ve kayıtlar', sekmeler: ['devamsizlik', 'gunluk-kontrol', 'raporlar', 'kvkk'] },
+  { id: 'kayitlar', ad: 'Devam ve kayıtlar', sekmeler: ['devamsizlik', 'gunluk-kontrol', 'kvkk'] },
+  { id: 'raporlar', ad: 'Raporlar', sekmeler: ['raporlar'] },
 ]
 const TAB_AD = Object.fromEntries(TABS) as Record<Tab, string>
 
@@ -299,7 +303,6 @@ export default function OgrenciPage() {
       {(() => {
         const gorunur = (id: Tab) =>
           (id !== 'devamsizlik' || mods.yoklama) &&
-          (id !== 'raporlar' || F || ayar.bool('ogretmen.rapor_gorme')) &&
           (id !== 'hedef' || [8, 11, 12].includes(sGrade ?? 0)) &&
           (id !== 'etut' || mods.etut) &&
           (id !== 'kvkk' || role === 'admin')
@@ -653,7 +656,8 @@ export default function OgrenciPage() {
       {tab === 'raporlar' && (
         <>
           {F && <GelisimDosyasiKart ds={ds} s={s} />}
-          <ReportsTab sid={s.id} examName={(eid) => ds.exams.find((e) => e.id === eid)?.name ?? ''} />
+          <KendiRaporOlustur sid={s.id} denemeler={ex.map((x) => x.exam)} onOlustur={(eid) => openReport({ kendi: true, sid: s.id, eid })} />
+          {(F || ayar.bool('ogretmen.rapor_gorme')) && <ReportsTab sid={s.id} F={F} examName={(eid) => ds.exams.find((e) => e.id === eid)?.name ?? ''} />}
         </>
       )}
 
@@ -837,11 +841,17 @@ function NotesTab({ sid, F }: { sid: string; F: boolean }) {
   )
 }
 
-function ReportsTab({ sid, examName }: { sid: string; examName: (eid: string) => string }) {
+function ReportsTab({ sid, F, examName }: { sid: string; F: boolean; examName: (eid: string) => string }) {
   const q = useReports(sid)
   const people = usePeople()
   const openReport = useOpenReport()
-  if (!q.data?.length) return <div className="empty a">Bu öğrenci için rapor yok.</div>
+  // Branş öğretmeni veli raporlarını yalnız gönderildikten sonra görür (taslaklar rehber ve yönetimde kalır, 0106)
+  if (!q.data?.length)
+    return (
+      <div className="empty a">
+        {F ? 'Bu öğrenci için rapor yok.' : 'Bu öğrenci için veliye gönderilmiş rapor yok. Taslaklar yalnız rehber öğretmen ve yönetimde görünür.'}
+      </div>
+    )
   return (
     <section className="card a" style={{ ['--d' as string]: 3, overflow: 'hidden' }}>
       {q.data.map((x) => {
@@ -865,6 +875,46 @@ function ReportsTab({ sid, examName }: { sid: string; examName: (eid: string) =>
           </button>
         )
       })}
+    </section>
+  )
+}
+
+/** Öğretmenin kendi değerlendirme raporu: deneme seçilir, rapor ekranı açılır. Kaydedilmez, gönderilmez (veli/öğrenci raporlarından ayrı). */
+function KendiRaporOlustur({ sid, denemeler, onOlustur }: { sid: string; denemeler: { id: string; name: string; exam_date: string }[]; onOlustur: (eid: string) => void }) {
+  const sirali = denemeler.slice().reverse()
+  const [eid, setEid] = useState(sirali[0]?.id ?? '')
+  const secili = sirali.some((e) => e.id === eid) ? eid : (sirali[0]?.id ?? '')
+  return (
+    <section className="card kendi-rapor a" style={{ ['--d' as string]: 3 }} data-testid="kendi-rapor" aria-labelledby={`kr-${sid}`}>
+      <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+        <h2 className="sec" id={`kr-${sid}`} style={{ margin: 0 }}>
+          Değerlendirme raporu
+        </h2>
+        <p className="m" style={{ margin: '4px 0 0', fontSize: 13.5 }}>
+          İlk sayfa sana özel: denemenin genel yorumu, sınıf ortalamasıyla kıyas ve branşına göre ayrıntılar. Arkasında veli raporundaki ayrıntılar var.
+          Kaydedilmez, kimseye gönderilmez.
+        </p>
+      </div>
+      {sirali.length ? (
+        <div className="kendi-rapor-eylem">
+          <label className="field" style={{ margin: 0, minWidth: 0 }}>
+            <span className="label">Deneme</span>
+            <select value={secili} onChange={(e) => setEid(e.target.value)}>
+              {sirali.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} · {trD(e.exam_date)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn pri" onClick={() => secili && onOlustur(secili)} disabled={!secili}>
+            <Icon name="doc" size={18} />
+            Rapor oluştur
+          </button>
+        </div>
+      ) : (
+        <span className="m">Henüz deneme yok; ilk denemeden sonra rapor oluşturabilirsin.</span>
+      )}
     </section>
   )
 }

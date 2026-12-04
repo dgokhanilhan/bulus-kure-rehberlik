@@ -103,11 +103,11 @@ export async function openStudent(page: Page, sid: string, tab?: string) {
   await expect(page.getByRole('tablist', { name: 'Öğrenci dosyası' })).toBeVisible()
 }
 
-// Öğrenci dosyası sekmeleri 4 grupta (Genel bakış · Akademik · Takip · Devam ve kayıtlar): önce grup, sonra alt sekme.
+// Öğrenci dosyası üst sekmeleri: Genel bakış · Denemeler · Konular · Hedef · Takip · Devam ve kayıtlar · Raporlar; çok sekmeli grupta alt sekme.
 const OGR_GRUP: Record<string, string> = {
-  'Gelişim': 'Genel bakış', Denemeler: 'Akademik', Konular: 'Akademik', Hedef: 'Akademik',
+  'Gelişim': 'Genel bakış', Denemeler: 'Denemeler', Konular: 'Konular', Hedef: 'Hedef',
   'Görevler': 'Takip', 'Görüşmeler': 'Takip', Notlar: 'Takip', 'Etüt': 'Takip',
-  'Devamsızlık': 'Devam ve kayıtlar', 'Günlük kontrol': 'Devam ve kayıtlar', Raporlar: 'Devam ve kayıtlar', KVKK: 'Devam ve kayıtlar',
+  'Devamsızlık': 'Devam ve kayıtlar', 'Günlük kontrol': 'Devam ve kayıtlar', KVKK: 'Devam ve kayıtlar', Raporlar: 'Raporlar',
 }
 export async function ogrenciSekme(page: Page, ad: string) {
   const g = OGR_GRUP[ad]!

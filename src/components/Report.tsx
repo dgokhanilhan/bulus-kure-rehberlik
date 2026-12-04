@@ -34,8 +34,13 @@ import okulLogo from '@/assets/okul-logo.jpg'
 import { useToast } from './Toast'
 import type { PdfOgretmen, PdfVeli } from '@/lib/pdf'
 import { KURUM } from '@/lib/kurum'
+import { OgretmenIlkSayfa } from './OgretmenIlkSayfa'
+import { ogretmenDegerlendirme } from '@/lib/ogretmenDegerlendirme'
+import { bransDersleri } from '@/lib/denemeSecimi'
 
-type Target = { id: string } | { type: 'veli' | 'ogretmen'; sid: string; eid: string }
+// kendi: öğretmenin kendi değerlendirme raporu (ilk sayfa öğretmene özel, ayrıntılar veli raporuyla aynı). Veritabanına
+// yazılmaz, rehberin veli/öğrenci raporlarıyla karışmaz, gönderilemez.
+type Target = { id: string } | { type: 'veli' | 'ogretmen'; sid: string; eid: string } | { kendi: true; sid: string; eid: string }
 const Ctx = createContext<(t: Target) => void>(() => {})
 export const useOpenReport = () => useContext(Ctx)
 
@@ -65,11 +70,13 @@ interface Row {
 }
 
 function ReportLoader({ target, onClose }: { target: Target; onClose: () => void }) {
+  const kendi = 'kendi' in target
   const q = useQuery({
     queryKey: ['report', target],
+    enabled: !kendi,
     queryFn: async () => {
       let r = supabase.from('reports_view').select('*')
-      r = 'id' in target ? r.eq('id', target.id) : r.eq('type', target.type).eq('student_id', target.sid).eq('exam_id', target.eid)
+      r = 'id' in target ? r.eq('id', target.id) : r.eq('type', 'type' in target ? target.type : 'veli').eq('student_id', target.sid).eq('exam_id', target.eid)
       const { data, error } = await r.maybeSingle()
       if (error) throw error
       return data as Row | null
@@ -94,22 +101,31 @@ function ReportLoader({ target, onClose }: { target: Target; onClose: () => void
     }
   }, [onClose])
   const row = q.data
-  const type = row?.type ?? ('type' in target ? target.type : null)
+  const type = row?.type ?? ('type' in target ? target.type : kendi ? 'veli' : null)
   const sid = row?.student_id ?? ('sid' in target ? target.sid : null)
   const eid = row?.exam_id ?? ('eid' in target ? target.eid : null)
   const s = students.data?.find((x) => x.id === sid)
-  const ready = !q.isLoading && ds.data && s && type && eid
+  const ready = (kendi || !q.isLoading) && ds.data && s && type && eid
   return createPortal(
     <div className="rwrap" role="dialog" aria-modal="true" aria-label="Rapor" onMouseDown={(e) => e.target === e.currentTarget && e.clientX < e.currentTarget.clientWidth && onClose()}>
       {!ready ? (
         <div className="rbar">
-          <b>{q.isLoading || ds.isLoading || students.isLoading ? 'Rapor yükleniyor…' : 'Rapor bulunamadı.'}</b>
+          <b>{(!kendi && q.isLoading) || ds.isLoading || students.isLoading ? 'Rapor yükleniyor…' : 'Rapor bulunamadı.'}</b>
           <button className="btn sm" onClick={onClose} aria-label="Kapat">
             <Icon name="x" size={16} stroke={2.4} />
           </button>
         </div>
       ) : (
-        <ReportView key={`${type}${sid}${eid}`} type={type} student={s} eid={eid} ds={ds.data!} row={row ?? null} onClose={onClose} />
+        <ReportView
+          key={`${kendi ? 'kendi' : type}${sid}${eid}`}
+          type={type}
+          student={s}
+          eid={eid}
+          ds={ds.data!}
+          row={kendi ? null : (row ?? null)}
+          kendi={kendi}
+          onClose={onClose}
+        />
       )}
     </div>,
     document.body,
@@ -122,6 +138,7 @@ function ReportView({
   eid,
   ds,
   row,
+  kendi = false,
   onClose,
 }: {
   type: 'veli' | 'ogretmen'
@@ -129,15 +146,23 @@ function ReportView({
   eid: string
   ds: Dataset
   row: Row | null
+  kendi?: boolean
   onClose: () => void
 }) {
   const { role, profile } = useAuth()
   const toast = useToast()
   const refresh = useRefresh()
   const ayar = useAyar()
-  const E = isFullAccess(role!)
+  // Öğretmenin kendi raporunda kimse düzenlemez/kaydetmez/göndermez (tam yetkili açsa da)
+  const E = !kendi && isFullAccess(role!)
   const V = type === 'veli'
   const R = useMemo(() => reportData(ds, s.id, eid), [ds, s.id, eid])
+  const allStudents = useStudents()
+  const kendiO = useMemo(() => {
+    if (!kendi || !R) return null
+    const sinif = s.class_id ? (allStudents.data ?? []).filter((x) => x.class_id === s.class_id).map((x) => x.id) : []
+    return ogretmenDegerlendirme(ds, R, sinif.length ? sinif : [s.id], bransDersleri(ds.subjects, profile?.branch), profile?.branch)
+  }, [kendi, R, ds, s.id, s.class_id, allStudents.data, profile?.branch])
   const exam = ds.exams.find((e) => e.id === eid)!
   const [body, setBody] = useState<VeliBody | OgretmenBody>(() => {
     if (row)
@@ -519,7 +544,7 @@ function ReportView({
         <div className="rbar-ust">
           <div className="rbar-baslik">
             <span className="rbar-tur">
-              {V ? 'Veli raporu' : 'Öğretmen raporu'}
+              {kendi ? 'Değerlendirme raporu · yalnız sen görürsün' : V ? 'Veli raporu' : 'Öğretmen raporu'}
               {row?.status === 'sent' && E && <span className="chip up">Gönderildi</span>}
             </span>
             <b title={`${s.full_name} · ${exam.name}`}>{s.full_name}</b>
@@ -552,11 +577,13 @@ function ReportView({
             Kaydet
           </button>
         )}
+        {!kendi && (
         <button className="btn sm" onClick={downloadPdf}>
           <Icon name="up" size={16} />
           PDF indir
         </button>
-        {V && (
+        )}
+        {V && !kendi && (
           <button className="btn sm" onClick={yolPdf} aria-label="Konu yol haritası PDF indir" title="Önümüzdeki iki hafta için konu çalışma sırası (tek sayfa)">
             <Icon name="flag" size={16} />
             Yol haritası
@@ -675,14 +702,19 @@ function ReportView({
           </button>
         </div>
       )}
-      {V && <RaporOzetKagidi o={raporOzet(R, vb)} mod={ozMod} ad={s.full_name} deneme={exam.name} tarih={trDY(exam.exam_date)} mentor={vb.mentor} />}
+      {kendi && kendiO && (
+        <OgretmenIlkSayfa o={kendiO} ad={s.full_name} sinif={s.class_name} tarih={trDY(exam.exam_date)} brans={profile?.branch ?? null} />
+      )}
+      {V && !kendi && <RaporOzetKagidi o={raporOzet(R, vb)} mod={ozMod} ad={s.full_name} deneme={exam.name} tarih={trDY(exam.exam_date)} mentor={vb.mentor} />}
       <article className={`paper${ai === 'run' ? ' ai-yaz' : ''}`} data-testid="report-paper">
         <div className="rh">
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             <img src={okulLogo} alt={`${KURUM.ad} logosu`} width={44} height={44} style={{ borderRadius: '50%' }} />
             <div>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 21, fontWeight: 600, lineHeight: 1.2 }}>{KURUM.ad}</div>
-              <div style={{ color: '#56636a', fontSize: 13 }}>Rehberlik &amp; Mentörlük · {V ? ayar.text('rapor.veli_baslik') : ayar.text('rapor.ogretmen_baslik')}</div>
+              <div style={{ color: '#56636a', fontSize: 13 }}>
+                Rehberlik &amp; Mentörlük · {kendi ? 'Ayrıntılar (veli raporundakiyle aynı)' : V ? ayar.text('rapor.veli_baslik') : ayar.text('rapor.ogretmen_baslik')}
+              </div>
             </div>
           </div>
           <div style={{ textAlign: 'right', fontSize: 12.5, color: '#56636a' }}>
