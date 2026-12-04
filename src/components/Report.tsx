@@ -39,8 +39,8 @@ import { ogretmenDegerlendirme } from '@/lib/ogretmenDegerlendirme'
 import { bransDersleri } from '@/lib/denemeSecimi'
 
 // kendi: öğretmenin kendi değerlendirme raporu (ilk sayfa öğretmene özel, ayrıntılar veli raporuyla aynı). Veritabanına
-// yazılmaz, rehberin veli/öğrenci raporlarıyla karışmaz, gönderilemez.
-type Target = { id: string } | { type: 'veli' | 'ogretmen'; sid: string; eid: string } | { kendi: true; sid: string; eid: string }
+// yazılmaz, rehberin veli/öğrenci raporlarıyla karışmaz, gönderilemez. pdf: açmadan PDF indirir (Raporlar listesindeki PDF düğmesi).
+type Target = { id: string } | { type: 'veli' | 'ogretmen'; sid: string; eid: string } | { kendi: true; sid: string; eid: string; pdf?: boolean }
 const Ctx = createContext<(t: Target) => void>(() => {})
 export const useOpenReport = () => useContext(Ctx)
 
@@ -124,6 +124,7 @@ function ReportLoader({ target, onClose }: { target: Target; onClose: () => void
           ds={ds.data!}
           row={kendi ? null : (row ?? null)}
           kendi={kendi}
+          otoPdf={'kendi' in target && !!target.pdf}
           onClose={onClose}
         />
       )}
@@ -139,6 +140,7 @@ function ReportView({
   ds,
   row,
   kendi = false,
+  otoPdf = false,
   onClose,
 }: {
   type: 'veli' | 'ogretmen'
@@ -147,6 +149,7 @@ function ReportView({
   ds: Dataset
   row: Row | null
   kendi?: boolean
+  otoPdf?: boolean
   onClose: () => void
 }) {
   const { role, profile } = useAuth()
@@ -427,7 +430,7 @@ function ReportView({
       })),
     }
     const data: PdfVeli | PdfOgretmen = V
-      ? { ...veliPdfVerisi({ R: R!, student: s, exam, body: vb, ayar, mod: ozMod, lastWrong }), ...(kendi && kendiO ? { kendi: { o: kendiO, brans: profile?.branch ?? null } } : {}) }
+      ? { ...veliPdfVerisi({ R: R!, student: s, exam, body: vb, ayar, mod: ozMod, lastWrong }), ...(kendi && kendiO ? { kendi: { o: kendiO, brans: profile?.branch ?? null }, baslik: 'Öğretmen değerlendirmesi · ayrıntılar' } : {}) }
       : {
           ...common,
           kind: 'ogretmen',
@@ -462,6 +465,14 @@ function ReportView({
         }
     return reportPdfBlob(data)
   }
+
+  // Raporlar listesindeki PDF düğmesi: rapor açılınca PDF'i bir kez indirir ve pencereyi kapatır
+  const otoBasladi = useRef(false)
+  useEffect(() => {
+    if (!otoPdf || otoBasladi.current || !kendiO) return
+    otoBasladi.current = true
+    void downloadPdf().finally(onClose)
+  }, [otoPdf, kendiO])
 
   async function downloadPdf() {
     toast('PDF hazırlanıyor…', 'doc')
@@ -713,7 +724,7 @@ function ReportView({
             <div>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 21, fontWeight: 600, lineHeight: 1.2 }}>{KURUM.ad}</div>
               <div style={{ color: '#56636a', fontSize: 13 }}>
-                Rehberlik &amp; Mentörlük · {kendi ? 'Ayrıntılar (veli raporundakiyle aynı)' : V ? ayar.text('rapor.veli_baslik') : ayar.text('rapor.ogretmen_baslik')}
+                Rehberlik &amp; Mentörlük · {kendi ? 'Değerlendirme ayrıntıları' : V ? ayar.text('rapor.veli_baslik') : ayar.text('rapor.ogretmen_baslik')}
               </div>
             </div>
           </div>
@@ -725,14 +736,16 @@ function ReportView({
             </b>
           </div>
         </div>
-        <div className="info">
-          {info.map(([k, v]) => (
-            <div key={k}>
-              <span>{k}</span>
-              <b>{v}</b>
-            </div>
-          ))}
-        </div>
+        {!kendi && (
+          <div className="info">
+            {info.map(([k, v]) => (
+              <div key={k}>
+                <span>{k}</span>
+                <b>{v}</b>
+              </div>
+            ))}
+          </div>
+        )}
         {!V && (
           <div className="sec">
             <h3>Net gelişimi</h3>
@@ -772,7 +785,7 @@ function ReportView({
             </table>
           </div>
         )}
-        <div className="sec">
+        {!kendi && <div className="sec">
           <h3>Ders Performansı</h3>
           <table>
             <thead>
@@ -803,7 +816,7 @@ function ReportView({
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
         {!V && (
           <>
             {(['official', 'pdf'] as const).map((source) => {
@@ -920,11 +933,13 @@ function ReportView({
                 </ol>
               )}
             </div>
-            <div className="sec">
-              <h3>Mentör Yorumu</h3>
-              {tx('mentor', 3, 'Mentör yorumu')}
-            </div>
-            {(E || vb.rehber) && (
+            {!kendi && (
+              <div className="sec">
+                <h3>Mentör Yorumu</h3>
+                {tx('mentor', 3, 'Mentör yorumu')}
+              </div>
+            )}
+            {!kendi && (E || vb.rehber) && (
               <div className="sec">
                 <h3>Rehber Öğretmen Yorumu</h3>
                 {tx('rehber', 3, 'Rehber öğretmen yorumu', 'Rehber öğretmen gözlemi (boş bırakılırsa raporda yer almaz)')}

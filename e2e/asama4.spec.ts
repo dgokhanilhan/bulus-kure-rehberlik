@@ -59,25 +59,17 @@ test.describe.serial('§6 Raporlar', () => {
     }
   })
 
-  test('6.3 öğretmen raporu → tüm öğretmenler → matematik öğretmeni zilden açar', async ({ page }) => {
+  test('6.3 öğretmen raporu artık öğretmenin kendi değerlendirme raporu: kaydedilmez, gönderilmez', async ({ page }) => {
     await login(page, ...DEMO.rehber)
     await openStudent(page, ELIF, 'denemeler')
     await satirRaporu(page.getByRole('row').filter({ hasText: 'TG-5' }), 'Öğretmen raporu')
-    await expect(page.getByTestId('report-paper')).toContainText('Öğretmen Bilgilendirme Raporu')
-    await expect(page.getByTestId('report-paper')).not.toContainText('Rehberlik görüşmesi: aile içi durum') // rehber-gizli not girmez
-    await page.getByLabel('Toplantı gündemi').fill('E2E gündem: matematikte tekrar eden hatalar.')
-    await page.getByRole('button', { name: 'Gönder' }).first().click()
-    await page.getByRole('group', { name: 'Alıcılar' }).getByRole('checkbox', { name: 'Tüm öğretmenler' }).click()
-    await page.getByRole('group', { name: 'Alıcılar' }).getByRole('button', { name: 'Gönder' }).click()
-    await expect(page.getByText(/Gönderildi · \d kişi/)).toBeVisible()
-    await shot(page, '22-ogretmen-raporu', false)
-    await page.getByRole('button', { name: 'Kapat' }).click()
+    const kagit = page.getByTestId('report-paper')
+    await expect(kagit).toContainText('Değerlendirme ayrıntıları')
+    await expect(kagit).not.toContainText('Öğretmen Bilgilendirme Raporu')
+    await expect(kagit).not.toContainText('Mentör Yorumu')
+    for (const b of ['Kaydet', 'Gönder']) await expect(page.getByRole('button', { name: b, exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Kapat' }).first().click()
     await logout(page)
-
-    await login(page, ...DEMO.matematik)
-    await page.getByRole('button', { name: /^Bildirimler/ }).click()
-    await page.getByRole('dialog', { name: 'Bildirimler' }).getByText(/Selin Aksoy öğretmen raporu paylaştı: Elif Yıldız · TG-5/).click()
-    await expect(page.getByTestId('report-paper')).toContainText('E2E gündem: matematikte tekrar eden hatalar.')
   })
 
   test('6.4 PDF indir: metin seçilebilir, Türkçe karakterler doğru, özet sayfası + 1–2 sayfa rapor', async ({ page }) => {

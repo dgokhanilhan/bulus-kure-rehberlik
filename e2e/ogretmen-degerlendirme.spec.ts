@@ -41,7 +41,9 @@ test('branş öğretmeni değerlendirme raporu oluşturur: ilk sayfa ona özel, 
   await expect(ilk.getByRole('heading', { name: 'Öğretmene öneriler' })).toBeVisible()
   // Arkasında veli raporundaki ayrıntılar; veliye özel "Bir Bakışta" sayfası yok
   await expect(dlg.getByTestId('report-paper').getByRole('heading', { name: 'Genel Değerlendirme' })).toBeVisible()
-  await expect(dlg.getByTestId('report-paper').getByRole('heading', { name: 'Ders Performansı' })).toBeVisible()
+  // İkinci bölüm yalnız değerlendirme ve hedefler: öğrenci bilgisi, ders tablosu ve mentör / rehber yorumu ilk sayfada ya da hiç yok
+  await expect(dlg.getByTestId('report-paper').getByRole('heading', { name: 'Ders Performansı' })).toHaveCount(0)
+  await expect(dlg.getByTestId('report-paper').getByRole('heading', { name: 'Mentör Yorumu' })).toHaveCount(0)
   for (const name of ['Kaydet', 'Gönder', 'WhatsApp ile PDF paylaş']) await expect(dlg.getByRole('button', { name, exact: true })).toHaveCount(0)
   // PDF indir: ilk sayfa öğretmene özel, ardından veli raporundaki ayrıntılar
   const dl = page.waitForEvent('download')
@@ -54,6 +56,8 @@ test('branş öğretmeni değerlendirme raporu oluşturur: ilk sayfa ona özel, 
   expect(pages).toBeGreaterThan(1)
   for (const t of ['ÖĞRETMEN DEĞERLENDİRMESİ', 'DENEMENİN GENEL YORUMU', 'SENİN DERSİN: MATEMATİK', 'ÖĞRETMENE ÖNERİLER', 'Elif Yıldız']) expect(text, t).toContain(t)
   expect(text).not.toMatch(/OCR|confidence|code_exact|başarısız|yetersiz|Bir Bakışta/i)
+  for (const t of ['GENEL DEĞERLENDİRME', 'GÜÇLÜ YÖNLER', 'ÇALIŞMA ÖNERİLERİ']) expect(text, t).toContain(t)
+  for (const t of ['ÖĞRENCİ BİLGİLERİ', 'DERS PERFORMANSI', 'MENTÖR YORUMU', 'REHBER ÖĞRETMEN YORUMU']) expect(text, t).not.toContain(t)
   await expect(dlg.getByRole('textbox')).toHaveCount(0)
   // Teknik terim yok
   await expect(ilk).not.toContainText(/OCR|confidence|code_exact|başarısız|yetersiz/i)
