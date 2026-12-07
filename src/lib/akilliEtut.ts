@@ -475,6 +475,29 @@ export function kucukGrupKur(k: { ders: Subject; unite: string; ogrenciler: Ogre
   }
 }
 
+/**
+ * Grubu ikiye böler (aynı ünite, daha az öğrenci): en çok zorlananlar ilk grupta kalır, diğerleri yeni gruba geçer.
+ * Yeni grubun öğretmeni ve saati sayfada seçilir (boşta kalan öğretmen, mümkünse aynı saat). En az 4 öğrenci gerekir.
+ */
+export function grupBol(g: PlanGrup, varolan: PlanGrup[]): [PlanGrup, PlanGrup] | null {
+  if (g.ogrenciler.length < 4) return null
+  const sirali = [...g.ogrenciler].sort((a, b) => (b.once ?? -1) - (a.once ?? -1))
+  const yari = Math.ceil(sirali.length / 2)
+  let n = 2
+  while (varolan.some((x) => x.id === `${g.id}-${n}` || x.ad === `${g.ad}-${n}`)) n++
+  const a: PlanGrup = { ...g, ogrenciler: sirali.slice(0, yari), neden: `Bölünen grup: bu ünitede en çok zorlanan ${yari} öğrenci.` }
+  const b: PlanGrup = {
+    ...g,
+    id: `${g.id}-${n}`,
+    ad: `${g.ad}-${n}`,
+    ogrenciler: sirali.slice(yari),
+    yedek: [],
+    hucre_id: null,
+    neden: `Bölünen grup: ${g.ad} ile aynı ünite, ${sirali.length - yari} öğrenciyle.`,
+  }
+  return [a, b]
+}
+
 const OGRETMEN_CEZA = 10_000 // aynı öğretmen aynı saatte iki yerde olamaz (veritabanı da reddeder)
 
 /** Bir saat düzeninin maliyeti: öğretmen çakışması çok ağır, öğrenci çakışması öğrenci başına 1. */

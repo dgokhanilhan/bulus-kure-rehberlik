@@ -26,6 +26,7 @@ import {
   islenenCikar,
   islenenler,
   kucukGrupKur,
+  grupBol,
   sabitGrup,
   sabitPlanla,
   varsayilanKaydir,
@@ -675,6 +676,38 @@ function PlanBolumu(p: {
     else setAcikta((ks) => ks.filter((x) => x !== k))
     setDegisti(true)
   }
+  // Grubu böl: yeni yarıya en az grubu olan (boşta kalan) uygun öğretmen; öğrenciler o saatte zaten boş olduğu için
+  // önce aynı saat denenir, olmazsa öğretmenin boş olduğu en uygun saat.
+  function bol(g: PlanGrup) {
+    const mevcut = gruplar ?? []
+    const r = grupBol(g, mevcut)
+    if (!r) return toast('Bölmek için grupta en az 4 öğrenci olmalı.', 'warn')
+    const [a, yeni] = r
+    const diger = [...mevcut.filter((x) => x.id !== g.id), a]
+    const yuk = (t: string) => diger.filter((x) => x.ogrenciler.length && x.teacher_id === t).length
+    const bos = (t: string, h: number) => !dolu.ogretmen?.get(t)?.has(h) && !diger.some((y) => y.ogrenciler.length && y.teacher_id === t && y.ders_saati === h)
+    const aday = adaylar(g)
+      .filter((t) => t !== g.teacher_id)
+      .sort((x, y) => yuk(x) - yuk(y))
+    let b: PlanGrup = { ...yeni, teacher_id: null, ders_saati: g.ders_saati }
+    const ayniSaat = g.ders_saati ? aday.find((t) => bos(t, g.ders_saati!)) : undefined
+    if (ayniSaat) b = { ...b, teacher_id: ayniSaat }
+    else
+      for (const t of aday) {
+        const h = tekSaatSec({ ...yeni, teacher_id: t }, diger, saatler.length, dolu)
+        if (bos(t, h)) {
+          b = { ...yeni, teacher_id: t, ders_saati: h }
+          break
+        }
+      }
+    setGruplar(mevcut.flatMap((x) => (x.id === g.id ? [a, b] : [x])))
+    setDegisti(true)
+    const ad = ogretmenler.find((t) => t.id === b.teacher_id)?.ad
+    toast(
+      `${g.ad} ikiye bölündü: ${a.ogrenciler.length} + ${b.ogrenciler.length} öğrenci. ${ad ? `${b.ad} grubuna ${ad} yazıldı.` : `${b.ad} için boş öğretmen bulunamadı; öğretmeni sen seç.`}`,
+      ad ? 'spark' : 'warn',
+    )
+  }
   // Ders saatleri: öğretmen ve öğrenci çakışmasını en aza indirir (o Cumartesi programdaki dolu saatler dahil);
   // kaçınılmaz çakışmada öğrenci ihtiyacı yüksek grupta kalır, diğerinde yedeğe geçer (tavsiye olarak gösterilir).
   function saatleriDagit(gs: PlanGrup[]) {
@@ -902,6 +935,7 @@ function PlanBolumu(p: {
                   }}
                   onEkle={(sid) => guncelle(g.id, (x) => ({ ...x, ogrenciler: [...x.ogrenciler, { id: sid, kaynak: 'elle', once: ihtiyacOf(x.ders, x.uniteler, sid) }], yedek: x.yedek.filter((o) => o.id !== sid) }))}
                   onBirebir={(sid) => setBirebir({ sid, unite: g.unite, ders: g.ders })}
+                  onBol={() => bol(g)}
                   onSil={() => {
                     setGruplar((gs) => (gs ?? []).filter((x) => x.id !== g.id))
                     setDegisti(true)
@@ -1107,6 +1141,7 @@ function GrupKarti(p: {
   onTasi: (sid: string, hedef: string) => void
   onEkle: (sid: string) => void
   onBirebir: (sid: string) => void
+  onBol: () => void
   onSil: () => void
 }) {
   const { g } = p
@@ -1239,6 +1274,9 @@ function GrupKarti(p: {
           }}
         >
           <Icon name="plus" size={14} /> Ekle
+        </button>
+        <button className="btn sm" disabled={dolu < 4} onClick={p.onBol} title="Aynı üniteden daha az öğrencili iki grup; yeni gruba boşta kalan öğretmen yazılır">
+          <Icon name="users" size={14} /> Grubu böl
         </button>
         <button className="btn sm" onClick={p.onSil}>
           <Icon name="trash" size={14} /> Grubu kaldır
