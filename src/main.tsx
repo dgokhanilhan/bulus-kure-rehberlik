@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { parcaYenile } from '@/lib/parcaYenile'
 import { hataBildir } from '@/lib/hataKaydi'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { ToastProvider } from '@/components/Toast'
@@ -43,15 +44,15 @@ declare global {
 const RETRY = 'bk.parca-yeniden'
 // preventDefault yapılmaz: yapılırsa import boş döner ve yenileme bitene kadar sayfa "boş parça" ile çizilip çöker.
 // Hata sınırı yenileme sürerken "Yeni sürüm yükleniyor…" gösterir; bu durum hata olarak kaydedilmez.
-window.addEventListener('vite:preloadError', () => {
+// Parça önbelleği atlanarak yeniden indirilir: sunucu eksik parça yerine index.html döndürdüyse tarayıcı onu saklar.
+window.addEventListener('vite:preloadError', (e) => {
   try {
     if (sessionStorage.getItem(RETRY)) return
     sessionStorage.setItem(RETRY, '1')
   } catch {
     return
   }
-  window.__bkYenileniyor = true
-  location.reload()
+  void parcaYenile((e as Event & { payload?: unknown }).payload)
 })
 
 // Kullanıcının karşılaştığı hatalar sunucuya kaydedilir (Yönetim → Hata kayıtları; kişisel veri yok)
