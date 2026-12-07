@@ -13,12 +13,18 @@ export interface EtutPdfVeri {
   title: string // ör. "Ortaokul · 17 Ekim 2026 Cumartesi"
   durum: string
   saatler: { bas: string; bit: string }[]
-  satirlar: { ogretmen: string; hucreler: ({ tur: 'etut'; konu: string; salon: string; ogrenciler: string[] } | { tur: 'mesgul'; aciklama: string } | null)[] }[]
+  satirlar: { ogretmen: string; hucreler: ({ tur: 'etut'; konu: string; salon: string; ogrenciler: string[] } | { tur: 'mesgul'; aciklama: string; renk?: 'gozetmen' | 'toplanti' | 'izinli' | null } | null)[] }[]
   printed: string
   logo?: boolean
 }
 
 const C = { ink: '#1b2a2f', muted: '#56636a', line: '#d9d3c6', head: '#e8efed', zebra: '#f6f3ec', primary: '#1f5f5b', busy: '#ece6d9' }
+// Renkli meşgul hücreleri (ekrandakiyle aynı aile): zemin + koyu yazı
+const RENK = {
+  gozetmen: { bg: '#f8e7b5', ink: '#6b4a00' },
+  toplanti: { bg: '#d9e6f7', ink: '#1d4677' },
+  izinli: { bg: '#e8e0f2', ink: '#4d3a6e' },
+}
 const s = StyleSheet.create({
   page: { padding: 24, paddingBottom: 40, fontSize: 8.5, color: C.ink },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: C.ink, paddingBottom: 8, marginBottom: 8 },
@@ -58,11 +64,11 @@ function Doc({ aile, ...d }: EtutPdfVeri & { aile: string }) {
           <View key={r.ogretmen} style={[s.tr, { backgroundColor: i % 2 ? C.zebra : '#ffffff' }]} wrap={false}>
             <Text style={[s.cell, { width: `${w0}%`, fontWeight: 600 }]}>{r.ogretmen}</Text>
             {r.hucreler.map((h, j) => (
-              <View key={j} style={[s.cell, { width: `${wc}%` }, h?.tur === 'mesgul' ? { backgroundColor: C.busy } : {}]}>
+              <View key={j} style={[s.cell, { width: `${wc}%` }, h?.tur === 'mesgul' ? { backgroundColor: h.renk ? RENK[h.renk].bg : C.busy } : {}]}>
                 {!h ? (
                   <Text style={{ color: C.muted }}>—</Text>
                 ) : h.tur === 'mesgul' ? (
-                  <Text style={{ color: C.muted }}>{h.aciklama || 'Meşgul'}</Text>
+                  <Text style={h.renk ? { color: RENK[h.renk].ink, fontWeight: 600 } : { color: C.muted }}>{h.aciklama || 'Meşgul'}</Text>
                 ) : (
                   <>
                     <Text style={{ fontWeight: 600 }}>{h.konu}</Text>

@@ -107,7 +107,7 @@ test('rehber: ortak eksikler, grup önerisi ve programa aktarım', async ({ page
   await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
 })
 
-test('işlenen konu sıradan düşer; sabit ders programa yerleşir; sınıf etüdünde yalnız küçük grup', async ({ page }) => {
+test('işlenen konu sıradan düşer; sabit dersler düğmeyle programa eklenir, saatler kayar, dönen ders boş saate oturur', async ({ page }) => {
   test.setTimeout(150_000)
   const ogretmen = (await svc.from('profiles').select('id').eq('email', DEMO.matematik[0]).single()).data!
   // Son denemeden (22 Kasım) sonra Üslü ifadeler etüdü yazılmış: 1–6 bu ünitede işlendi sayılır (gelip gelmediğine bakılmaz)
@@ -145,34 +145,46 @@ test('işlenen konu sıradan düşer; sabit ders programa yerleşir; sınıf et�
   await sabit.getByRole('button', { name: 'Kaydet' }).click()
   await expect(page.getByText('Sabit ders kaydedildi')).toBeVisible()
   await expect(sabit).toContainText('3. ders · Türkçe')
-  await ak.getByLabel('Cumartesi').selectOption({ index: 6 })
-  const tarih = await ak.getByLabel('Cumartesi').inputValue()
-  await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
-  await sabit.getByRole('button', { name: /programına yerleştir/ }).click()
-  await expect(page.getByText(/1 sabit ders .* programına eklendi/)).toBeVisible()
-  const h = (await svc.from('etut_hucreler').select('id, konu, ders, aciklama, etut_gunler!inner(tarih)').eq('etut_gunler.tarih', tarih).not('sabit_id', 'is', null)).data!
-  expect(h.map((x) => [x.konu, x.ders, x.aciklama])).toEqual([['AKE2E Grup · Türkçe', 3, 'Sabit ders']])
-  expect((await svc.from('etut_ogrenciler').select('student_id').eq('hucre_id', h[0]!.id)).data).toHaveLength(3)
-  await expect(sabit).toContainText('bu Cumartesi programda')
-
-  // Sınıf etüdü: 7. sınıfın tamamı → büyük grup kurulmaz, denemeye göre küçük grup adayları listelenir
-  const s = await svc.from('etut_sabit_dersler').insert({ school_id: SCHOOL, kademe: 'ortaokul', grade: 7, ad: 'Matematik', hedef: 'sinif', teacher_ids: [ogretmen.id], ders_saati: 1, baslangic: tarih })
+  // Haftalık sırayla dönen ders (Din / İngilizce gibi): bu hafta AKE2E Grup'a; 3. ders dolu olduğu için boş saate geçer
+  const tur = (await svc.from('etut_sabit_dersler').select('baslangic').eq('school_id', SCHOOL).eq('ad', 'Türkçe').eq('grade', 7).single()).data!
+  const grp2 = (await svc.from('etut_gruplari').insert({ school_id: SCHOOL, kademe: 'ortaokul', ad: 'AKE2E Grup 2', ogrenciler: ids.students.slice(10, 12) }).select('id').single()).data!
+  const s = await svc.from('etut_sabit_dersler').insert({ school_id: SCHOOL, kademe: 'ortaokul', grade: 7, ad: 'İngilizce', hedef: 'grup', grup_ids: [grp.id, grp2.id], teacher_ids: [ogretmen.id], ders_saati: 3, baslangic: tur.baslangic })
   if (s.error) throw s.error
   await page.reload()
   await page.getByRole('button', { name: 'Akıllı Etüt' }).click()
   await ak.getByRole('button', { name: '7. sınıf' }).click()
-  await expect(ak.getByTestId('sinif-modu')).toBeVisible()
-  await ak.getByTestId('akilli-oner').click()
-  await expect(ak.getByTestId('akilli-grup')).toHaveCount(0)
-  await expect(ak.locator('.ak-kucuk')).toContainText('Hücre ve bölünmeler')
-  await ak.getByRole('button', { name: /Hücre ve bölünmeler: 7 öğrenciyle küçük grup oluştur/ }).click()
-  await expect(ak.getByTestId('akilli-grup')).toHaveCount(1)
+  await ak.getByLabel('Cumartesi').selectOption({ index: 6 })
+  const tarih = await ak.getByLabel('Cumartesi').inputValue()
+  await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
+  const kart = ak.getByTestId('sabit-program')
+  // 6 hafta sonra saatler 1 ders kaymış gelir (her hafta aynı saat olmasın); okla geri alınabilir
+  await expect(kart).toContainText('Saatler 1 ders kaydırıldı')
+  await kart.getByRole('button', { name: 'Saatleri bir ders öne al' }).click()
+  await expect(kart).toContainText('Saatler ilk haftadaki gibi')
+  await kart.getByTestId('sabit-ekle').click()
+  await expect(page.getByText(/2 sabit ders .* programına eklendi/)).toBeVisible()
+  const h = (await svc.from('etut_hucreler').select('id, konu, ders, aciklama, etut_gunler!inner(tarih)').eq('etut_gunler.tarih', tarih).not('sabit_id', 'is', null).order('ders')).data!
+  expect(h.map((x) => [x.konu, x.ders, x.aciklama])).toEqual([
+    ['AKE2E Grup · Türkçe', 3, 'Sabit ders'],
+    ['AKE2E Grup · İngilizce', 4, 'Sabit ders'],
+  ])
+  expect((await svc.from('etut_ogrenciler').select('student_id').eq('hucre_id', h[0]!.id)).data).toHaveLength(3)
+  await expect(kart).toContainText('programda')
+  await expect(kart.getByTestId('sabit-ekle')).toBeDisabled()
+  await expect(ak.getByTestId('sabit-dersler')).toContainText('bu Cumartesi programda')
   await page.screenshot({ path: 'test-results/akilli-etut-sabit.png', fullPage: true })
+  // Program silinirse sabit dersler yeniden eklenebilir
+  await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
+  await page.reload()
+  await page.getByRole('button', { name: 'Akıllı Etüt' }).click()
+  await ak.getByRole('button', { name: '7. sınıf' }).click()
+  await ak.getByLabel('Cumartesi').selectOption(tarih)
+  await expect(ak.getByTestId('sabit-program').getByTestId('sabit-ekle')).toBeEnabled()
 
   await svc.from('etut_sabit_dersler').delete().eq('school_id', SCHOOL).eq('grade', 7)
   await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
   await svc.from('etut_gunler').delete().eq('id', gun.id)
-  await svc.from('etut_gruplari').delete().eq('id', grp.id)
+  await svc.from('etut_gruplari').delete().in('id', [grp.id, grp2.id])
 })
 
 test('branş öğretmeni: ortak eksikleri öğrenci adlarıyla görür, etüt talep eder; grup kuramaz', async ({ page }) => {

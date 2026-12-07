@@ -57,3 +57,13 @@
   .et .et-fields{grid-template-columns:1fr}
   .et .et-actions .btn{flex:1 1 auto}
 }
+/* Renkli meşgul hücreleri: gözetmen (deneme), toplantı, izinli. Yazı her zaman görünür; renk tek başına anlam taşımaz. */
+.et{--et-goz:color-mix(in srgb,#d99a00 22%,var(--surface));--et-goz-ink:color-mix(in srgb,#8a5a00 85%,var(--ink));--et-top:color-mix(in srgb,#2f6fbf 16%,var(--surface));--et-top-ink:color-mix(in srgb,#1d4f8f 85%,var(--ink));--et-izn:color-mix(in srgb,#7a5ea8 16%,var(--surface));--et-izn-ink:color-mix(in srgb,#57407d 85%,var(--ink))}
+.et .et-cell.busy.gozetmen,.et .et-busytd.gozetmen,.mwrap .et-busytd.gozetmen{background:var(--et-goz);color:var(--et-goz-ink);border-color:var(--et-goz-ink);font-weight:600}
+.et .et-cell.busy.toplanti,.et .et-busytd.toplanti,.mwrap .et-busytd.toplanti{background:var(--et-top);color:var(--et-top-ink);border-color:var(--et-top-ink);font-weight:600}
+.et .et-cell.busy.izinli,.et .et-busytd.izinli,.mwrap .et-busytd.izinli{background:var(--et-izn);color:var(--et-izn-ink);border-color:var(--et-izn-ink);font-weight:600}
+.et-renkli .btn{min-height:44px;font-weight:600}
+.et-renkli .et-r-gozetmen{background:color-mix(in srgb,#d99a00 22%,var(--surface));color:color-mix(in srgb,#8a5a00 85%,var(--ink))}
+.et-renkli .et-r-toplanti{background:color-mix(in srgb,#2f6fbf 16%,var(--surface));color:color-mix(in srgb,#1d4f8f 85%,var(--ink))}
+.et-renkli .et-r-izinli{background:color-mix(in srgb,#7a5ea8 16%,var(--surface));color:color-mix(in srgb,#57407d 85%,var(--ink))}
+.et-renkli .btn.on{outline:2px solid currentColor;outline-offset:1px}

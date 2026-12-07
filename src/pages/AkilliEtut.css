@@ -113,3 +113,13 @@
 .ak-sabit-eylem .btn { min-height: 44px; }
 .ak-sabit-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 12px; margin-top: 8px; align-items: end; }
 .ak-acikta { border-left: 3px solid var(--line); border-radius: 0; padding-left: 10px; }
+.ak-sabit-kart { margin: 10px 0 14px; border: 1px solid var(--primary-line, var(--line)); border-radius: 12px; background: var(--primary-soft); padding: 12px 14px; display: grid; gap: 8px; }
+.ak-sabit-bas { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ak-sabit-bas h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.ak-sabit-tablo { display: grid; gap: 4px; overflow-x: auto; }
+.ak-st-r { display: grid; grid-template-columns: minmax(110px, 1.2fr) repeat(5, minmax(96px, 1fr)); gap: 4px; align-items: stretch; font-size: 13px; }
+.ak-st-r > * { padding: 6px 8px; border-radius: 8px; background: var(--surface); }
+.ak-st-r > span:not(.dolu) { color: var(--ink-2); }
+.ak-st-r .dolu small, .ak-st-bas small { color: var(--ink-2); display: block; }
+.ak-st-bas > * { background: transparent; font-weight: 600; font-size: 12px; }
+.ak-kaydir { display: inline-flex; align-items: center; gap: 6px; }

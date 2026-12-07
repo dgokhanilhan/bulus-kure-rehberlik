@@ -182,7 +182,8 @@ export function useSabitYerlesim(tarih: string | null) {
     queryKey: ['akilli-etut', 'sabit-yerlesim', tarih],
     enabled: !!tarih,
     queryFn: async (): Promise<Set<string>> => {
-      const { data, error } = await supabase.from('etut_sabit_yerlesim').select('sabit_id').eq('tarih', tarih!)
+      // Programda gerçekten duran sabit ders hücreleri (program ya da hücre silindiyse yeniden eklenebilir)
+      const { data, error } = await supabase.from('etut_hucreler').select('sabit_id, etut_gunler!inner(tarih)').eq('etut_gunler.tarih', tarih!).not('sabit_id', 'is', null)
       if (error) throw new Error(error.message)
       return new Set((data ?? []).map((r) => r.sabit_id as string))
     },
@@ -212,10 +213,10 @@ export async function sabitSil(id: string) {
   if (error) throw new Error(error.message)
 }
 
-export async function sabitYerlestir(tarih: string, kademe: Kademe, saatler: Saat[]) {
-  const { data, error } = await supabase.rpc('etut_sabit_yerlestir', { p_tarih: tarih, p_kademe: kademe, p_saatler: saatler })
+export async function sabitYerlestir(tarih: string, kademe: Kademe, saatler: Saat[], grade: number, kaydir: number) {
+  const { data, error } = await supabase.rpc('etut_sabit_yerlestir', { p_tarih: tarih, p_kademe: kademe, p_saatler: saatler, p_grade: grade, p_kaydir: kaydir })
   if (error) throw new Error(error.message)
-  return data as { eklenen: number; atlanan: { ad: string; neden: string }[] }
+  return data as { eklenen: number; atlanan: { ad: string; neden: string }[]; yerlesen: { ad: string; saat: number }[] }
 }
 
 /** Plan gruplarının hücreleri hâlâ programda mı (program silindiyse konu işlenmemiş sayılır). */

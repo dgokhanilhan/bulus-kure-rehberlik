@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Dataset, Question, Result } from './analiz'
-import { VARSAYILAN_AYAR, cakismaCoz, dolulukHesapla, etkiHesapla, grupOner, ihtiyacTablosu, islenenCikar, islenenler, kucukAdaylar, kucukGrupKur, ogrenciCumlesi, ogretmenAta, ogretmenCakismaGider, sabitDoluluk, sabitGrup, saatAta, tekSaatSec, type AkilliAyar, type IhtiyacTablosu, type PlanGrup, type SabitDers } from './akilliEtut'
+import { VARSAYILAN_AYAR, cakismaCoz, dolulukHesapla, etkiHesapla, grupOner, ihtiyacTablosu, islenenCikar, islenenler, kucukGrupKur, ogrenciCumlesi, ogretmenAta, ogretmenCakismaGider, sabitGrup, sabitPlanla, varsayilanKaydir, saatAta, tekSaatSec, type AkilliAyar, type IhtiyacTablosu, type PlanGrup, type SabitDers } from './akilliEtut'
 
 // Durum biçimi: büyük harf doğru, küçük harf yanlış, '_' boş, '*' okunamadı
 const soru = (exam: string, subject: string, q_no: number, kod: string | null, match: Question['match'] = 'code_exact'): Question => ({
@@ -253,7 +253,7 @@ describe('öğretmen çakışması: kademeler arası, ana öğretmen, küçük g
   })
 })
 
-describe('işlenen konular, sınıf etüdü, sabit dersler (0116)', () => {
+describe('işlenen konular, sabit dersler (0116, 0117)', () => {
   const satir = (ders: string, unite: string, sids: string[]) => ({
     ders,
     unite,
@@ -300,33 +300,39 @@ describe('işlenen konular, sınıf etüdü, sabit dersler (0116)', () => {
     expect(g.yedek).toHaveLength(2)
   })
 
-  it('sınıf etüdü düzeyinde zorlanılan her ünite küçük grup adayıdır (çoktan aza)', () => {
-    const k = kucukAdaylar(tablo([satir('FEN', 'Kuvvet', ['a']), satir('TUR', 'Metin', ['a', 'b', 'c'])]))
-    expect(k.map((x) => [x.unite, x.ogrenciler.length])).toEqual([
-      ['Metin', 3],
-      ['Kuvvet', 1],
-    ])
-  })
-
-  it('sabit ders grupları haftalık sırayla döner; yerleşmemiş sabit ders o saati doldurur', () => {
+  it('sabit ders grupları haftalık sırayla döner', () => {
     const r: SabitDers = { id: 's1', kademe: 'ortaokul', grade: 8, ad: 'Din / İngilizce', hedef: 'grup', grup_ids: ['g1', 'g2'], teacher_ids: ['din', 'ing'], ders_saati: 2, baslangic: '2026-12-12', aktif: true }
     expect(sabitGrup(r, '2026-12-12')).toBe('g1')
     expect(sabitGrup(r, '2026-12-19')).toBe('g2')
     expect(sabitGrup(r, '2026-12-26')).toBe('g1')
     expect(sabitGrup(r, '2026-12-05')).toBeNull()
-    const saat = [{ bas: '09:00', bit: '09:40' }, { bas: '09:50', bit: '10:30' }]
-    const uyeler = (id: string) => ({ g1: { ad: '8 - 1. Grup', ogrenciler: ['x', 'y'] }, g2: { ad: '8 - 2. Grup', ogrenciler: ['z'] } })[id]
-    const sinif: SabitDers = { ...r, id: 's2', grade: 5, ad: 'Türkçe', hedef: 'sinif', grup_ids: [], teacher_ids: ['tur'], ders_saati: 1 }
-    const k = sabitDoluluk([r, sinif], '2026-12-19', new Set(), uyeler, () => ['p', 'q'], () => saat)
-    expect(k.map((x) => [x.teacher_id, x.saat.bas, x.ogrenciler.join()])).toEqual([
-      ['din', '09:50', 'z'],
-      ['ing', '09:50', 'z'],
-      ['tur', '09:00', 'p,q'],
-    ])
-    // Yerleşmiş sabit ders programdan okunur (silindiyse dolu sayılmaz)
-    expect(sabitDoluluk([r, sinif], '2026-12-19', new Set(['s1', 's2']), uyeler, () => [], () => saat)).toEqual([])
-    const d = dolulukHesapla(k, saat)
-    expect(d.ogretmen?.get('din')?.has(2)).toBe(true)
-    expect(d.ogrenci?.get('p')?.has(1)).toBe(true)
+  })
+
+  it('8\'lerin sabit dersleri: saatler haftalık kayar, Din / İngilizce grubun boş saatine oturup haftalık döner', () => {
+    const d = (id: string, ad: string, g: string[], t: string, h: number): SabitDers => ({ id, kademe: 'ortaokul', grade: 8, ad, hedef: 'grup', grup_ids: g, teacher_ids: [t], ders_saati: h, baslangic: '2026-12-12', aktif: true })
+    const rows = [
+      d('1', 'Türkçe', ['g1'], 'dor', 1),
+      d('2', 'Matematik', ['g1'], 'gok', 2),
+      d('3', 'Fen', ['g1'], 'ebr', 3),
+      d('4', 'İnkılap', ['g1'], 'zek', 4),
+      d('5', 'Türkçe', ['g2'], 'dor', 2),
+      d('6', 'Matematik', ['g2'], 'gok', 3),
+      d('7', 'Fen', ['g2'], 'ebr', 1),
+      d('8', 'İnkılap', ['g2'], 'zek', 5),
+      d('9', 'İngilizce', ['g1', 'g2'], 'goz', 5),
+      d('10', 'Din', ['g2', 'g1'], 'ozn', 4),
+    ]
+    const ozet = (y: ReturnType<typeof sabitPlanla>) => y.map((x) => `${x.hedef}:${x.r.ad}:${x.saat}`).sort()
+    expect(varsayilanKaydir(rows, '2026-12-12')).toBe(0)
+    expect(varsayilanKaydir(rows, '2026-12-19')).toBe(1)
+    expect(ozet(sabitPlanla(rows, '2026-12-12', 0))).toEqual(
+      ['g1:Fen:3', 'g1:Matematik:2', 'g1:Türkçe:1', 'g1:İngilizce:5', 'g1:İnkılap:4', 'g2:Din:4', 'g2:Fen:1', 'g2:Matematik:3', 'g2:Türkçe:2', 'g2:İnkılap:5'].sort(),
+    )
+    // Ertesi hafta: herkes bir saat sonra; Din 1. gruba, İngilizce 2. gruba geçer ve grubun boş saatine oturur
+    const y = sabitPlanla(rows, '2026-12-19', 1)
+    expect(ozet(y)).toEqual(['g1:Din:1', 'g1:Fen:4', 'g1:Matematik:3', 'g1:Türkçe:2', 'g1:İnkılap:5', 'g2:Fen:2', 'g2:Matematik:4', 'g2:Türkçe:3', 'g2:İngilizce:5', 'g2:İnkılap:1'].sort())
+    // Programda dolu öğretmen sıradaki saate kayar
+    const z = sabitPlanla(rows.slice(0, 1), '2026-12-12', 0, (t, h) => t === 'dor' && h === 1)
+    expect(z[0]!.saat).toBe(2)
   })
 })
