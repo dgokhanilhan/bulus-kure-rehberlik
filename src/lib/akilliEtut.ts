@@ -681,14 +681,6 @@ export function islenenCikar(tablo: IhtiyacTablosu, islenen: Set<string>): { tab
   return { tablo: { ...tablo, satirlar }, cikan, uniteler }
 }
 
-/** Sınıf etüdü olan sınıf düzeyi (5'ler): büyük grup kurulmaz; zorlanılan her ünite küçük grup adayı olarak listelenir. */
-export function kucukAdaylar(tablo: IhtiyacTablosu): GrupOnerisi['kucuk'] {
-  return tablo.satirlar
-    .filter((s) => !s.azSoru && s.zorlanan.length)
-    .map((s) => ({ ders: s.ders, unite: s.unite, ogrenciler: s.zorlanan }))
-    .sort((a, b) => b.ogrenciler.length - a.ogrenciler.length)
-}
-
 export interface SabitDers {
   id: string
   kademe: 'ortaokul' | 'lise'
@@ -709,30 +701,48 @@ export function sabitGrup(r: Pick<SabitDers, 'grup_ids' | 'baslangic'>, tarih: s
   return r.grup_ids[hafta % r.grup_ids.length] ?? null
 }
 
-/** Henüz programa yerleşmemiş sabit dersler o Cumartesi dolu sayılır (öğretmen + öğrenciler). */
-export function sabitDoluluk(
-  satirlar: SabitDers[],
-  tarih: string,
-  yerlesen: Set<string>,
-  grupUyeleri: (id: string) => { ad: string; ogrenciler: string[] } | undefined,
-  sinifOgr: (grade: number) => string[],
-  saatOf: (k: 'ortaokul' | 'lise') => Saat[],
-): DoluKayit[] {
-  const out: DoluKayit[] = []
-  for (const r of satirlar) {
-    if (!r.aktif || tarih < r.baslangic || yerlesen.has(r.id)) continue
-    const saat = saatOf(r.kademe)[r.ders_saati - 1]
-    if (!saat) continue
-    let ogr: string[] = []
-    let ad = `${r.grade}. sınıflar`
-    if (r.hedef === 'sinif') ogr = sinifOgr(r.grade)
-    else {
-      const g = grupUyeleri(sabitGrup(r, tarih) ?? '')
-      if (!g) continue
-      ogr = g.ogrenciler
-      ad = g.ad
+/** Sabit derslerin saat kaydırması: başlangıç haftası 0, her hafta bir ders sonraya (5'te başa döner). */
+export function varsayilanKaydir(satirlar: Pick<SabitDers, 'baslangic' | 'aktif'>[], tarih: string): number {
+  const bas = satirlar.filter((r) => r.aktif && r.baslangic <= tarih).map((r) => r.baslangic).sort()[0]
+  if (!bas) return 0
+  return Math.round((Date.parse(tarih) - Date.parse(bas)) / (7 * 864e5)) % 5
+}
+
+export interface SabitYer {
+  r: SabitDers
+  hedef: string // grup id ya da "sinif:8"
+  saat: number | null // null: boş saat yok
+}
+
+/**
+ * O Cumartesi sabit derslerin saatleri (sunucudaki etut_sabit_ic ile aynı kural): önce her hafta aynı gruba giren dersler,
+ * sonra haftalık sırayla dönenler; her ders (ders_saati + kaydır). saatte, grup ya da öğretmen doluysa sıradaki saatte.
+ * ogretmenDolu: programda o saatte başka işi olan öğretmen (diğer kademe dahil).
+ */
+export function sabitPlanla(satirlar: SabitDers[], tarih: string, kaydir: number, ogretmenDolu: (tid: string, saat: number) => boolean = () => false): SabitYer[] {
+  const donen = (r: SabitDers) => r.hedef === 'grup' && r.grup_ids.length > 1
+  const sirali = satirlar
+    .filter((r) => r.aktif && r.baslangic <= tarih)
+    .sort((a, b) => Number(donen(a)) - Number(donen(b)) || a.ders_saati - b.ders_saati || a.grade - b.grade || a.ad.localeCompare(b.ad, 'tr'))
+  const grupDolu = new Set<string>()
+  const ogrDolu = new Set<string>()
+  const out: SabitYer[] = []
+  for (const r of sirali) {
+    const hedef = r.hedef === 'sinif' ? `sinif:${r.grade}` : (sabitGrup(r, tarih) ?? '')
+    if (!hedef) continue
+    let saat: number | null = null
+    for (let k = 0; k < 5; k++) {
+      const h = ((((r.ders_saati - 1 + kaydir + k) % 5) + 5) % 5) + 1
+      if (grupDolu.has(`${hedef}|${h}`)) continue
+      if (r.teacher_ids.some((t) => ogrDolu.has(`${t}|${h}`) || ogretmenDolu(t, h))) continue
+      saat = h
+      break
     }
-    for (const t of r.teacher_ids) out.push({ saat, teacher_id: t, ogrenciler: ogr, nerede: `sabit derste (${ad} · ${r.ad})` })
+    if (saat) {
+      grupDolu.add(`${hedef}|${saat}`)
+      for (const t of r.teacher_ids) ogrDolu.add(`${t}|${saat}`)
+    }
+    out.push({ r, hedef, saat })
   }
   return out
 }

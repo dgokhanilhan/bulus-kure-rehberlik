@@ -51,6 +51,17 @@ export const VARSAYILAN_SAATLER: Record<Kademe, Saat[]> = {
 export const SALONLAR = ['ETÜT-1', 'ETÜT-2', 'ETÜT-3', 'ETÜT-4', 'ETÜT-5', 'ETÜT-6']
 export const MESGUL_ETIKETLER = ['İzinli', 'Sınav gözetmeni', 'Voleybol', 'Toplantı', 'Raporlu']
 
+/** Renkli meşgul hücreleri: deneme gözetmenliği (sayısal / sözel oturum), toplantı, izin. Renk yanında yazı da durur. */
+export type MesgulRenk = 'gozetmen' | 'toplanti' | 'izinli'
+export const GOZETMEN_OTURUMLARI = ['Sayısal', 'Sözel'] as const
+export function mesgulRenk(aciklama: string | null | undefined): MesgulRenk | null {
+  const a = (aciklama ?? '').toLocaleLowerCase('tr')
+  if (a.includes('gözetmen')) return 'gozetmen'
+  if (a.includes('toplantı')) return 'toplanti'
+  if (a.includes('izinli')) return 'izinli'
+  return null
+}
+
 export const isCumartesi = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && isoDow(iso) === 6
 /** Verilen günden itibaren (o gün Cumartesi ise o gün dahil) n Cumartesi. */
 export function cumartesiler(from: string, n: number): string[] {

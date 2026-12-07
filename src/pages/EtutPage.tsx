@@ -17,6 +17,8 @@ import {
   DERSLER,
   KADEME_TR,
   MESGUL_ETIKETLER,
+  GOZETMEN_OTURUMLARI,
+  mesgulRenk,
   SALONLAR,
   VARSAYILAN_SAATLER,
   baslangicSaatleri,
@@ -265,13 +267,14 @@ function PlanView() {
         title: `${KADEME_TR[kademe]} · ${new Date(`${tarih}T12:00:00Z`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long', timeZone: 'UTC' })}`,
         durum: gun?.durum === 'yayinda' ? 'Yayında' : 'Taslak',
         saatler: draft!.saatler,
-        satirlar: draft!.rows.map((r) => ({
+        // Ekrandaki satırların hepsi: kademede derse girip bu programda boş olan öğretmen de adıyla yazılır
+        satirlar: rows.map((r) => ({
           ogretmen: r,
           hucreler: DERSLER.map((d) => {
             const h = cellOf(r, d)
             if (!h) return null
             return h.tur === 'mesgul'
-              ? { tur: 'mesgul' as const, aciklama: h.aciklama ?? '' }
+              ? { tur: 'mesgul' as const, aciklama: h.aciklama ?? '', renk: mesgulRenk(h.aciklama) }
               : { tur: 'etut' as const, konu: h.konu ?? '', salon: h.salon ?? '', ogrenciler: ogrenciOzeti(h.ogrenciler, siniflar, gruplar, kisaAd) }
           }),
         })),
@@ -405,7 +408,7 @@ function PlanView() {
                     const h = cellOf(r, d)
                     return (
                       <td key={d}>
-                        <button className={`et-cell ${h ? (h.tur === 'mesgul' ? 'busy' : 'etut') : ''}`} aria-label={`${r} ${d}. ders`} onClick={() => setEdit({ teacher: r, ders: d })}>
+                        <button className={`et-cell ${h ? (h.tur === 'mesgul' ? `busy ${mesgulRenk(h.aciklama) ?? ''}` : 'etut') : ''}`} aria-label={`${r} ${d}. ders`} onClick={() => setEdit({ teacher: r, ders: d })}>
                           {!h ? (
                             <span className="m">+</span>
                           ) : h.tur === 'mesgul' ? (
@@ -636,6 +639,7 @@ function HucreModal(p: {
             className="btn pri"
             onClick={() => {
               if (tur === 'etut' && !konu.trim()) return toast('Etüt konusunu yaz.', 'warn')
+              if (tur === 'mesgul' && aciklama === 'GÖZETMEN') return toast('Gözetmenlik oturumunu seç: Sayısal ya da Sözel.', 'warn')
               p.onSave({ tur, konu: tur === 'etut' ? konu.trim() : null, salon: tur === 'etut' ? salon.trim() || null : null, aciklama: aciklama.trim() || null, talep_id: p.value?.talep_id ?? null, ogrenciler: tur === 'etut' ? sel : [] })
             }}
           >
@@ -732,6 +736,27 @@ function HucreModal(p: {
         </div>
       ) : (
         <div className="stack" style={{ gap: 10, marginTop: 12 }}>
+          <div className="btns et-renkli" role="group" aria-label="Renkli işaret">
+            <button className={`btn sm et-r-gozetmen${mesgulRenk(aciklama) === 'gozetmen' ? ' on' : ''}`} aria-pressed={mesgulRenk(aciklama) === 'gozetmen'} onClick={() => setAciklama('GÖZETMEN')}>
+              GÖZETMEN
+            </button>
+            <button className={`btn sm et-r-toplanti${aciklama === 'TOPLANTI' ? ' on' : ''}`} aria-pressed={aciklama === 'TOPLANTI'} onClick={() => setAciklama('TOPLANTI')}>
+              TOPLANTI
+            </button>
+            <button className={`btn sm et-r-izinli${aciklama === 'İZİNLİ' ? ' on' : ''}`} aria-pressed={aciklama === 'İZİNLİ'} onClick={() => setAciklama('İZİNLİ')}>
+              İZİNLİ
+            </button>
+          </div>
+          {mesgulRenk(aciklama) === 'gozetmen' && (
+            <div className="btns" role="group" aria-label="Gözetmen oturumu">
+              <span className="m">Hangi oturum?</span>
+              {GOZETMEN_OTURUMLARI.map((o) => (
+                <button key={o} className={`btn sm${aciklama === `GÖZETMEN · ${o}` ? ' pri' : ''}`} aria-pressed={aciklama === `GÖZETMEN · ${o}`} onClick={() => setAciklama(`GÖZETMEN · ${o}`)}>
+                  {o}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="btns">
             {(p.etiketler.length ? p.etiketler : MESGUL_ETIKETLER).map((m) => (
               <button key={m} className={`btn sm${aciklama === m ? ' pri' : ''}`} onClick={() => setAciklama(m)}>
@@ -1073,7 +1098,7 @@ function ProgramOku({ gun }: { gun: EtutGun }) {
               {DERSLER.map((d) => {
                 const h = (q.data ?? []).find((x) => x.teacher_name === r && x.ders === d)
                 return (
-                  <td key={d} className={h?.tur === 'mesgul' ? 'et-busytd' : ''}>
+                  <td key={d} className={h?.tur === 'mesgul' ? `et-busytd ${mesgulRenk(h.aciklama) ?? ''}` : ''}>
                     {!h ? '—' : h.tur === 'mesgul' ? h.aciklama || 'Meşgul' : `${h.konu}${h.salon ? ` · ${h.salon}` : ''}`}
                   </td>
                 )

@@ -212,10 +212,10 @@ export async function sabitSil(id: string) {
   if (error) throw new Error(error.message)
 }
 
-export async function sabitYerlestir(tarih: string, kademe: Kademe, saatler: Saat[]) {
-  const { data, error } = await supabase.rpc('etut_sabit_yerlestir', { p_tarih: tarih, p_kademe: kademe, p_saatler: saatler })
+export async function sabitYerlestir(tarih: string, kademe: Kademe, saatler: Saat[], grade: number, kaydir: number) {
+  const { data, error } = await supabase.rpc('etut_sabit_yerlestir', { p_tarih: tarih, p_kademe: kademe, p_saatler: saatler, p_grade: grade, p_kaydir: kaydir })
   if (error) throw new Error(error.message)
-  return data as { eklenen: number; atlanan: { ad: string; neden: string }[] }
+  return data as { eklenen: number; atlanan: { ad: string; neden: string }[]; yerlesen: { ad: string; saat: number }[] }
 }
 
 /** Plan gruplarının hücreleri hâlâ programda mı (program silindiyse konu işlenmemiş sayılır). */

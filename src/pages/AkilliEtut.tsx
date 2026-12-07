@@ -25,10 +25,10 @@ import {
   grupOner,
   islenenCikar,
   islenenler,
-  kucukAdaylar,
   kucukGrupKur,
-  sabitDoluluk,
   sabitGrup,
+  sabitPlanla,
+  varsayilanKaydir,
   type SabitDers,
   ogretmenAta,
   ogretmenCakismaGider,
@@ -599,9 +599,6 @@ function PlanBolumu(p: {
   const sabit = useSabitDersler()
   const yerlesim = useSabitYerlesim(tarih)
   const etutGruplari = useEtutGruplari()
-  const sinifOgr = (g: number) => [...p.ad.values()].filter((s) => s.grade === g).map((s) => s.id)
-  // 5'ler gibi sabit sınıf etüdü olan düzey: büyük grup kurulmaz, denemeye göre yalnız küçük grup önerilir
-  const sinifModu = (sabit.data ?? []).some((r) => r.aktif && r.hedef === 'sinif' && r.grade === p.grade)
   // Son denemeden sonra programa aktarılan (hücresi duran) etütlerde işlenen öğrenci × ünite öneriye girmez
   const gecmisHucre = useMemo(() => gecmis.flatMap((x) => x.gruplar.map((g) => g.hucre_id).filter((h): h is string => !!h)), [gecmis])
   const mevcutHucre = useMevcutHucreler(gecmisHucre)
@@ -624,10 +621,8 @@ function PlanBolumu(p: {
           .map((g) => ({ saat: saatOf(x.kademe)[g.ders_saati! - 1]!, teacher_id: g.teacher_id, ogrenciler: g.ogrenciler.map((o) => o.id), nerede: `${x.grade}. sınıf taslağında (${g.ad})` }))
           .filter((k) => k.saat),
       )
-    const grupMap = new Map((etutGruplari.data ?? []).map((g) => [g.id, { ad: g.ad, ogrenciler: g.ogrenciler }]))
-    const sabitler = sabitDoluluk(sabit.data ?? [], tarih, yerlesim.data ?? new Set(), (id) => grupMap.get(id), sinifOgr, saatOf)
-    return dolulukHesapla([...(program.data ?? []), ...taslak, ...sabitler], saatler)
-  }, [program.data, planlar.data, tarih, planId, saatler.map((x) => x.bas + x.bit).join(), ayarlar, sabit.data, yerlesim.data, etutGruplari.data, p.ad])
+    return dolulukHesapla([...(program.data ?? []), ...taslak], saatler)
+  }, [program.data, planlar.data, tarih, planId, saatler.map((x) => x.bas + x.bit).join(), ayarlar])
 
   // Açık taslak varsa ondan devam edilir
   useEffect(() => {
@@ -656,14 +651,6 @@ function PlanBolumu(p: {
     return [...new Set([...ana, ...uyan.filter((t) => t.kademede).map((t) => t.id), ...uyan.map((t) => t.id)])]
   }
   function oner() {
-    if (sinifModu) {
-      setGruplar([])
-      setKararlar([])
-      setKucuk(kucukAdaylar(islenen.tablo))
-      setAcikta([])
-      setDegisti(true)
-      return
-    }
     const o = grupOner(islenen.tablo, p.ayar, dersKod)
     saatleriDagit(ogretmenAta(o.gruplar, adaylar, saatler.length, dolu))
     setKucuk(o.kucuk)
@@ -834,6 +821,20 @@ function PlanBolumu(p: {
             }
           }}
         />
+        <SabitProgramKarti
+          grade={p.grade}
+          kademe={kademe}
+          satirlar={(sabit.data ?? []).filter((r) => r.grade === p.grade)}
+          gruplar={(etutGruplari.data ?? []).filter((g) => g.kademe === kademe)}
+          ogretmenler={ogretmenler}
+          saatler={saatler}
+          tarih={tarih}
+          yerlesen={yerlesim.data}
+          ogretmenDolu={(t, h) => !!dolu.ogretmen?.get(t)?.has(h)}
+          onDegisti={async () => {
+            await Promise.all([yenile(), etutYenile()])
+          }}
+        />
         <SabitDerslerPaneli
           grade={p.grade}
           kademe={kademe}
@@ -848,11 +849,6 @@ function PlanBolumu(p: {
             await Promise.all([yenile(), etutYenile()])
           }}
         />
-        {sinifModu && (
-          <p className="ak-uyari" role="status" data-testid="sinif-modu">
-            <Icon name="users" size={16} /> {p.grade}. sınıflar sabit sınıf etüdünde. Büyük grup kurulmaz; denemelere göre zorlanan öğrencilerle küçük grup kurabilirsin.
-          </p>
-        )}
         {islenen.cikan > 0 && (
           <p className="m ak-not" data-testid="islenen-not">
             Son denemeden sonra yazılan etütlerde {islenen.uniteler} ünite işlendi; o ünitelerdeki {islenen.cikan} öğrenci kaydı öneriye girmez. Yeni deneme gelince
@@ -874,9 +870,7 @@ function PlanBolumu(p: {
         ) : (
           <>
             {!gruplar.some((g) => g.ogrenciler.length) &&
-              (sinifModu ? (
-                <p className="m">Aşağıdaki listeden küçük grup kurabilir ya da öğrenciyi birebir etüde gönderebilirsin.</p>
-              ) : islenen.cikan > 0 && !kucuk.length && !acikta.length ? (
+              (islenen.cikan > 0 && !kucuk.length && !acikta.length ? (
                 <p className="m" data-testid="eksik-kalmadi">
                   Son denemedeki ortak eksikler işlendi. Yeni deneme gelince öneri baştan hesaplanır; o zamana kadar etütleri Etüt programından elle yazabilirsin.
                 </p>
@@ -940,7 +934,7 @@ function PlanBolumu(p: {
             )}
             {kucuk.length > 0 && (
               <div className="ak-kucuk">
-                <h3>{sinifModu ? 'Denemelere göre zorlanılan üniteler · küçük grup ya da birebir' : 'Küçük ihtiyaçlar · birebir ya da küçük grup önerilir'}</h3>
+                <h3>Küçük ihtiyaçlar · birebir ya da küçük grup önerilir</h3>
                 <ul>
                   {kucuk.map((k) => (
                     <li key={`${k.ders}|${k.unite}`}>
@@ -1565,8 +1559,115 @@ function UniteEslemeleri(p: { harita: Map<string, { ad: string; kaynak: UniteKay
   )
 }
 
+/** 8'lerin sabit grup dersleri: o Cumartesinin önizlemesi ve tek tıkla programa ekleme (0117). */
+function SabitProgramKarti(p: {
+  grade: number
+  kademe: Kademe
+  satirlar: SabitDers[]
+  gruplar: { id: string; ad: string }[]
+  ogretmenler: { id: string; ad: string }[]
+  saatler: Saat[]
+  tarih: string
+  yerlesen: Set<string> | undefined
+  ogretmenDolu: (tid: string, saat: number) => boolean
+  onDegisti: () => Promise<void>
+}) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const aktif = p.satirlar.filter((r) => r.aktif && r.baslangic <= p.tarih)
+  const varsayilan = varsayilanKaydir(aktif, p.tarih)
+  const [secim, setSecim] = useState<{ tarih: string; k: number } | null>(null)
+  const kaydir = secim?.tarih === p.tarih ? secim.k : varsayilan
+  if (!aktif.length) return null
+  const yerlesik = aktif.filter((r) => p.yerlesen?.has(r.id)).length
+  const plan = sabitPlanla(aktif, p.tarih, kaydir, yerlesik ? undefined : p.ogretmenDolu)
+  const hedefler = [...new Set(plan.map((x) => x.hedef))]
+  const hedefAd = (h: string) => (h.startsWith('sinif:') ? `${p.grade}. sınıflar` : (p.gruplar.find((g) => g.id === h)?.ad ?? 'Grup'))
+  const ogrAd = (id: string) => (p.ogretmenler.find((t) => t.id === id)?.ad ?? 'Öğretmen').split(' ')[0]
+  async function ekle() {
+    setBusy(true)
+    try {
+      const r = await sabitYerlestir(p.tarih, p.kademe, p.saatler, p.grade, kaydir)
+      await p.onDegisti()
+      toast(
+        r.eklenen
+          ? `${r.yerlesen.length} sabit ders ${trD(p.tarih)} programına eklendi${r.atlanan.length ? `. Eklenemeyen: ${r.atlanan.map((a) => `${a.ad} (${a.neden})`).join(', ')}` : ''}.`
+          : r.atlanan.length
+            ? `Eklenemedi: ${r.atlanan.map((a) => `${a.ad} (${a.neden})`).join(', ')}.`
+            : `Sabit dersler ${trD(p.tarih)} programında zaten var.`,
+        r.atlanan.length ? 'warn' : 'spark',
+      )
+    } catch (e) {
+      toast((e as Error).message, 'warn')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="ak-sabit-kart" data-testid="sabit-program" aria-label="Sabit grup dersleri">
+      <div className="ak-sabit-bas">
+        <h3>
+          <Icon name="repeat" size={16} /> {p.grade}. sınıf sabit grup dersleri · {trDW(p.tarih)}
+        </h3>
+        {yerlesik > 0 && (
+          <span className="chip up">
+            {yerlesik === aktif.length ? 'programda' : `${yerlesik}/${aktif.length} ders programda`}
+          </span>
+        )}
+      </div>
+      <div className="ak-sabit-tablo" role="table" aria-label="Sabit ders önizlemesi">
+        <div role="row" className="ak-st-r ak-st-bas">
+          <span role="columnheader">Grup</span>
+          {p.saatler.map((x, i) => (
+            <span role="columnheader" key={i}>
+              {i + 1}. ders <small>{x.bas}</small>
+            </span>
+          ))}
+        </div>
+        {hedefler.map((h) => (
+          <div role="row" className="ak-st-r" key={h}>
+            <b role="rowheader">{hedefAd(h)}</b>
+            {p.saatler.map((_, i) => {
+              const x = plan.find((y) => y.hedef === h && y.saat === i + 1)
+              return (
+                <span role="cell" key={i} className={x ? 'dolu' : ''}>
+                  {x ? (
+                    <>
+                      <b>{x.r.ad}</b> <small>{x.r.teacher_ids.map(ogrAd).join(' / ')}</small>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </span>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+      {plan.some((x) => !x.saat) && (
+        <p className="m">Boş saat bulunamayan: {plan.filter((x) => !x.saat).map((x) => `${hedefAd(x.hedef)} · ${x.r.ad}`).join(', ')}</p>
+      )}
+      <div className="ak-sabit-eylem">
+        <span className="ak-kaydir" role="group" aria-label="Saat kaydırma">
+          <button className="btn sm" aria-label="Saatleri bir ders öne al" onClick={() => setSecim({ tarih: p.tarih, k: (kaydir + 4) % 5 })}>
+            <Icon name="back" size={13} />
+          </button>
+          <span className="m">Saatler {kaydir ? `${kaydir} ders kaydırıldı` : 'ilk haftadaki gibi'}</span>
+          <button className="btn sm" aria-label="Saatleri bir ders sonraya al" onClick={() => setSecim({ tarih: p.tarih, k: (kaydir + 1) % 5 })}>
+            <Icon name="right" size={13} />
+          </button>
+        </span>
+        <button className="btn pri sm" disabled={busy || yerlesik === aktif.length} onClick={() => void ekle()} data-testid="sabit-ekle">
+          <Icon name="cal" size={13} /> {yerlesik ? 'Eksikleri' : 'Bu dersleri'} {trD(p.tarih)} programına ekle
+        </button>
+      </div>
+      <p className="m">Öğretmen o saatte programda doluysa ders grubun sıradaki boş saatine geçer. Ekledikten sonra Etüt programından elle değiştirebilirsin.</p>
+    </section>
+  )
+}
+
 /** Ders × sınıf için etüt öğretmeni sırası: grup önerisi önce 1. öğretmeni yazar, saati dolarsa yedeğe geçer. */
-// Haftalık sabit dersler (0116): 8'lerin grup dersleri, 5'lerin sınıf etüdü. Her Cumartesi programa kendiliğinden girer.
+// Haftalık sabit dersler (0116, 0117): 8'lerin grup dersleri. Programa "programa ekle" düğmesiyle girer; saatler haftalık kayar.
 type SabitTaslak = Omit<SabitDers, 'id'> & { id?: string }
 function SabitDerslerPaneli(p: {
   grade: number
@@ -1587,7 +1688,7 @@ function SabitDerslerPaneli(p: {
     kademe: p.kademe,
     grade: p.grade,
     ad: '',
-    hedef: p.gruplar.length ? 'grup' : 'sinif',
+    hedef: 'grup',
     grup_ids: p.gruplar[0] ? [p.gruplar[0].id] : [],
     teacher_ids: [],
     ders_saati: 1,
@@ -1614,21 +1715,6 @@ function SabitDerslerPaneli(p: {
       setBusy(false)
     }
   }
-  async function yerlestir() {
-    setBusy(true)
-    try {
-      const r = await sabitYerlestir(p.tarih, p.kademe, p.saatler)
-      await p.onDegisti()
-      toast(
-        `${r.eklenen} sabit ders ${trD(p.tarih)} programına eklendi${r.atlanan.length ? `. Eklenemeyen: ${r.atlanan.map((a) => `${a.ad} (${a.neden})`).join(', ')}` : ''}.`,
-        r.atlanan.length ? 'warn' : 'spark',
-      )
-    } catch (e) {
-      toast((e as Error).message, 'warn')
-    } finally {
-      setBusy(false)
-    }
-  }
   const aktifler = p.satirlar.filter((r) => r.aktif)
   return (
     <details className="ak-ana ak-sabit" data-testid="sabit-dersler" open={p.satirlar.length > 0 || undefined}>
@@ -1636,8 +1722,8 @@ function SabitDerslerPaneli(p: {
         <Icon name="repeat" size={15} /> Haftalık sabit dersler · {p.grade}. sınıf <span className="chip n">{aktifler.length}</span>
       </summary>
       <p className="m">
-        Her Cumartesi programa kendiliğinden girer (Pazartesi sabahı ve Akıllı Etüt aktarımından önce). Bu saatlerde öğretmen ve öğrenciler dolu sayılır. Programdan elle sildiğin ders o hafta geri
-        gelmez. İki grup seçersen haftalık sırayla döner; iki öğretmen seçersen ikisi de yazılır, öğrenci seçer.
+        Her hafta aynı gruba giren dersler (Türkçe, Matematik…) ve haftalık sırayla dönenler (Din / İngilizce gibi: 1. hafta bir gruba, ertesi hafta diğerine). Ders saati ilk haftanın
+        saatidir; sonraki haftalarda saatler kayar. Programa yukarıdaki düğmeyle eklenir.
       </p>
       {p.satirlar.length > 0 && (
         <ul className="ak-sabit-liste">
@@ -1689,12 +1775,10 @@ function SabitDerslerPaneli(p: {
             Kimlere
             <select
               aria-label="Kimlere"
-              value={form.hedef === 'sinif' ? 'sinif' : (form.grup_ids[0] ?? '')}
-              onChange={(e) =>
-                setForm(e.target.value === 'sinif' ? { ...form, hedef: 'sinif', grup_ids: [] } : { ...form, hedef: 'grup', grup_ids: [e.target.value, ...form.grup_ids.slice(1)] })
-              }
+              value={form.grup_ids[0] ?? ''}
+              onChange={(e) => setForm({ ...form, hedef: 'grup', grup_ids: [e.target.value, ...form.grup_ids.slice(1)] })}
             >
-              <option value="sinif">{p.grade}. sınıfın tamamı (sınıf etüdü)</option>
+              <option value="">Grup seç</option>
               {p.gruplar.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.ad} ({g.ogrenciler.length} öğrenci)
@@ -1742,7 +1826,7 @@ function SabitDerslerPaneli(p: {
             </select>
           </label>
           <label className="field">
-            Ders saati
+            İlk haftaki saati
             <select aria-label="Sabit ders saati" value={form.ders_saati} onChange={(e) => setForm({ ...form, ders_saati: Number(e.target.value) })}>
               {p.saatler.map((x, i) => (
                 <option key={i} value={i + 1}>
@@ -1762,7 +1846,7 @@ function SabitDerslerPaneli(p: {
             </select>
           </label>
           <label className="et-check">
-            <input type="checkbox" checked={form.aktif} onChange={(e) => setForm({ ...form, aktif: e.target.checked })} /> Her hafta yazılsın
+            <input type="checkbox" checked={form.aktif} onChange={(e) => setForm({ ...form, aktif: e.target.checked })} /> Etkin
           </label>
           <div className="ak-sabit-eylem">
             <button className="btn pri sm" disabled={busy} onClick={() => void kaydet()}>
@@ -1778,11 +1862,6 @@ function SabitDerslerPaneli(p: {
           <button className="btn sm" onClick={() => setForm(bos())}>
             <Icon name="plus" size={13} /> Sabit ders ekle
           </button>
-          {aktifler.length > 0 && (
-            <button className="btn sm" disabled={busy} onClick={() => void yerlestir()}>
-              <Icon name="cal" size={13} /> {trD(p.tarih)} programına yerleştir
-            </button>
-          )}
         </div>
       )}
     </details>
