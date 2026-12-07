@@ -173,6 +173,13 @@ test('işlenen konu sıradan düşer; sabit dersler düğmeyle programa eklenir,
   await expect(kart.getByTestId('sabit-ekle')).toBeDisabled()
   await expect(ak.getByTestId('sabit-dersler')).toContainText('bu Cumartesi programda')
   await page.screenshot({ path: 'test-results/akilli-etut-sabit.png', fullPage: true })
+  // Program silinirse sabit dersler yeniden eklenebilir
+  await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
+  await page.reload()
+  await page.getByRole('button', { name: 'Akıllı Etüt' }).click()
+  await ak.getByRole('button', { name: '7. sınıf' }).click()
+  await ak.getByLabel('Cumartesi').selectOption(tarih)
+  await expect(ak.getByTestId('sabit-program').getByTestId('sabit-ekle')).toBeEnabled()
 
   await svc.from('etut_sabit_dersler').delete().eq('school_id', SCHOOL).eq('grade', 7)
   await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', tarih)
