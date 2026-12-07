@@ -2,6 +2,7 @@
 // sayfa "Bu sayfada bir hata oluştu" ve "Sayfayı yenile" gösterir, hata sunucuya kaydedilir (hataKaydi).
 import { Component, type ReactNode } from 'react'
 import { hataBildir } from '@/lib/hataKaydi'
+import { parcaHatasi, parcaYenile } from '@/lib/parcaYenile'
 
 export class HataSiniri extends Component<{ children: ReactNode }, { hata: Error | null }> {
   state = { hata: null as Error | null }
@@ -13,6 +14,10 @@ export class HataSiniri extends Component<{ children: ReactNode }, { hata: Error
   }
   render() {
     if (!this.state.hata) return this.props.children
+    // Yüklenemeyen sayfa parçası aynı sekmede yeniden denenemez (tarayıcı başarısız içe aktarmayı saklar): iki düğme de
+    // parçayı önbelleği atlayarak indirip sayfayı yeniler.
+    const parca = parcaHatasi(this.state.hata)
+    const yenile = () => (parca ? void parcaYenile(this.state.hata) : location.reload())
     // Yeni yayından sonra eksik sayfa parçası: sayfa kendiliğinden yenileniyor
     if (window.__bkYenileniyor)
       return (
@@ -27,10 +32,10 @@ export class HataSiniri extends Component<{ children: ReactNode }, { hata: Error
           Hata okul yönetimine otomatik bildirildi. Sayfayı yenilemeyi dene; sorun sürerse başka bir sayfadan devam edebilirsin.
         </p>
         <div className="btns">
-          <button type="button" className="btn pri" onClick={() => location.reload()}>
+          <button type="button" className="btn pri" onClick={yenile}>
             Sayfayı yenile
           </button>
-          <button type="button" className="btn" onClick={() => this.setState({ hata: null })}>
+          <button type="button" className="btn" onClick={() => (parca ? yenile() : this.setState({ hata: null }))}>
             Tekrar dene
           </button>
         </div>
