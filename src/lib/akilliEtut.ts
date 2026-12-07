@@ -33,7 +33,7 @@ export const VARSAYILAN_AYAR: AkilliAyar = {
   agirlik: true,
   enAzSoru: 2,
   grupMin: 6,
-  grupMax: 15,
+  grupMax: 16,
   dersBasinaGrup: 3,
   ogrenciBasinaEtut: 3,
   karma: true,
@@ -245,6 +245,8 @@ export interface GrupOnerisi {
   kucuk: { ders: Subject; unite: string; ogrenciler: OgrenciUnite[] }[]
   /** Öğrenci başına etüt sınırı yüzünden yedeğe düşenler. */
   sinirAsan: string[]
+  /** Ders başına grup sınırı dolduğu için bu hafta grup kurulamayan üniteler (sonraki haftaya kalır). */
+  acikta: { ders: Subject; unite: string; ogrenciler: OgrenciUnite[] }[]
 }
 
 const HARF = 'ABCDEFGH'
@@ -253,6 +255,7 @@ const yuzde = (x: number) => Math.round(x * 100)
 export function grupOner(tablo: IhtiyacTablosu, ayar: AkilliAyar, ders: (code: Subject) => { kisa: string; kod: string }): GrupOnerisi {
   const gruplar: PlanGrup[] = []
   const kucuk: GrupOnerisi['kucuk'] = []
+  const acikta: GrupOnerisi['acikta'] = []
   const dersler = [...new Set(tablo.satirlar.map((s) => s.ders))]
   for (const d of dersler) {
     const atanan = new Set<string>()
@@ -281,8 +284,12 @@ export function grupOner(tablo: IhtiyacTablosu, ayar: AkilliAyar, ders: (code: S
       return g
     }
     for (const s of tablo.satirlar.filter((x) => x.ders === d && !x.azSoru)) {
-      if (sayi >= ayar.dersBasinaGrup) break
       const aday = s.zorlanan.filter((o) => !atanan.has(o.sid))
+      if (sayi >= ayar.dersBasinaGrup) {
+        if (aday.length >= ayar.grupMin) acikta.push({ ders: d, unite: s.unite, ogrenciler: aday })
+        else if (aday.length) bekleyen.push({ satir: s, aday })
+        continue
+      }
       if (aday.length < ayar.grupMin) {
         if (aday.length) bekleyen.push({ satir: s, aday })
         continue
@@ -346,7 +353,7 @@ export function grupOner(tablo: IhtiyacTablosu, ayar: AkilliAyar, ders: (code: S
       g.yedek = [o, ...g.yedek]
     }
   }
-  return { gruplar, kucuk, sinirAsan }
+  return { gruplar, kucuk, sinirAsan, acikta }
 }
 
 /** Öğrencinin bir ünitedeki durumu için tek cümle (öğretmen ekranı; etiketsiz). */
@@ -444,7 +451,8 @@ export function tekSaatSec(g: PlanGrup, digerleri: PlanGrup[], saatSayisi = 5, d
 }
 
 /** Birebir önerisindeki 2+ öğrenciyi küçük bir grupta toplar (diğer gruplar gibi düzenlenebilir kart). */
-export function kucukGrupKur(k: { ders: Subject; unite: string; ogrenciler: OgrenciUnite[] }, ders: { kisa: string; kod: string }, varolan: PlanGrup[]): PlanGrup {
+export function kucukGrupKur(k: { ders: Subject; unite: string; ogrenciler: OgrenciUnite[] }, ders: { kisa: string; kod: string }, varolan: PlanGrup[], grupMax = VARSAYILAN_AYAR.grupMax): PlanGrup {
+  const uye = k.ogrenciler.slice(0, grupMax)
   let n = 1
   while (varolan.some((g) => g.id === `${k.ders}-K${n}`)) n++
   return {
@@ -459,10 +467,10 @@ export function kucukGrupKur(k: { ders: Subject; unite: string; ogrenciler: Ogre
     ders_saati: null,
     salon: '',
     isinma_soru: 0,
-    ogrenciler: k.ogrenciler.map((o) => ({ id: o.sid, kaynak: 'oneri', once: o.ihtiyac })),
-    yedek: [],
+    ogrenciler: uye.map((o) => ({ id: o.sid, kaynak: 'oneri', once: o.ihtiyac })),
+    yedek: k.ogrenciler.slice(grupMax).map((o) => ({ id: o.sid, kaynak: 'oneri', once: o.ihtiyac })),
     karsi: [],
-    neden: `Küçük grup: birebir önerilen ${k.ogrenciler.length} öğrenci bu ünitede birlikte çalışır.`,
+    neden: `Küçük grup: bu ünitede zorlanan ${uye.length} öğrenci birlikte çalışır.`,
     kucuk: true,
   }
 }
@@ -634,4 +642,97 @@ export function etkiHesapla(gruplar: PlanGrup[], sonraki: IhtiyacTablosu): GrupE
     const k = olc(g, [...g.karsi, ...g.yedek])
     return { grupId: g.id, once: a.once, sonra: a.sonra, olculen: a.n, karsiOnce: k.once, karsiSonra: k.sonra, karsiOlculen: k.n, ilkIsaret: sonraki.denemeSayisi < 2 }
   })
+}
+
+// ── İşlenen konular, sınıf etüdü, sabit dersler (0116) ───────────────────────
+
+/** Son denemeden sonra programa aktarılmış (hücresi hâlâ duran) Akıllı Etüt grupları: "öğrenci|ders|ünite" işlendi sayılır.
+ *  Öğrencinin etüde gelip gelmediğine bakılmaz; yazılan konu işlenmiş kabul edilir. Yeni deneme gelince sıfırlanır. */
+export function islenenler(
+  planlar: { durum: string; tarih: string; gruplar: PlanGrup[] }[],
+  sonDenemeTarihi: string,
+  mevcutHucre: Set<string>,
+  oncesi: string,
+): Set<string> {
+  const out = new Set<string>()
+  for (const pl of planlar) {
+    if (pl.durum !== 'aktarildi' || pl.tarih <= sonDenemeTarihi || pl.tarih >= oncesi) continue
+    for (const g of pl.gruplar) {
+      if (!g.hucre_id || !mevcutHucre.has(g.hucre_id)) continue
+      for (const o of g.ogrenciler) for (const u of g.uniteler.length ? g.uniteler : [g.unite]) out.add(`${o.id}|${g.ders}|${u}`)
+    }
+  }
+  return out
+}
+
+/** İşlenen öğrenci × üniteleri zorlananlardan çıkarır. */
+export function islenenCikar(tablo: IhtiyacTablosu, islenen: Set<string>): { tablo: IhtiyacTablosu; cikan: number; uniteler: number } {
+  if (!islenen.size) return { tablo, cikan: 0, uniteler: 0 }
+  let cikan = 0
+  let uniteler = 0
+  const satirlar = tablo.satirlar.map((s) => {
+    const kalan = s.zorlanan.filter((o) => !islenen.has(`${o.sid}|${s.ders}|${s.unite}`))
+    if (kalan.length < s.zorlanan.length) {
+      cikan += s.zorlanan.length - kalan.length
+      uniteler++
+    }
+    return kalan.length === s.zorlanan.length ? s : { ...s, zorlanan: kalan }
+  })
+  return { tablo: { ...tablo, satirlar }, cikan, uniteler }
+}
+
+/** Sınıf etüdü olan sınıf düzeyi (5'ler): büyük grup kurulmaz; zorlanılan her ünite küçük grup adayı olarak listelenir. */
+export function kucukAdaylar(tablo: IhtiyacTablosu): GrupOnerisi['kucuk'] {
+  return tablo.satirlar
+    .filter((s) => !s.azSoru && s.zorlanan.length)
+    .map((s) => ({ ders: s.ders, unite: s.unite, ogrenciler: s.zorlanan }))
+    .sort((a, b) => b.ogrenciler.length - a.ogrenciler.length)
+}
+
+export interface SabitDers {
+  id: string
+  kademe: 'ortaokul' | 'lise'
+  grade: number
+  ad: string
+  hedef: 'sinif' | 'grup'
+  grup_ids: string[]
+  teacher_ids: string[]
+  ders_saati: number
+  baslangic: string
+  aktif: boolean
+}
+
+/** O Cumartesi hangi grup: başlangıç haftası 1. grup, ertesi hafta 2. grup… (sunucudaki etut_sabit_ic ile aynı). */
+export function sabitGrup(r: Pick<SabitDers, 'grup_ids' | 'baslangic'>, tarih: string): string | null {
+  if (!r.grup_ids.length || tarih < r.baslangic) return null
+  const hafta = Math.round((Date.parse(tarih) - Date.parse(r.baslangic)) / (7 * 864e5))
+  return r.grup_ids[hafta % r.grup_ids.length] ?? null
+}
+
+/** Henüz programa yerleşmemiş sabit dersler o Cumartesi dolu sayılır (öğretmen + öğrenciler). */
+export function sabitDoluluk(
+  satirlar: SabitDers[],
+  tarih: string,
+  yerlesen: Set<string>,
+  grupUyeleri: (id: string) => { ad: string; ogrenciler: string[] } | undefined,
+  sinifOgr: (grade: number) => string[],
+  saatOf: (k: 'ortaokul' | 'lise') => Saat[],
+): DoluKayit[] {
+  const out: DoluKayit[] = []
+  for (const r of satirlar) {
+    if (!r.aktif || tarih < r.baslangic || yerlesen.has(r.id)) continue
+    const saat = saatOf(r.kademe)[r.ders_saati - 1]
+    if (!saat) continue
+    let ogr: string[] = []
+    let ad = `${r.grade}. sınıflar`
+    if (r.hedef === 'sinif') ogr = sinifOgr(r.grade)
+    else {
+      const g = grupUyeleri(sabitGrup(r, tarih) ?? '')
+      if (!g) continue
+      ogr = g.ogrenciler
+      ad = g.ad
+    }
+    for (const t of r.teacher_ids) out.push({ saat, teacher_id: t, ogrenciler: ogr, nerede: `sabit derste (${ad} · ${r.ad})` })
+  }
+  return out
 }

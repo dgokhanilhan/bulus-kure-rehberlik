@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Dataset, Question, Result } from './analiz'
-import { VARSAYILAN_AYAR, cakismaCoz, dolulukHesapla, etkiHesapla, grupOner, ihtiyacTablosu, kucukGrupKur, ogrenciCumlesi, ogretmenAta, ogretmenCakismaGider, saatAta, tekSaatSec, type AkilliAyar, type PlanGrup } from './akilliEtut'
+import { VARSAYILAN_AYAR, cakismaCoz, dolulukHesapla, etkiHesapla, grupOner, ihtiyacTablosu, islenenCikar, islenenler, kucukAdaylar, kucukGrupKur, ogrenciCumlesi, ogretmenAta, ogretmenCakismaGider, sabitDoluluk, sabitGrup, saatAta, tekSaatSec, type AkilliAyar, type IhtiyacTablosu, type PlanGrup, type SabitDers } from './akilliEtut'
 
 // Durum biçimi: büyük harf doğru, küçük harf yanlış, '_' boş, '*' okunamadı
 const soru = (exam: string, subject: string, q_no: number, kod: string | null, match: Question['match'] = 'code_exact'): Question => ({
@@ -82,7 +82,7 @@ describe('Akıllı Etüt ihtiyaç tablosu', () => {
 describe('Akıllı Etüt grup önerisi', () => {
   const ogr = (n: number, p = 's') => Array.from({ length: n }, (_, i) => `${p}${String(i).padStart(2, '0')}`)
 
-  it('en çok 15 kişi: 20 zorlanan iki gruba bölünür, öğrenci bir derste bir gruba girer', () => {
+  it('en çok 16 kişi: 20 zorlanan iki gruba bölünür, öğrenci bir derste bir gruba girer', () => {
     const ids = ogr(20)
     const r = ids.flatMap((s) => [sonuc('e1', s, { MAT: 'abcd', FEN: 'AB' }), sonuc('e2', s, { MAT: 'abcd', FEN: 'AB' })])
     const t = ihtiyacTablosu(veriSeti(r, SORULAR), ['e1', 'e2'], ids, uniteBul)
@@ -95,7 +95,7 @@ describe('Akıllı Etüt grup önerisi', () => {
     ])
     expect(mat.map((g) => g.ad)).toEqual(['Mat-A', 'Mat-B'])
     expect(new Set(mat.flatMap((g) => g.ogrenciler.map((x) => x.id))).size).toBe(20)
-    expect(mat.every((g) => g.ogrenciler.length <= 15)).toBe(true)
+    expect(mat.every((g) => g.ogrenciler.length <= 16)).toBe(true)
     expect(o.gruplar.some((g) => g.ders === 'FEN')).toBe(false)
   })
 
@@ -103,8 +103,8 @@ describe('Akıllı Etüt grup önerisi', () => {
     const ids = ogr(50)
     const r = ids.map((s) => sonuc('e2', s, { MAT: 'abCD', FEN: 'AB' }))
     const o = grupOner(ihtiyacTablosu(veriSeti(r, SORULAR), ['e2'], ids, uniteBul), VARSAYILAN_AYAR, ders)
-    expect(o.gruplar.map((g) => g.ogrenciler.length)).toEqual([15, 15, 15])
-    expect(o.gruplar[2]!.yedek).toHaveLength(5)
+    expect(o.gruplar.map((g) => g.ogrenciler.length)).toEqual([16, 16, 16])
+    expect(o.gruplar[2]!.yedek).toHaveLength(2)
     expect(o.gruplar[0]!.neden).toContain('ders içi tekrar')
   })
 
@@ -250,5 +250,83 @@ describe('öğretmen çakışması: kademeler arası, ana öğretmen, küçük g
     const h = tekSaatSec({ ...kg, teacher_id: 't2' }, var_, 5)
     expect(h).not.toBe(1) // a öğrencisi 1. saatte A grubunda
     expect(h).not.toBe(2) // t2 2. saatte B grubunda
+  })
+})
+
+describe('işlenen konular, sınıf etüdü, sabit dersler (0116)', () => {
+  const satir = (ders: string, unite: string, sids: string[]) => ({
+    ders,
+    unite,
+    soru: 4,
+    ogrenciler: sids.map((sid) => ({ sid, ihtiyac: 0.8, soru: 4, yanlis: 3, bos: 0, zorDeneme: 2 })),
+    zorlanan: sids.map((sid) => ({ sid, ihtiyac: 0.8, soru: 4, yanlis: 3, bos: 0, zorDeneme: 2 })),
+    tekrarEden: sids.length,
+    kademeGeneli: false,
+    azSoru: false,
+  })
+  const tablo = (satirlar: ReturnType<typeof satir>[]) => ({ satirlar, disarida: 0, veriYok: [], denemeSayisi: 2 }) as unknown as IhtiyacTablosu
+  const grup = (o: Partial<PlanGrup>): PlanGrup => ({ id: 'g', ad: 'Mat-A', ders: 'MAT', ders_kodu: 'MAT', unite: 'Kesirler', uniteler: ['Kesirler'], karma: false, teacher_id: 't', ders_saati: 1, salon: '', isinma_soru: 0, ogrenciler: [], yedek: [], karsi: [], neden: '', ...o })
+
+  it('son denemeden sonra aktarılan ve hücresi duran etüt işlendi sayılır; gelip gelmemesine bakılmaz', () => {
+    const g = grup({ hucre_id: 'h1', ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }, { id: 'b', kaynak: 'oneri', once: 1 }] })
+    const silinen = grup({ hucre_id: 'h2', unite: 'Açılar', uniteler: ['Açılar'], ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }] })
+    const planlar = [
+      { durum: 'aktarildi', tarih: '2026-12-12', gruplar: [g, silinen] },
+      { durum: 'aktarildi', tarih: '2026-11-28', gruplar: [grup({ hucre_id: 'h3', unite: 'Üslü', uniteler: ['Üslü'], ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }] })] },
+      { durum: 'taslak', tarih: '2026-12-12', gruplar: [grup({ hucre_id: 'h4', unite: 'Oran', uniteler: ['Oran'], ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }] })] },
+    ]
+    const isl = islenenler(planlar, '2026-12-01', new Set(['h1', 'h3', 'h4']), '2026-12-19')
+    expect([...isl].sort()).toEqual(['a|MAT|Kesirler', 'b|MAT|Kesirler'])
+    // Aynı Cumartesi (ya da sonrası) için öneri hazırlanırken o günün aktarımı sayılmaz
+    expect(islenenler(planlar, '2026-12-01', new Set(['h1']), '2026-12-12').size).toBe(0)
+    const t = tablo([satir('MAT', 'Kesirler', ['a', 'b', 'c']), satir('MAT', 'Tam sayılar', ['a', 'd'])])
+    const r = islenenCikar(t, isl)
+    expect(r.cikan).toBe(2)
+    expect(r.uniteler).toBe(1)
+    expect(r.tablo.satirlar[0]!.zorlanan.map((o) => o.sid)).toEqual(['c'])
+    expect(r.tablo.satirlar[1]!.zorlanan.map((o) => o.sid)).toEqual(['a', 'd'])
+  })
+
+  it('ders başına grup sınırını aşan üniteler kaybolmaz: açıkta listesine düşer', () => {
+    const ids = (p: string) => Array.from({ length: 8 }, (_, i) => `${p}${i}`)
+    const t = tablo([satir('MAT', 'A', ids('a')), satir('MAT', 'B', ids('b')), satir('MAT', 'C', ids('c')), satir('MAT', 'D', ids('d'))])
+    const o = grupOner(t, VARSAYILAN_AYAR, () => ({ kisa: 'Mat', kod: 'MAT' }))
+    expect(o.gruplar).toHaveLength(3)
+    expect(o.acikta.map((k) => [k.unite, k.ogrenciler.length])).toEqual([['D', 8]])
+    // Açıktakilerden grup: en çok 16 kişi, fazlası yedek
+    const buyuk = { ders: 'MAT', unite: 'E', ogrenciler: Array.from({ length: 18 }, (_, i) => ({ sid: `e${i}`, ihtiyac: 0.7, soru: 4, yanlis: 2, bos: 1, zorDeneme: 2 })) }
+    const g = kucukGrupKur(buyuk as never, { kisa: 'Mat', kod: 'MAT' }, o.gruplar)
+    expect(g.ogrenciler).toHaveLength(16)
+    expect(g.yedek).toHaveLength(2)
+  })
+
+  it('sınıf etüdü düzeyinde zorlanılan her ünite küçük grup adayıdır (çoktan aza)', () => {
+    const k = kucukAdaylar(tablo([satir('FEN', 'Kuvvet', ['a']), satir('TUR', 'Metin', ['a', 'b', 'c'])]))
+    expect(k.map((x) => [x.unite, x.ogrenciler.length])).toEqual([
+      ['Metin', 3],
+      ['Kuvvet', 1],
+    ])
+  })
+
+  it('sabit ders grupları haftalık sırayla döner; yerleşmemiş sabit ders o saati doldurur', () => {
+    const r: SabitDers = { id: 's1', kademe: 'ortaokul', grade: 8, ad: 'Din / İngilizce', hedef: 'grup', grup_ids: ['g1', 'g2'], teacher_ids: ['din', 'ing'], ders_saati: 2, baslangic: '2026-12-12', aktif: true }
+    expect(sabitGrup(r, '2026-12-12')).toBe('g1')
+    expect(sabitGrup(r, '2026-12-19')).toBe('g2')
+    expect(sabitGrup(r, '2026-12-26')).toBe('g1')
+    expect(sabitGrup(r, '2026-12-05')).toBeNull()
+    const saat = [{ bas: '09:00', bit: '09:40' }, { bas: '09:50', bit: '10:30' }]
+    const uyeler = (id: string) => ({ g1: { ad: '8 - 1. Grup', ogrenciler: ['x', 'y'] }, g2: { ad: '8 - 2. Grup', ogrenciler: ['z'] } })[id]
+    const sinif: SabitDers = { ...r, id: 's2', grade: 5, ad: 'Türkçe', hedef: 'sinif', grup_ids: [], teacher_ids: ['tur'], ders_saati: 1 }
+    const k = sabitDoluluk([r, sinif], '2026-12-19', new Set(), uyeler, () => ['p', 'q'], () => saat)
+    expect(k.map((x) => [x.teacher_id, x.saat.bas, x.ogrenciler.join()])).toEqual([
+      ['din', '09:50', 'z'],
+      ['ing', '09:50', 'z'],
+      ['tur', '09:00', 'p,q'],
+    ])
+    // Yerleşmiş sabit ders programdan okunur (silindiyse dolu sayılmaz)
+    expect(sabitDoluluk([r, sinif], '2026-12-19', new Set(['s1', 's2']), uyeler, () => [], () => saat)).toEqual([])
+    const d = dolulukHesapla(k, saat)
+    expect(d.ogretmen?.get('din')?.has(2)).toBe(true)
+    expect(d.ogrenci?.get('p')?.has(1)).toBe(true)
   })
 })

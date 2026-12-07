@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
 import { pages } from './sayfali'
-import type { AkilliAyar, DoluKayit, PlanGrup } from './akilliEtut'
+import type { AkilliAyar, DoluKayit, PlanGrup, SabitDers } from './akilliEtut'
 import type { KazanimGirdi } from './etutUnite'
 import type { Kademe, Saat } from './etut'
 
@@ -156,4 +156,82 @@ export async function anaOgretmenKaydet(schoolId: string, grade: number, ders: s
     ? await supabase.from('etut_ana_ogretmen').upsert({ school_id: schoolId, grade, ders, ogretmenler: temiz, updated_at: new Date().toISOString() })
     : await supabase.from('etut_ana_ogretmen').delete().eq('grade', grade).eq('ders', ders)
   if (r.error) throw new Error(r.error.message)
+}
+
+// ── Sabit dersler (0116) ────────────────────────────────────────────────────
+
+export function useSabitDersler(enabled = true) {
+  return useQuery({
+    queryKey: ['akilli-etut', 'sabit'],
+    enabled,
+    queryFn: async (): Promise<SabitDers[]> => {
+      const { data, error } = await supabase
+        .from('etut_sabit_dersler')
+        .select('id, kademe, grade, ad, hedef, grup_ids, teacher_ids, ders_saati, baslangic, aktif')
+        .order('grade')
+        .order('ders_saati')
+      if (error) throw new Error(error.message)
+      return (data ?? []) as SabitDers[]
+    },
+  })
+}
+
+/** O Cumartesiye yerleşmiş sabit dersler (bir kez yerleşir; elle silinen kendiliğinden geri gelmez). */
+export function useSabitYerlesim(tarih: string | null) {
+  return useQuery({
+    queryKey: ['akilli-etut', 'sabit-yerlesim', tarih],
+    enabled: !!tarih,
+    queryFn: async (): Promise<Set<string>> => {
+      const { data, error } = await supabase.from('etut_sabit_yerlesim').select('sabit_id').eq('tarih', tarih!)
+      if (error) throw new Error(error.message)
+      return new Set((data ?? []).map((r) => r.sabit_id as string))
+    },
+  })
+}
+
+export async function sabitKaydet(r: Omit<SabitDers, 'id'> & { id?: string }) {
+  const row = {
+    kademe: r.kademe,
+    grade: r.grade,
+    ad: r.ad.trim(),
+    hedef: r.hedef,
+    grup_ids: r.hedef === 'sinif' ? [] : r.grup_ids.filter(Boolean),
+    teacher_ids: [...new Set(r.teacher_ids.filter(Boolean))],
+    ders_saati: r.ders_saati,
+    baslangic: r.baslangic,
+    aktif: r.aktif,
+    updated_at: new Date().toISOString(),
+  }
+  const q = r.id ? supabase.from('etut_sabit_dersler').update(row).eq('id', r.id) : supabase.from('etut_sabit_dersler').insert(row)
+  const { error } = await q
+  if (error) throw new Error(error.message)
+}
+
+export async function sabitSil(id: string) {
+  const { error } = await supabase.from('etut_sabit_dersler').delete().eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+export async function sabitYerlestir(tarih: string, kademe: Kademe, saatler: Saat[]) {
+  const { data, error } = await supabase.rpc('etut_sabit_yerlestir', { p_tarih: tarih, p_kademe: kademe, p_saatler: saatler })
+  if (error) throw new Error(error.message)
+  return data as { eklenen: number; atlanan: { ad: string; neden: string }[] }
+}
+
+/** Plan gruplarının hücreleri hâlâ programda mı (program silindiyse konu işlenmemiş sayılır). */
+export function useMevcutHucreler(ids: string[]) {
+  const anahtar = [...ids].sort().join(',')
+  return useQuery({
+    queryKey: ['akilli-etut', 'mevcut-hucre', anahtar],
+    enabled: ids.length > 0,
+    queryFn: async (): Promise<Set<string>> => {
+      const out = new Set<string>()
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data, error } = await supabase.from('etut_hucreler').select('id').in('id', ids.slice(i, i + 200))
+        if (error) throw new Error(error.message)
+        for (const r of data ?? []) out.add(r.id as string)
+      }
+      return out
+    },
+  })
 }

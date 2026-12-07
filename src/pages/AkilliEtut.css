@@ -104,3 +104,12 @@
 @media (max-width: 640px) {
   .ak-ana-satir { grid-template-columns: 1fr; }
 }
+
+/* Haftalık sabit dersler (0116) */
+.ak-sabit-liste { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.ak-sabit-liste li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
+.ak-sabit-liste li.pasif { color: var(--ink-2); }
+.ak-sabit-eylem { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ak-sabit-eylem .btn { min-height: 44px; }
+.ak-sabit-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 12px; margin-top: 8px; align-items: end; }
+.ak-acikta { border-left: 3px solid var(--line); border-radius: 0; padding-left: 10px; }
