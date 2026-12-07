@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Dataset, Question, Result } from './analiz'
-import { VARSAYILAN_AYAR, cakismaCoz, dolulukHesapla, etkiHesapla, grupOner, ihtiyacTablosu, islenenCikar, islenenler, kucukGrupKur, ogrenciCumlesi, ogretmenAta, ogretmenCakismaGider, sabitGrup, sabitPlanla, varsayilanKaydir, saatAta, tekSaatSec, type AkilliAyar, type IhtiyacTablosu, type PlanGrup, type SabitDers } from './akilliEtut'
+import { VARSAYILAN_AYAR, grupBol, cakismaCoz, dolulukHesapla, etkiHesapla, grupOner, ihtiyacTablosu, islenenCikar, islenenler, kucukGrupKur, ogrenciCumlesi, ogretmenAta, ogretmenCakismaGider, sabitGrup, sabitPlanla, varsayilanKaydir, saatAta, tekSaatSec, type AkilliAyar, type IhtiyacTablosu, type PlanGrup, type SabitDers } from './akilliEtut'
 
 // Durum biçimi: büyük harf doğru, küçük harf yanlış, '_' boş, '*' okunamadı
 const soru = (exam: string, subject: string, q_no: number, kod: string | null, match: Question['match'] = 'code_exact'): Question => ({
@@ -250,6 +250,21 @@ describe('öğretmen çakışması: kademeler arası, ana öğretmen, küçük g
     const h = tekSaatSec({ ...kg, teacher_id: 't2' }, var_, 5)
     expect(h).not.toBe(1) // a öğrencisi 1. saatte A grubunda
     expect(h).not.toBe(2) // t2 2. saatte B grubunda
+  })
+})
+
+describe('grubu böl', () => {
+  it('aynı ünite iki gruba ayrılır; en çok zorlananlar ilk grupta, 4 öğrenciden azsa bölünmez', () => {
+    const o = (id: string, once: number) => ({ id, kaynak: 'oneri' as const, once })
+    const g: PlanGrup = { id: 'MAT-0', ad: 'Mat-A', ders: 'MAT', ders_kodu: 'MAT', unite: 'Kesirler', uniteler: ['Kesirler'], karma: false, teacher_id: 't1', ders_saati: 2, salon: '', isinma_soru: 5, ogrenciler: [o('a', 0.5), o('b', 0.9), o('c', 0.7), o('d', 0.6), o('e', 0.8)], yedek: [o('y', 0.4)], karsi: [], neden: '' }
+    const r = grupBol(g, [g])!
+    expect(r[0].ogrenciler.map((x) => x.id)).toEqual(['b', 'e', 'c'])
+    expect(r[1].ogrenciler.map((x) => x.id)).toEqual(['d', 'a'])
+    expect([r[1].id, r[1].ad, r[1].unite, r[1].isinma_soru]).toEqual(['MAT-0-2', 'Mat-A-2', 'Kesirler', 5])
+    expect(r[0].yedek).toHaveLength(1)
+    expect(r[1].yedek).toHaveLength(0)
+    expect(grupBol({ ...g, ogrenciler: g.ogrenciler.slice(0, 3) }, [g])).toBeNull()
+    expect(grupBol(g, [g, r[1]])![1].ad).toBe('Mat-A-3')
   })
 })
 

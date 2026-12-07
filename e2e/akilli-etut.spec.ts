@@ -82,7 +82,14 @@ test('rehber: ortak eksikler, grup önerisi ve programa aktarım', async ({ page
   await grup.getByLabel('Ders saati').selectOption({ index: 2 })
   await grup.getByLabel('Isınma ödevi').selectOption('10')
   await page.screenshot({ path: 'test-results/akilli-etut-gruplar.png', fullPage: true })
-  // Fen grubunu kaldır: yalnız matematik aktarılır
+  // Grubu böl: aynı ünite, daha az öğrenciyle iki grup (en çok zorlananlar ilkinde)
+  await ak.getByRole('article', { name: /^Fen-A grubu/ }).getByRole('button', { name: 'Grubu böl' }).click()
+  await expect(page.getByText(/Fen-A ikiye bölündü: 4 \+ 3 öğrenci/)).toBeVisible()
+  await expect(ak.getByRole('article', { name: /^Fen-A grubu/ })).toContainText('4/16')
+  await expect(ak.getByRole('article', { name: /^Fen-A-2 grubu/ })).toContainText('3/16')
+  await expect(ak.getByRole('article', { name: /^Fen-A-2 grubu/ })).toContainText('Hücre ve bölünmeler')
+  // Fen gruplarını kaldır: yalnız matematik aktarılır
+  await ak.getByRole('article', { name: /^Fen-A-2 grubu/ }).getByRole('button', { name: 'Grubu kaldır' }).click()
   await ak.getByRole('article', { name: /^Fen-A grubu/ }).getByRole('button', { name: 'Grubu kaldır' }).click()
   await ak.getByLabel('Cumartesi').selectOption({ index: 7 })
   const tarih = await ak.getByLabel('Cumartesi').inputValue()
