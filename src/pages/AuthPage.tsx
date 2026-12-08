@@ -242,9 +242,16 @@ const DEMO: [string, string, string][] = import.meta.env.DEV
   ? [
       ['Rehber öğretmen', 'rehber@buluskure.k12.tr', 'Rehber123!'],
       ['Matematik öğretmeni', 'matematik@buluskure.k12.tr', 'Mat12345!'],
-      ['Veli · Elif Yıldız', 'ayse.yildiz@ornek.com', 'Veli1234!'],
-      ['Öğrenci · Elif Yıldız', 'elif.yildiz@ornek.com', 'Ogrenci123!'],
+      ['Veli · Elif Yıldız (8/A)', 'ayse.yildiz@ornek.com', 'Veli1234!'],
+      ['Öğrenci · Elif Yıldız (8/A)', 'elif.yildiz@ornek.com', 'Ogrenci123!'],
       ['Onay bekleyen öğrenci', 'mert.demir@ornek.com', 'Ogrenci123!'],
+      // 5-7. sınıf hesapları yalnız deneme ortamında var (supabase/demo/ek-kademeler.sql).
+      ['Veli · Nil Acar (7/A)', 'seda.acar@ornek.com', 'Veli1234!'],
+      ['Öğrenci · Nil Acar (7/A)', 'nil.acar@ornek.com', 'Ogrenci123!'],
+      ['Veli · Duru Şimşek (6/A)', 'okan.simsek@ornek.com', 'Veli1234!'],
+      ['Öğrenci · Duru Şimşek (6/A)', 'duru.simsek@ornek.com', 'Ogrenci123!'],
+      ['Veli · Ada Yılmaz (5/A)', 'gul.yilmaz@ornek.com', 'Veli1234!'],
+      ['Öğrenci · Ada Yılmaz (5/A)', 'ada.yilmaz@ornek.com', 'Ogrenci123!'],
     ]
   : []
 
