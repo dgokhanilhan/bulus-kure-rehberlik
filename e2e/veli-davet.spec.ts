@@ -84,6 +84,32 @@ test.describe.serial('Veli davet kampanyası', () => {
     await wa.close()
     await expect(ayse).toContainText('WhatsApp')
     await shot(page, 'veli-davet-1-yonetim')
+
+    // Davet mektupları: velisi bağlı olmayan her öğrenciye ayrı A4 PDF (adı öğrencinin adı), tek ZIP; kod değişmez
+    await page.getByLabel('Kimler için').selectOption({ label: '8/A' })
+    const zipIndir = page.waitForEvent('download')
+    await page.getByTestId('vd-mektup').click()
+    const zip = await zipIndir
+    expect(zip.suggestedFilename()).toBe('veli-davet-mektuplari-8-A.zip')
+    await zip.saveAs('e2e-artifacts/veli-davet-mektuplari.zip')
+    const { readFile, writeFile } = await import('node:fs/promises')
+    const b = await readFile('e2e-artifacts/veli-davet-mektuplari.zip')
+    const adlar: string[] = []
+    for (let i = 0; i + 30 < b.length; ) {
+      if (b.readUInt32LE(i) !== 0x04034b50) break
+      const boy = b.readUInt32LE(i + 18)
+      const n = b.readUInt16LE(i + 26)
+      const ad = b.subarray(i + 30, i + 30 + n).toString('utf8')
+      const veri = b.subarray(i + 30 + n, i + 30 + n + boy)
+      expect(veri.subarray(0, 5).toString()).toBe('%PDF-')
+      if (ad === 'Ayşe Çelik.pdf') await writeFile('e2e-artifacts/veli-davet-mektubu.pdf', veri)
+      adlar.push(ad)
+      i += 30 + n + boy
+    }
+    expect(adlar).toContain('Ayşe Çelik.pdf')
+    expect(adlar).not.toContain('Elif Yıldız.pdf')
+    await expect(page.getByText(/\d+ davet mektubu hazırlandı/)).toBeVisible()
+    expect((await svc.from('veli_davet').select('kod').eq('student_id', AYSE).single()).data!.kod).toBe(kod)
   })
 
   test('veli kod sayfası: kısaltılmış ad, kayıt, Onaylar\'da öğrencisi seçili', async ({ page, browser }) => {

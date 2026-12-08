@@ -94,17 +94,52 @@ export function VeliDavet() {
     yenile()
   }
 
+  async function kapsamOgrencileri() {
+    const siniflar = kapsam.startsWith('k:') ? ozet.data!.filter((c) => String(c.kademe) === kapsam.slice(2)) : ozet.data!.filter((c) => c.id === kapsam)
+    const ids: string[] = []
+    for (const c of siniflar) for (const o of await sinifOgrencileri(c.id)) if (!yalnizBagsiz || (o.bagli === 0 && o.bekleyen === 0)) ids.push(o.id)
+    const ad = kapsam.startsWith('k:') ? `${kapsam.slice(2)}-siniflar` : (siniflar[0]?.ad ?? 'sinif').replace(/\W+/g, '-')
+    return { ids, ad }
+  }
+
   async function topluKart() {
     if (!ozet.data || !kapsam) return
     setMesgul('toplu')
     try {
-      const siniflar = kapsam.startsWith('k:') ? ozet.data.filter((c) => String(c.kademe) === kapsam.slice(2)) : ozet.data.filter((c) => c.id === kapsam)
-      const ids: string[] = []
-      for (const c of siniflar) for (const o of await sinifOgrencileri(c.id)) if (!yalnizBagsiz || (o.bagli === 0 && o.bekleyen === 0)) ids.push(o.id)
-      const ad = kapsam.startsWith('k:') ? `${kapsam.slice(2)}-siniflar` : (siniflar[0]?.ad ?? 'sinif').replace(/\W+/g, '-')
+      const { ids, ad } = await kapsamOgrencileri()
       await kartIndir(ids, `veli-davet-kartlari-${ad}.pdf`)
     } catch (e) {
       toast((e as Error).message || 'Kartlar hazırlanamadı.', 'warn')
+    } finally {
+      setMesgul(null)
+    }
+  }
+
+  // Davet mektupları: her öğrenciye ayrı A4 PDF (dosya adı öğrencinin adı), hepsi tek ZIP'te. WhatsApp'tan gönderilir.
+  async function topluMektup() {
+    if (!ozet.data || !kapsam) return
+    setMesgul('mektup')
+    try {
+      const { ids, ad } = await kapsamOgrencileri()
+      if (!ids.length) return void toast('Davet hazırlanacak öğrenci yok.', 'warn')
+      const h = await hazirla(ids)
+      const [{ veliDavetMektubu }, { zipYap, dosyaAdlari }] = await Promise.all([import('@/lib/veliDavetMektupPdf'), import('@/lib/zipYap')])
+      const adlar = dosyaAdlari(
+        h.map((x) => x.ad),
+        'pdf',
+      )
+      const dosyalar: { ad: string; veri: Uint8Array }[] = []
+      for (const [i, x] of h.entries()) {
+        const blob = await veliDavetMektubu({ okul, logo: true, kart: { ...x, adres: davetAdresi(kok(), x.kod) } })
+        dosyalar.push({ ad: adlar[i]!, veri: new Uint8Array(await blob.arrayBuffer()) })
+      }
+      const zip = zipYap(dosyalar)
+      dosyaIndir(new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' }), `veli-davet-mektuplari-${ad}.zip`)
+      await isaretle(ids, 'whatsapp')
+      toast(`${h.length} davet mektubu hazırlandı`)
+      yenile()
+    } catch (e) {
+      toast((e as Error).message || 'Davet mektupları hazırlanamadı.', 'warn')
     } finally {
       setMesgul(null)
     }
@@ -210,9 +245,13 @@ export function VeliDavet() {
           <button className="btn pri" disabled={!kapsam || mesgul === 'toplu'} onClick={topluKart}>
             {mesgul === 'toplu' ? 'Hazırlanıyor…' : 'Kartları indir (PDF)'}
           </button>
+          <button className="btn" disabled={!kapsam || mesgul === 'mektup'} onClick={topluMektup} data-testid="vd-mektup">
+            {mesgul === 'mektup' ? 'Hazırlanıyor…' : 'Davet mektupları (her öğrenciye ayrı PDF)'}
+          </button>
         </div>
         <p className="m" style={{ fontSize: 13 }}>
-          A4 sayfaya 8 kart sığar. Geçerli kodu olan öğrencinin kodu değişmez.
+          Kartlar: A4 sayfaya 8 kart sığar, kesip çocukla eve gönderilir. Davet mektupları: her öğrenciye bir sayfa, dosya adı öğrencinin adı; hepsi tek ZIP
+          dosyasında iner, WhatsApp'tan veliye gönderilir (bağlantıya dokunarak kayıt olur). İkisi aynı kodu kullanır; geçerli kodu olan öğrencinin kodu değişmez.
         </p>
       </section>
 
