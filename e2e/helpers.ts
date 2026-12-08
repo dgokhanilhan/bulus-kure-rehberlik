@@ -125,8 +125,8 @@ export async function satirRaporu(row: Locator, tur: 'Veli raporu' | 'Öğretmen
   await row.page().getByRole('menuitem', { name: tur, exact: true }).click()
 }
 
-/** Veli / öğrenci menüsü 6 grup (S44): alt sayfa menüde yoksa grubun başına tıklanır, sonra alt sekmeye. */
-const AILE_GRUP: Record<string, RegExp> = { Hedefim: /^(LGS özeti|Özet)$/, Raporlar: /^(LGS özeti|Özet)$/, 'Görevler': /^Ödevler$/, Takvim: /^Okul$/, 'Etüt': /^Okul$/, Galeri: /^Okul$/, 'Görüşmeler': /^İletişim/ }
+/** Veli / öğrenci menü grupları (S44): alt sayfa menüde yoksa grubun başına tıklanır, sonra alt sekmeye. */
+const AILE_GRUP: Record<string, RegExp> = { Hedefim: /^(LGS özeti|Özet)$/, 'Görevler': /^Ödevler$/, Galeri: /^Okul$/, 'Görüşmeler': /^İletişim/ }
 export async function menuSayfa(page: Page, ad: string) {
   const nav = page.getByRole('navigation', { name: 'Ana menü' })
   await expect(nav).toBeVisible()

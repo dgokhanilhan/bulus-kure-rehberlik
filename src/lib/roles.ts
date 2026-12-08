@@ -147,10 +147,11 @@ export function navItems(r: Role, mods: Modules = MODULE_DEFAULTS, fam: { lgs: b
 }
 
 /**
- * Veli / öğrenci menüsü görünümde 6 gruptur (S44): yan menüde grubun ilk sayfası, grubun öteki sayfaları sayfanın üstünde
- * alt sekme olarak. Erişim değişmez: navItems hâlâ bütün sayfaları verir (izin listesi ondan üretilir).
+ * Veli / öğrenci menüsü (S44): yan menüde grubun ilk sayfası, grubun öteki sayfaları sayfanın üstünde alt sekme olarak.
+ * Raporlar, Takvim ve Etüt kendi başına menüde (doğrudan erişim). Telefonda alt çubuktaki ilk dört sayfa (Ana sayfa, Özet,
+ * Ödevler, Okul) değişmesin diye Okul'dan sonra gelir. Erişim değişmez: navItems hâlâ bütün sayfaları verir.
  */
-const AILE_GRUPLARI: PageId[][] = [['panel'], ['ozet', 'hedefim', 'raporlar'], ['odevler', 'gorevler'], ['okul', 'takvim', 'etut', 'galeri'], ['duyurular'], ['iletisim', 'gorusmeler']]
+const AILE_GRUPLARI: PageId[][] = [['panel'], ['ozet', 'hedefim'], ['odevler', 'gorevler'], ['okul', 'galeri'], ['raporlar'], ['takvim'], ['etut'], ['duyurular'], ['iletisim', 'gorusmeler']]
 export interface MenuGrubu {
   bas: NavItem
   uyeler: NavItem[]

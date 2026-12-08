@@ -105,7 +105,7 @@ test.describe.serial('Takvim ve bildirimler', () => {
     await nav.getByRole('button', { name: 'Daha' }).click()
     const menu = page.getByRole('menu', { name: 'Diğer sayfalar' })
     await expect(nav.getByRole('link', { name: 'Ödevler' })).toBeVisible()
-    await expect(menu.getByRole('menuitem')).toHaveText(['Duyurular', /^İletişim/])
+    await expect(menu.getByRole('menuitem')).toHaveText(['Raporlar', 'Takvim', 'Etüt', 'Duyurular', /^İletişim/])
     await menu.getByRole('menuitem', { name: /^İletişim/ }).click()
     await page.getByRole('navigation', { name: 'Bölüm sayfaları' }).getByRole('link', { name: 'Görüşmeler' }).click()
     await expect(page).toHaveURL(/\/gorusmeler$/)
