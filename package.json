@@ -27,7 +27,7 @@
     "ai:sahte": "node scripts/sahte-deepseek.mjs",
     "functions": "supabase functions serve",
     "e2e:dist": "npm run build && E2E_DIST=1 playwright test e2e/asama3.spec.ts e2e/asama4.spec.ts e2e/dosyalar.spec.ts e2e/davet.spec.ts e2e/acilis.spec.ts",
-    "deploy:staging": "node scripts/prepare-program-ocr.mjs && npm run tokens && tsc -b && vite build --mode staging && npx wrangler pages deploy dist --project-name bulus-kure-staging --branch master",
+    "deploy:staging": "node scripts/prepare-program-ocr.mjs && npm run tokens && tsc -b && vite build --mode staging && npx wrangler pages deploy dist --project-name bulus-kure-demo --branch main",
     "deploy:prod": "node scripts/prepare-program-ocr.mjs && npm run tokens && tsc -b && vite build --mode production && npx wrangler pages deploy dist --project-name ${CF_PROJECT:-bulus-kure} --branch main",
     "mobil:build": "node scripts/prepare-program-ocr.mjs && npm run tokens && tsc -b && vite build --mode mobil && cap sync",
     "mobil:ios": "npm run mobil:build && cap open ios",
