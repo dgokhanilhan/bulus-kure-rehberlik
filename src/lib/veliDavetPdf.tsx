@@ -23,7 +23,7 @@ const MUT = '#56636a'
 const PRI = '#1f5f5b'
 const CIZ = '#b9b2a2'
 
-function Karekod({ url, size }: { url: string; size: number }) {
+export function Karekod({ url, size }: { url: string; size: number }) {
   const q = qrcode(0, 'M')
   q.addData(url)
   q.make()
