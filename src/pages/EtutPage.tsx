@@ -59,6 +59,7 @@ import { useEtutGruplari } from '@/lib/etutData'
 import './Etut.css'
 import { AkilliEtut } from './AkilliEtut'
 import { OgrenciProgrami } from './OgrenciProgrami'
+import { BosSaatOnerileri } from './EtutOneri'
 import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
 
@@ -551,6 +552,17 @@ function PlanView() {
       </div>
 
       <EtutGruplariBolum kademe={kademe} gruplar={gruplar} ogrenciler={kadOgr} />
+
+      <BosSaatOnerileri
+        tarih={tarih}
+        kademe={kademe}
+        saatler={draft.saatler}
+        hucreler={draft.hucreler}
+        ogrenciler={kadOgr}
+        ogretmenler={teachers}
+        sinifOgretmen={kademeOgr.data?.sinif}
+        onChange={(hucreler) => change((x) => ({ ...x, hucreler }))}
+      />
 
       {bildirOnay && (
         <Confirm

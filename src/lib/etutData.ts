@@ -159,10 +159,15 @@ export function useKademeOgretmenleri() {
       ])
       if (c.error) throw new Error(c.error.message)
       const level = new Map((c.data ?? []).map((x) => [x.id as string, x.level as string]))
-      const out: Record<Kademe, Set<string>> = { ortaokul: new Set(), lise: new Set() }
+      // sinif: class_id → o sınıfın dersine giren öğretmenler (Program → boş saat önerileri)
+      const out: Record<Kademe, Set<string>> & { sinif: Map<string, Set<string>> } = { ortaokul: new Set(), lise: new Set(), sinif: new Map() }
       for (const r of t) {
         const lv = level.get(r.class_id)
         if (r.teacher_id && (lv === 'ortaokul' || lv === 'lise')) out[lv].add(r.teacher_id)
+        if (r.teacher_id) {
+          if (!out.sinif.has(r.class_id)) out.sinif.set(r.class_id, new Set())
+          out.sinif.get(r.class_id)!.add(r.teacher_id)
+        }
       }
       return out
     },
