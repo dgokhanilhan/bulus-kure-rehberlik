@@ -78,7 +78,7 @@ revoke all on function etut_bekleyen_bildirim(uuid), etut_degisiklikleri_bildir(
 grant execute on function etut_bekleyen_bildirim(uuid), etut_degisiklikleri_bildir(uuid) to authenticated;
 
 -- Fonksiyon gövdelerine nokta değişiklik (metin bulunamazsa migration durur)
-create function pg_temp.patch_function(sig text, old_text text, new_text text) returns void language plpgsql as $$
+create or replace function pg_temp.patch_function(sig text, old_text text, new_text text) returns void language plpgsql as $$
 declare def text;
 begin
   def := replace(pg_get_functiondef(sig::regprocedure), chr(13), '');
