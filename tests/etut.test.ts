@@ -103,11 +103,27 @@ describe('Cumartesi etütleri', () => {
     expect(await notesOf(veliKerem, before)).toHaveLength(1)
   })
 
-  it('yayındaki program değişince yalnız etüdü değişen öğrenciye bildirim gider; çıkarılana iptal', async () => {
+  it('yayındaki programda kayıt sessiz (0118); "Değişiklikleri bildir" yalnız etüdü değişene tek bildirim, çıkarılana iptal', async () => {
     const before = await snap()
+    const bekleyen = async () => (await rehber.rpc('etut_bekleyen_bildirim', { p_gun: gun })).data
+    // Kerem çıkarılır, geri eklenir (eski hâline döner: bekleyen yok), yine çıkarılır: üç kayıt, hiç bildirim yok
     expect((await rehber.rpc('etut_kaydet', { p_gun: gun, p_data: program(GELECEK, [ELIF]) })).error).toBeNull()
+    expect((await rehber.rpc('etut_kaydet', { p_gun: gun, p_data: program(GELECEK, [ELIF, KEREM]) })).error).toBeNull()
+    expect(await bekleyen()).toBe(0)
+    expect((await rehber.rpc('etut_kaydet', { p_gun: gun, p_data: program(GELECEK, [ELIF]) })).error).toBeNull()
+    expect(await notesOf(veliKerem, before)).toEqual([])
+    expect(await bekleyen()).toBe(1)
+    for (const c of [mat, veliElif, elif]) {
+      expect((await c.rpc('etut_bekleyen_bildirim', { p_gun: gun })).error).not.toBeNull()
+      expect((await c.rpc('etut_degisiklikleri_bildir', { p_gun: gun })).error).not.toBeNull()
+    }
+    expect((await rehber.rpc('etut_degisiklikleri_bildir', { p_gun: gun })).data).toBe(1)
     expect(await notesOf(veliKerem, before)).toEqual([`Etüt iptal edildi: ${trDw(GELECEK)}`])
     expect(await notesOf(veliElif, before)).toEqual([])
+    expect(await bekleyen()).toBe(0)
+    // İkinci basış bir şey göndermez
+    expect((await rehber.rpc('etut_degisiklikleri_bildir', { p_gun: gun })).data).toBe(0)
+    expect(await notesOf(veliKerem, before)).toHaveLength(1)
   })
 
   it('yoklama: yalnız etüdün öğretmeni ya da rehber; gelecekteki etütte alınmaz; veli sonucu görür', async () => {
@@ -156,6 +172,19 @@ describe('Cumartesi etütleri', () => {
     // Programdan çıkarılan talep yeniden beklemeye döner
     expect((await rehber.rpc('etut_kaydet', { p_gun: gun, p_data: program(GELECEK, [ELIF]) })).error).toBeNull()
     expect((await mat.from('etut_talepler').select('durum').eq('id', c.data).single()).data!.durum).toBe('bekliyor')
+  })
+
+  it('Cuma hatırlatması: yarın etüdü olan öğrenci ve velisi o günün programını alır; yalnız sunucu çağırır', async () => {
+    expect((await rehber.rpc('etut_cuma_hatirlat', { p_tarih: GELECEK })).error).not.toBeNull()
+    const before = await snap()
+    expect((await svc.rpc('etut_cuma_hatirlat', { p_tarih: GELECEK })).error).toBeNull()
+    const n = await notesOf(veliElif, before)
+    expect(n).toHaveLength(1)
+    expect(n[0]!.startsWith(`Yarın etüt var (${trDw(GELECEK)}): 09:00 `)).toBe(true)
+    expect(n[0]).toContain(' · 09:50 ')
+    expect(await notesOf(elif, before)).toEqual(n)
+    expect(await notesOf(veliKerem, before)).toEqual([])
+    expect((await rehber.rpc('etut_bekleyen_bildirim', { p_gun: gun })).data).toBe(0)
   })
 
   it('modül kapatılınca yönetici dışında kimse okuyamaz ve yazamaz', async () => {
