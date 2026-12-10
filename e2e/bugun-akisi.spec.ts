@@ -38,7 +38,7 @@ test('Bugün kartı ve etüt akışı: sıradaki, şu an, öğrenci görünümü
   await hucre(3, tr, 'Paragrafta anlam', 'B10', [elif])
   await hucre(4, mat, 'Olasılık', 'B12', [elif, ...diger.slice(26, 34)], '8/A')
   await hucre(2, mat, 'Sayı örüntüleri', 'B12', diger.slice(34, 40), '5/A')
-  await hucre(5, mat, 'Cebirsel ifadeler', 'B12', diger.slice(5, 14), '7/B')
+  await hucre(5, mat, '7. sınıflar · Pekiştirme · Cebirsel ifadeler', 'B12', diger.slice(5, 14), '7/B')
   await page.setViewportSize({ width: 400, height: 900 })
   const kart = page.locator('[data-card="derslerim"]')
   try {
@@ -50,6 +50,13 @@ test('Bugün kartı ve etüt akışı: sıradaki, şu an, öğrenci görünümü
     await expect(kart).toContainText('Sıradaki · 09:00')
     await expect(kart).toContainText('13')
     await expect(kart.getByRole('img', { name: 'Şu an 08:47' })).toHaveCount(1)
+    // "Bugün" özetinde ders yerine etüt sayısı
+    const ozet = page.getByTestId('ogretmen-ozet')
+    await expect(ozet).toContainText('Etüdüm')
+    await expect(ozet).not.toContainText('bugün ders yok')
+    // Rozette sınıf varken başlıktaki "7. sınıflar ·" tekrar yazılmaz
+    await expect(kart.locator('.ga-oge').filter({ hasText: 'Cebirsel ifadeler' })).toContainText('Pekiştirme · Cebirsel ifadeler')
+    await expect(kart.locator('.ga-oge').filter({ hasText: 'Cebirsel ifadeler' }).locator('b').first()).not.toContainText('7. sınıflar')
     await kart.screenshot({ path: `${OUT}/1-ogretmen-cumartesi-0847.png` })
     await page.clock.setFixedTime(new Date(`${T}T10:52:00+03:00`))
     await page.reload()
@@ -57,17 +64,26 @@ test('Bugün kartı ve etüt akışı: sıradaki, şu an, öğrenci görünümü
     await expect(kart).toContainText('Şu an · 10:40–11:20')
     await expect(kart).toContainText('28')
     await expect(kart.locator('[aria-current="time"]')).toContainText('Kareköklü ifadeler')
+    // Ders sürerken "şimdi" çizgisi çizilmez (ilerleme çubuğu gösterir)
+    await expect(kart.locator('.ga-cizgi')).toHaveCount(0)
     await kart.screenshot({ path: `${OUT}/2-ogretmen-cumartesi-1052.png` })
     await erisim(page, '[data-card="derslerim"]')
     await page.clock.setFixedTime(new Date(`${T}T08:47:00+03:00`))
     await page.goto('/etut')
     const etutlerim = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Etütlerim' }) })
     await expect(etutlerim).toBeVisible()
+    // Etüt gününde Etütlerim (yoklama) talep formundan önce gelir
+    const basliklar = await page.locator('main h2').allInnerTexts()
+    expect(basliklar.indexOf('Etütlerim')).toBeLessThan(basliklar.indexOf('Etüt talebi oluştur'))
     await expect(etutlerim.locator('.et-item').filter({ hasText: 'Üslü ifadeler' }).getByRole('button', { name: 'Geldi' }).first()).toBeVisible()
     await etutlerim.screenshot({ path: `${OUT}/4-etutlerim.png` })
     // Etüt gününden önce, koyu temalarda: "Öğrenciler" düğmesi okunur, açılınca adlar görünür
     await page.clock.setFixedTime(new Date(`2026-11-20T18:00:00+03:00`))
     await page.reload()
+    // Etüt günü değilken form üstte kalır
+    await expect(etutlerim).toBeVisible()
+    const basliklar2 = await page.locator('main h2').allInnerTexts()
+    expect(basliklar2.indexOf('Etüt talebi oluştur')).toBeLessThan(basliklar2.indexOf('Etütlerim'))
     const oge = etutlerim.locator('.et-item').filter({ hasText: 'Üslü ifadeler' })
     for (const tema of ['gece', 'uzay']) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-skin', t), tema)
@@ -90,6 +106,13 @@ test('Bugün kartı ve etüt akışı: sıradaki, şu an, öğrenci görünümü
     await page.clock.setFixedTime(new Date(`${T}T09:44:00+03:00`))
     await login(page, ...DEMO.ogrenci)
     await expect(menu(page).first()).toBeVisible()
+    // Ana sayfada bugünkü etütler kartı
+    const pk = page.locator('[data-card="program"]')
+    await expect(pk.getByRole('heading', { name: 'Bugünkü etütlerin' })).toBeVisible()
+    await expect(pk).toContainText('Sıradaki · 09:50')
+    await expect(pk).toContainText('Fen Bilimleri')
+    await erisim(page, '[data-card="program"]')
+    await pk.screenshot({ path: `${OUT}/7-ogrenci-ana-etut.png` })
     await page.goto('/etut')
     const bolum = page.getByRole('region', { name: /etütleri$/ }).first()
     await expect(bolum).toBeVisible()

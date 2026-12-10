@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
-import { useChildContacts, useModules, usePeople, useStudents } from '@/lib/data'
+import { useModules, usePeople, useStudents } from '@/lib/data'
 import { GunAkisi, cogunDuzey, sinifDuzeyi, type AkisOgesi } from '@/components/GunAkisi'
 import { useSchoolInfo } from '@/lib/files'
 import { isFullAccess, isTeacherP } from '@/lib/roles'
@@ -47,7 +47,6 @@ import {
   useEtutGunler,
   useEtutHucreler,
   useKademeOgretmenleri,
-  useEtutOgrenci,
   useEtutRefresh,
   useEtutTalepler,
   type EtutGun,
@@ -56,9 +55,10 @@ import {
 } from '@/lib/etutData'
 import { EtutIceAktar } from './EtutIceAktar'
 import { EtutGruplariBolum } from './EtutGruplari'
-import { useEtutGruplari, useEtutOgretmenBranslari } from '@/lib/etutData'
+import { useEtutGruplari } from '@/lib/etutData'
 import './Etut.css'
 import { AkilliEtut } from './AkilliEtut'
+import { useOgrenciEtutAkisi } from '@/components/OgrenciEtutAkisi'
 import { OgrenciProgrami } from './OgrenciProgrami'
 import { BosSaatOnerileri } from './EtutOneri'
 import { Seg } from '@/components/Indicator'
@@ -943,6 +943,95 @@ function OgretmenView() {
     setBusy(false)
   }
 
+  // Etüt gününde (bugün etüdü varsa) Etütlerim ve yoklama en üstte
+  const etutGunu = guncelEtutler.some((h) => h.etut_gunler?.tarih === today)
+  const etutlerimKart = (
+    <section className="card et-card">
+      <h2 className="sec">Etütlerim</h2>
+      {(benim.data ?? []).length ? (
+        <>
+          {guncelEtutler.length > 0 ? (
+            [...new Set(guncelEtutler.map((h) => h.etut_gunler!.tarih))].map((t) => {
+              const l = guncelEtutler.filter((h) => h.etut_gunler!.tarih === t)
+              return (
+                <div key={t} className="et-gun" aria-label={`${trDW(t)} etütlerim`} role="group">
+                  <div className="et-gun-bas">
+                    <b>{t === today ? 'Bugün' : trDW(t)}</b>
+                    <span className="chip up">{l.length} etüt</span>
+                    <span className="m">{l.reduce((n, h) => n + h.etut_ogrenciler.length, 0)} öğrenci</span>
+                  </div>
+                  <GunAkisi
+                    tarih={t}
+                    eylemHep
+                    bitti="Bugünkü etütlerin bitti. Emeğine sağlık!"
+                    ogeler={l.flatMap((h): AkisOgesi[] => {
+                      const sa = h.etut_gunler!.saatler[h.ders - 1]
+                      if (!sa) return []
+                      const duzey = cogunDuzey(h.etut_ogrenciler.map((o) => sinifDuzeyi(o.class_name)))
+                      return [
+                        {
+                          id: h.id,
+                          className: 'et-item',
+                          bas: sa.bas,
+                          bit: sa.bit,
+                          etiket: duzey ? `${duzey}. sınıf` : KADEME_TR[h.etut_gunler!.kademe],
+                          baslik: h.konu || 'Etüt',
+                          ozet: `${h.ders}. ders · ${duzey ? `${duzey}. sınıf etüdü` : 'Etüt'}`,
+                          alt: [`${h.ders}. ders`, h.salon ? `Salon ${h.salon}` : null, `${h.etut_ogrenciler.length} öğrenci`].filter(Boolean).join(' · '),
+                          eylem:
+                            t === today && yoklamaAcik ? (
+                              <Yoklama hucre={h} onDone={async () => void (await refresh())} />
+                            ) : (
+                              <details className="et-ogr">
+                                <summary>Öğrenciler ({h.etut_ogrenciler.length})</summary>
+                                <span className="m">
+                                  {h.etut_ogrenciler.map((o) => `${o.student_name} (${o.class_name})`).join(', ')} · Yoklama etüt günü açılır.
+                                </span>
+                              </details>
+                            ),
+                        },
+                      ]
+                    })}
+                  />
+                </div>
+              )
+            })
+          ) : (
+            <p className="m">Yaklaşan etüdün yok.</p>
+          )}
+          {gecmisEtutler.length > 0 && (
+            <>
+              <button className="btn sm" aria-expanded={gecmisAcik} onClick={() => setGecmisAcik(!gecmisAcik)} style={{ marginTop: 12 }}>
+                Geçmiş etütler ({gecmisEtutler.length})
+              </button>
+              {gecmisAcik && (
+                <ul className="et-list" data-testid="gecmis-etutler" style={{ marginTop: 10 }}>
+                  {gecmisEtutler.map((h) => (
+                    <li key={h.id} className="et-item">
+                      <EtutBaslik h={h} />
+                      <div className="et-yoklama">
+                        {h.etut_ogrenciler.map((o) => (
+                          <div key={o.student_id} className="et-yrow">
+                            <span>
+                              {o.student_name} <span className="m">{o.class_name}</span>
+                            </span>
+                            {o.yoklama === 'geldi' ? <span className="chip up">Geldi</span> : o.yoklama === 'gelmedi' ? <span className="chip down">Gelmedi</span> : <span className="chip n">Girilmedi</span>}
+                          </div>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        <p className="m">Yayınlanmış etüdün yok.</p>
+      )}
+    </section>
+  )
+
   return (
     <>
       <header className="page-intro">
@@ -950,6 +1039,7 @@ function OgretmenView() {
         <h1 className="hd">Etüt</h1>
         <p className="m">Öğrencilerin için etüt talebi oluştur; rehber öğretmen programa yerleştirir. Etüt gününde yoklamanı buradan al.</p>
       </header>
+      {etutGunu && etutlerimKart}
 
       {talepAcik ? (
       <section className="card et-card">
@@ -1062,90 +1152,7 @@ function OgretmenView() {
         )}
       </section>
 
-      <section className="card et-card">
-        <h2 className="sec">Etütlerim</h2>
-        {(benim.data ?? []).length ? (
-          <>
-            {guncelEtutler.length > 0 ? (
-              [...new Set(guncelEtutler.map((h) => h.etut_gunler!.tarih))].map((t) => {
-                const l = guncelEtutler.filter((h) => h.etut_gunler!.tarih === t)
-                return (
-                  <div key={t} className="et-gun" aria-label={`${trDW(t)} etütlerim`} role="group">
-                    <div className="et-gun-bas">
-                      <b>{t === today ? 'Bugün' : trDW(t)}</b>
-                      <span className="chip up">{l.length} etüt</span>
-                      <span className="m">{l.reduce((n, h) => n + h.etut_ogrenciler.length, 0)} öğrenci</span>
-                    </div>
-                    <GunAkisi
-                      tarih={t}
-                      eylemHep
-                      bitti="Bugünkü etütlerin bitti. Emeğine sağlık!"
-                      ogeler={l.flatMap((h): AkisOgesi[] => {
-                        const sa = h.etut_gunler!.saatler[h.ders - 1]
-                        if (!sa) return []
-                        const duzey = cogunDuzey(h.etut_ogrenciler.map((o) => sinifDuzeyi(o.class_name)))
-                        return [
-                          {
-                            id: h.id,
-                            className: 'et-item',
-                            bas: sa.bas,
-                            bit: sa.bit,
-                            etiket: duzey ? `${duzey}. sınıf` : KADEME_TR[h.etut_gunler!.kademe],
-                            baslik: h.konu || 'Etüt',
-                            ozet: `${h.ders}. ders · ${duzey ? `${duzey}. sınıf etüdü` : 'Etüt'}`,
-                            alt: [`${h.ders}. ders`, h.salon ? `Salon ${h.salon}` : null, `${h.etut_ogrenciler.length} öğrenci`].filter(Boolean).join(' · '),
-                            eylem:
-                              t === today && yoklamaAcik ? (
-                                <Yoklama hucre={h} onDone={async () => void (await refresh())} />
-                              ) : (
-                                <details className="et-ogr">
-                                  <summary>Öğrenciler ({h.etut_ogrenciler.length})</summary>
-                                  <span className="m">
-                                    {h.etut_ogrenciler.map((o) => `${o.student_name} (${o.class_name})`).join(', ')} · Yoklama etüt günü açılır.
-                                  </span>
-                                </details>
-                              ),
-                          },
-                        ]
-                      })}
-                    />
-                  </div>
-                )
-              })
-            ) : (
-              <p className="m">Yaklaşan etüdün yok.</p>
-            )}
-            {gecmisEtutler.length > 0 && (
-              <>
-                <button className="btn sm" aria-expanded={gecmisAcik} onClick={() => setGecmisAcik(!gecmisAcik)} style={{ marginTop: 12 }}>
-                  Geçmiş etütler ({gecmisEtutler.length})
-                </button>
-                {gecmisAcik && (
-                  <ul className="et-list" data-testid="gecmis-etutler" style={{ marginTop: 10 }}>
-                    {gecmisEtutler.map((h) => (
-                      <li key={h.id} className="et-item">
-                        <EtutBaslik h={h} />
-                        <div className="et-yoklama">
-                          {h.etut_ogrenciler.map((o) => (
-                            <div key={o.student_id} className="et-yrow">
-                              <span>
-                                {o.student_name} <span className="m">{o.class_name}</span>
-                              </span>
-                              {o.yoklama === 'geldi' ? <span className="chip up">Geldi</span> : o.yoklama === 'gelmedi' ? <span className="chip down">Gelmedi</span> : <span className="chip n">Girilmedi</span>}
-                            </div>
-                          ))}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-          </>
-        ) : (
-          <p className="m">Yayınlanmış etüdün yok.</p>
-        )}
-      </section>
+      {!etutGunu && etutlerimKart}
 
       <section className="card et-card">
         <h2 className="sec">Yayınlanan programlar</h2>
@@ -1209,39 +1216,13 @@ function ProgramOku({ gun }: { gun: EtutGun }) {
 // =====================================================================================================================
 function AileView() {
   const { s, veli } = useMyStudent()
-  const q = useEtutOgrenci(s?.id)
-  const contacts = useChildContacts(s?.id)
-  const branslar = useEtutOgretmenBranslari(s?.id)
+  const { all, brans, oge } = useOgrenciEtutAkisi(s?.id, veli)
   const today = todayISO()
   if (!s) return <p className="m">Yükleniyor…</p>
-  const all = (q.data ?? []).filter((x) => x.etut_gunler)
   const gelecek = all.filter((x) => x.etut_gunler!.tarih >= today)
   const gecmis = all.filter((x) => x.etut_gunler!.tarih < today).reverse()
   const first = s.full_name.split(' ')[0]
   const gunler = [...new Set(gelecek.map((x) => x.etut_gunler!.tarih))]
-  // Etüdün dersi: etüdü veren öğretmenin branşı
-  const brans = (x: (typeof all)[number]) => {
-    const id = x.etut_hucreler?.teacher_id
-    const b = id ? branslar.data?.get(id) : undefined
-    if (b) return b.trim()
-    const c = id ? contacts.data?.find((k) => k.id === id) : contacts.data?.find((k) => k.full_name === x.etut_hucreler?.teacher_name)
-    return c?.branch?.trim() || null
-  }
-  const oge = (x: (typeof all)[number]): AkisOgesi => {
-    const sa = x.etut_gunler!.saatler[x.ders - 1] ?? { bas: '', bit: '' }
-    const b = brans(x)
-    const h = x.etut_hucreler
-    return {
-      id: x.id,
-      bas: sa.bas,
-      bit: sa.bit,
-      etiket: b ?? 'Etüt',
-      baslik: h?.konu || 'Etüt',
-      ozet: [b, h?.konu].filter(Boolean).join(' · ') || `${x.ders}. ders etüdü`,
-      alt: [`${x.ders}. ders`, h?.teacher_name, h?.salon ? `Salon ${h.salon}` : null].filter(Boolean).join(' · '),
-      sonra: x.yoklama === 'geldi' ? (veli ? 'Katıldı ✓' : 'Katıldın ✓') : x.yoklama === 'gelmedi' ? 'Katılmadı' : undefined,
-    }
-  }
   const Row = ({ x }: { x: (typeof all)[number] }) => {
     const sa = x.etut_gunler!.saatler[x.ders - 1]
     return (

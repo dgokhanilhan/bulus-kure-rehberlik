@@ -5,6 +5,7 @@ import { useSayfaIzinli } from '@/lib/izinliSayfalar'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { useEtutBenim } from '@/lib/etutData'
 import { useAuth } from '@/auth/AuthProvider'
 import {
   useAnnouncements,
@@ -468,7 +469,12 @@ function useKontrolBekleyen() {
 export { useKontrolBekleyen }
 
 export function OgretmenUst() {
+  const { profile } = useAuth()
   const ders = useBugunDerslerim()
+  // Cumartesi (etüt günü): ders yoksa kutucuk bugünkü etütleri sayar
+  const bugun = todayISO()
+  const etut = useEtutBenim(isoDow(bugun) === 6 ? profile?.id : null)
+  const etutler = (etut.data ?? []).filter((h) => h.etut_gunler?.tarih === bugun && h.etut_gunler?.durum === 'yayinda')
   const kontrol = useKontrolBekleyen()
   const sorular = useSoruTalepler(undefined, true)
   const convs = useConversations(true)
@@ -482,11 +488,19 @@ export function OgretmenUst() {
     <section className="as-hero a" aria-label="Bugün özeti" data-testid="ogretmen-ozet">
       <div className="as-lbl">Bugün</div>
       <div className="as-stats">
-        <div className="as-st">
-          <span className="k">Dersim</span>
-          <span className="v num">{l.length}</span>
-          <span className="u">{l.length ? `ilk ders ${sinifAd(l[0]!.class_id)}` : 'bugün ders yok'}</span>
-        </div>
+        {!l.length && etutler.length ? (
+          <div className="as-st">
+            <span className="k">Etüdüm</span>
+            <span className="v num">{etutler.length}</span>
+            <span className="u">ilk etüt {Math.min(...etutler.map((h) => h.ders))}. ders</span>
+          </div>
+        ) : (
+          <div className="as-st">
+            <span className="k">Dersim</span>
+            <span className="v num">{l.length}</span>
+            <span className="u">{l.length ? `ilk ders ${sinifAd(l[0]!.class_id)}` : 'bugün ders yok'}</span>
+          </div>
+        )}
         <div className="as-st">
           <span className="k">Kontrol bekleyen</span>
           <span className="v num">{ogrenci}</span>

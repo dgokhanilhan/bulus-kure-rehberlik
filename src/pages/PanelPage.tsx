@@ -36,6 +36,7 @@ import { examTrack } from '@/lib/roles'
 import { ProgramimIndir } from '@/components/ProgramimIndir'
 import { GunAkisi, cogunDuzey, sinifDuzeyi, type AkisOgesi } from '@/components/GunAkisi'
 import { useEtutBenim } from '@/lib/etutData'
+import { useOgrenciEtutAkisi } from '@/components/OgrenciEtutAkisi'
 import {
   BugununKonulari,
   Card,
@@ -319,6 +320,9 @@ function useHm() {
 }
 
 function ProgramCard({ s, d }: { s: Student; d: number }) {
+  const { profile } = useAuth()
+  const veli = profile?.role === 'veli'
+  const etut = useOgrenciEtutAkisi(s.id, veli)
   const tt = useTimetable(s.class_id)
   const hm = useHm()
   const today = todayISO()
@@ -327,6 +331,19 @@ function ProgramCard({ s, d }: { s: Student; d: number }) {
   // Hafta sonu ya da bugün ders yoksa: programdaki bir sonraki okul günü ("Pazartesi'nin dersleri")
   const sonraki = bugun.length ? null : [1, 2, 3, 4, 5, 6, 7].map((i) => isoDow(addDays(today, i))).find((g) => (tt.data ?? []).some((l) => l.weekday === g))
   const list = sonraki ? (tt.data ?? []).filter((l) => l.weekday === sonraki) : bugun
+  // Etüt günü (Cumartesi): bugünkü etütler zaman akışında
+  const bugunEtut = bugun.length ? [] : etut.all.filter((x) => x.etut_gunler!.tarih === today)
+  if (bugunEtut.length) {
+    const dersAdlari = [...new Set(bugunEtut.map((x) => etut.brans(x)).filter(Boolean))]
+    return (
+      <Card id="program" title={veli ? 'Bugünkü etütler' : 'Bugünkü etütlerin'} label={CARD_TR.program} to="/etut" toLabel="Etüt" d={d}>
+        <p className="m" style={{ margin: '0 0 10px', fontSize: 13 }}>
+          {[`${bugunEtut.length} etüt`, dersAdlari.join(', ')].filter(Boolean).join(' · ')}
+        </p>
+        <GunAkisi tarih={today} ogeler={bugunEtut.map(etut.oge)} bitti={veli ? 'Bugünkü etütler bitti.' : 'Bugünkü etütlerin bitti. Emeğine sağlık!'} />
+      </Card>
+    )
+  }
   return (
     <Card id="program" title={sonraki ? `${GUN[sonraki]} günün dersleri` : CARD_TR.program} label={CARD_TR.program} to="/okul" toLabel="Program" d={d}>
       {list.length ? (
@@ -457,6 +474,18 @@ function BurslulukCard({ d }: { d: number }) {
   )
 }
 
+/** Ders satırındaki Ödev / Not düğmeleri */
+const dersEylem = (sinif: string, ders: string, classId: string, vurgu: boolean) => (
+  <>
+    <Link className={`btn sm${vurgu ? ' pri' : ''}`} to={`/odevler?yeni=${classId}`} aria-label={`${sinif} ${ders} için ödev ver`}>
+      ＋ Ödev
+    </Link>
+    <Link className="btn sm" to={`/ogrenciler?sinif=${encodeURIComponent(sinif)}`} aria-label={`${sinif} öğrencilerine not ekle`}>
+      ✎ Not
+    </Link>
+  </>
+)
+
 function DerslerimCard({ d }: { d: number }) {
   const { profile } = useAuth()
   const classes = useClasses()
@@ -483,16 +512,7 @@ function DerslerimCard({ d }: { d: number }) {
             etiket: sinif,
             baslik: l.subject,
             ozet: `${l.period}. ders · ${sinif} ${l.subject}`,
-            eylem: (
-              <>
-                <Link className="btn sm pri" to={`/odevler?yeni=${l.class_id}`} aria-label={`${sinif} ${l.subject} için ödev ver`}>
-                  ＋ Ödev
-                </Link>
-                <Link className="btn sm" to={`/ogrenciler?sinif=${encodeURIComponent(sinif)}`} aria-label={`${sinif} öğrencilerine not ekle`}>
-                  ✎ Not
-                </Link>
-              </>
-            ),
+            eylem: dersEylem(sinif, l.subject, l.class_id, true),
           }
         })),
     ...etutler.flatMap((h) => {
@@ -538,6 +558,7 @@ function DerslerimCard({ d }: { d: number }) {
                 {ad(l.class_id)} · {l.subject}
               </b>
             </div>
+            <div className="as-acts">{dersEylem(ad(l.class_id), l.subject, l.class_id, false)}</div>
           </div>
         ))
       ) : (
