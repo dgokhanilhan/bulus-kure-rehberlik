@@ -41,6 +41,9 @@ export function BosSaatOnerileri(p: {
   const [filtre, setFiltre] = useState<Filtre | null>(null)
   const [sinif, setSinif] = useState('')
   const [acik, setAcik] = useState<Set<string> | null>(null)
+  // Ekle'ye basılan öğrenci, etüt sayısı değişse de bulunduğu listede açık kalır (birden fazla derse eklenebilsin)
+  const [tutulan, setTutulan] = useState<Map<string, Filtre>>(new Map())
+  useEffect(() => setTutulan(new Map()), [anahtar])
 
   // Zorlanılan üniteler: her sınıf düzeyi için bu cumartesinin Akıllı Etüt planı, yoksa en yenisi
   const zorlanma = useMemo(() => {
@@ -63,15 +66,24 @@ export function BosSaatOnerileri(p: {
   }, [planlar.data, p.kademe, p.tarih])
 
   const girdi = { hucreler: p.hucreler, ogrenciler: p.ogrenciler, ogretmenler: p.ogretmenler, sinifOgretmen: p.sinifOgretmen ?? new Map(), zorlanma }
-  const satirlar = useMemo(
-    () => bosSaatOnerileri(girdi).filter((s) => !gizli.has(s.ogrenci.id)),
+  const satirlar = useMemo(() => {
+    const tum = bosSaatOnerileri(girdi)
+    // Tutulan öğrenciler 2 etüdü geçse de listede kalır
+    const ekstra = tutulan.size ? bosSaatOnerileri({ ...girdi, enFazlaEtut: 5, hedef: new Set(tutulan.keys()) }) : []
+    const ek = new Map(ekstra.map((s) => [s.ogrenci.id, s]))
+    const sonuc = tum.filter((s) => !ek.has(s.ogrenci.id))
+    for (const s of ekstra) sonuc.push(s)
+    const sira = new Map(p.ogrenciler.map((s, i) => [s.id, i]))
+    const idx = new Map(tum.map((s, i) => [s.ogrenci.id, i]))
+    sonuc.sort((a, b) => (idx.get(a.ogrenci.id) ?? sira.get(a.ogrenci.id) ?? 0) - (idx.get(b.ogrenci.id) ?? sira.get(b.ogrenci.id) ?? 0))
+    return sonuc.filter((s) => !gizli.has(s.ogrenci.id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [p.hucreler, p.ogrenciler, p.ogretmenler, p.sinifOgretmen, zorlanma, gizli],
-  )
-  const sayi = (f: Filtre) => satirlar.filter((s) => String(s.etutSayisi) === f).length
+  }, [p.hucreler, p.ogrenciler, p.ogretmenler, p.sinifOgretmen, zorlanma, gizli, tutulan])
+  const grubu = (s: (typeof satirlar)[number]): string => tutulan.get(s.ogrenci.id) ?? String(s.etutSayisi)
+  const sayi = (f: Filtre) => satirlar.filter((s) => grubu(s) === f).length
   const aktif: Filtre = filtre ?? (sayi('0') ? '0' : sayi('1') ? '1' : '2')
   const siniflar = [...new Set(satirlar.map((s) => s.ogrenci.class_name))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }))
-  const liste = satirlar.filter((s) => String(s.etutSayisi) === aktif && (!sinif || s.ogrenci.class_name === sinif))
+  const liste = satirlar.filter((s) => grubu(s) === aktif && (!sinif || s.ogrenci.class_name === sinif))
   const acikSet = acik ?? new Set(liste.slice(0, 2).map((s) => s.ogrenci.id))
   const eklenebilir = liste.filter((s) => s.oneriler.length)
 
@@ -83,12 +95,23 @@ export function BosSaatOnerileri(p: {
     setGizli(g)
     localStorage.setItem(anahtar, JSON.stringify([...g]))
   }
+  const tut = (ids: string[]) => {
+    const t = new Map(tutulan)
+    for (const id of ids) if (!t.has(id)) t.set(id, aktif)
+    setTutulan(t)
+    setFiltre(aktif)
+  }
   const uygula = (o: Oneri, s: OneriOgrenci) => {
+    tut([s.id])
+    setAcik(new Set(acikSet).add(s.id))
     p.onChange(oneriUygula(p.hucreler, o, s.id))
     toast(`${s.full_name}: ${o.ders}. ders ${o.brans} ${o.tur === 'ac' ? 'etüdü açıldı' : 'etüdüne eklendi'}. Kontrol edip "Kaydet"e bas.`, 'spark')
   }
   const hepsi = () => {
-    const r = enIyileriUygula(girdi, eklenebilir.map((s) => s.ogrenci.id))
+    const ids = eklenebilir.map((s) => s.ogrenci.id)
+    const r = enIyileriUygula(girdi, ids)
+    tut(ids)
+    setAcik(new Set(acikSet))
     p.onChange(r.hucreler)
     toast(`${r.eklenen} öğrenciye birer etüt eklendi. Programda kontrol edip "Kaydet"e bas.`, 'spark')
   }
@@ -115,6 +138,7 @@ export function BosSaatOnerileri(p: {
           options={(['0', '1', '2'] as Filtre[]).map((f) => [f, `${FILTRE_AD[f]} · ${sayi(f)}`] as const)}
           onChange={(f) => {
             setFiltre(f)
+            setTutulan(new Map())
             setAcik(null)
           }}
           label="Etüt sayısı"
@@ -125,6 +149,7 @@ export function BosSaatOnerileri(p: {
             value={sinif}
             onChange={(e) => {
               setSinif(e.target.value)
+              setTutulan(new Map())
               setAcik(null)
             }}
           >
@@ -211,7 +236,7 @@ export function BosSaatOnerileri(p: {
                       ))}
                     </ul>
                   ) : (
-                    <p className="m et-bs-yok">Boş saatleri için uygun etüt ya da boş öğretmen yok.</p>
+                    <p className="m et-bs-yok">{bos ? 'Boş saatleri için uygun etüt ya da boş öğretmen yok.' : 'Boş saati kalmadı.'}</p>
                   ))}
               </li>
             )
