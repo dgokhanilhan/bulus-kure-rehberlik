@@ -173,10 +173,12 @@ export function bosSaatOnerileri(g: OneriGirdi): OneriSatir[] {
     secilen.sort((a, b) => a.ders - b.ders)
     out.push({ ogrenci: s, dolu, etutSayisi: saatler.size, oneriler: secilen })
   }
-  return out.sort(
-    (a, b) => a.ogrenci.class_name.localeCompare(b.ogrenci.class_name, 'tr', { numeric: true }) || a.ogrenci.full_name.localeCompare(b.ogrenci.full_name, 'tr'),
-  )
+  return out.sort(satirSirasi)
 }
+
+/** Liste sırası: sınıf, sonra ad */
+export const satirSirasi = (a: OneriSatir, b: OneriSatir) =>
+  a.ogrenci.class_name.localeCompare(b.ogrenci.class_name, 'tr', { numeric: true }) || a.ogrenci.full_name.localeCompare(b.ogrenci.full_name, 'tr')
 
 /** En yüksek puanlı öneri (toplu eklemede kullanılır). */
 export function enIyiOneri(s: OneriSatir): Oneri | null {

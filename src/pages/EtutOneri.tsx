@@ -9,7 +9,7 @@ import type { Hucre, Kademe, Saat } from '@/lib/etut'
 import { useEtutPlanlari } from '@/lib/akilliEtutData'
 import { DERS_AD } from '@/lib/bbts'
 import { dersRengi } from '@/lib/ogrenciProgrami'
-import { bosSaatOnerileri, enIyileriUygula, kisaDers, oneriUygula, type Oneri, type OneriOgrenci, type OneriOgretmen, type Zorlanma } from '@/lib/etutOneri'
+import { bosSaatOnerileri, enIyileriUygula, kisaDers, oneriUygula, satirSirasi, type Oneri, type OneriOgrenci, type OneriOgretmen, type Zorlanma } from '@/lib/etutOneri'
 
 type Filtre = '0' | '1' | '2'
 const FILTRE_AD: Record<Filtre, string> = { '0': 'Hiç etüdü yok', '1': '1 etüt', '2': '2 etüt' }
@@ -73,9 +73,8 @@ export function BosSaatOnerileri(p: {
     const ek = new Map(ekstra.map((s) => [s.ogrenci.id, s]))
     const sonuc = tum.filter((s) => !ek.has(s.ogrenci.id))
     for (const s of ekstra) sonuc.push(s)
-    const sira = new Map(p.ogrenciler.map((s, i) => [s.id, i]))
-    const idx = new Map(tum.map((s, i) => [s.ogrenci.id, i]))
-    sonuc.sort((a, b) => (idx.get(a.ogrenci.id) ?? sira.get(a.ogrenci.id) ?? 0) - (idx.get(b.ogrenci.id) ?? sira.get(b.ogrenci.id) ?? 0))
+    // Eklenen öğrenci listede yerinde kalır (sınıf, ad sırası)
+    sonuc.sort(satirSirasi)
     return sonuc.filter((s) => !gizli.has(s.ogrenci.id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.hucreler, p.ogrenciler, p.ogretmenler, p.sinifOgretmen, zorlanma, gizli, tutulan])

@@ -23,7 +23,7 @@ test('boş saat önerisi: ekle, kaydet, bu hafta önerme', async ({ page }) => {
     const kart = page.getByRole('region', { name: 'Boş saati olan öğrenciler' })
     await expect(kart).toBeVisible()
     await expect(kart.getByRole('button', { name: /^Hiç etüdü yok · \d+/ })).toHaveAttribute('aria-pressed', 'true')
-    await kart.getByLabel('Sınıf').selectOption(elif.class_name)
+    // Sınıf süzgeci yok: tüm liste içinde yerinin korunduğu görülsün
     const ac = kart.locator('.et-bs-ac', { hasText: 'Elif Yıldız' })
     if ((await ac.getAttribute('aria-expanded')) !== 'true') await ac.click()
     const ekle = kart.getByRole('button', { name: `Elif Yıldız: 2. ders ${ogretmen.branch} etüdüne ekle` })
@@ -32,10 +32,14 @@ test('boş saat önerisi: ekle, kaydet, bu hafta önerme', async ({ page }) => {
     await expect(satir.getByText('“E2E Oran orantı” · 1 öğrenci · sınıfından 1 öğrenci')).toBeVisible()
     await satir.scrollIntoViewIfNeeded()
     await kart.screenshot({ path: 'e2e-artifacts/etut-oneri.png' })
+    const sira = () => kart.locator('.et-bs-liste > li .et-bs-ad b').allInnerTexts()
+    const once = (await sira()).indexOf('Elif Yıldız')
     await ekle.click()
     await expect(page.getByText(/Elif Yıldız: 2\. ders .* etüdüne eklendi/)).toBeVisible()
     // Ekle'den sonra aynı listede açık kalır, diğer saatler için öneriler görünmeye devam eder
     await expect(ac).toHaveAttribute('aria-expanded', 'true')
+    // Listedeki yeri değişmez (aşağı kaymaz)
+    expect((await sira()).indexOf('Elif Yıldız')).toBe(once)
     await expect(satir.getByText(/^1 etüt · 4 boş saat/)).toBeVisible()
     await expect(ekle).toHaveCount(0)
     await expect(kart.getByRole('button', { name: /^Hiç etüdü yok · \d+/ })).toHaveAttribute('aria-pressed', 'true')
