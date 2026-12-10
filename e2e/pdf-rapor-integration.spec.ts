@@ -41,9 +41,12 @@ test('veli ve öğrenci kendi PDF hedefini ayrı kaynak etiketiyle ve yanlış s
   await expect(page.getByRole('navigation',{name:'Ana menü'})).toBeVisible()
   await page.goto('/ozet')
   await page.getByRole('button',{name:`PDF RAPOR first ${stamp} detayı`,exact:true}).click()
-  const row=page.getByTestId('kazanim-analizi').getByRole('row').filter({hasText:`PDF.${stamp}`})
+  // Grafikteki deneme pencerede açılır
+  const pencere=page.getByRole('dialog',{name:`PDF RAPOR first ${stamp}`})
+  await expect(pencere).toBeVisible()
+  const row=pencere.getByTestId('kazanim-analizi').getByRole('row').filter({hasText:`PDF.${stamp}`})
   await expect(row).not.toBeVisible()
-  await page.getByTestId('kazanim-analizi').locator('summary').click()
+  await pencere.getByTestId('kazanim-analizi').locator('summary').click()
   await expect(row).toContainText('Okulun PDF’den eklediği hedef')
   await expect(row.getByRole('cell').nth(3)).toHaveText('1')
  }
