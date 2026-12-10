@@ -34,7 +34,12 @@ test('boş saat önerisi: ekle, kaydet, bu hafta önerme', async ({ page }) => {
     await kart.screenshot({ path: 'e2e-artifacts/etut-oneri.png' })
     await ekle.click()
     await expect(page.getByText(/Elif Yıldız: 2\. ders .* etüdüne eklendi/)).toBeVisible()
-    // Artık 1 etüdü var: "1 etüt" listesine geçer
+    // Ekle'den sonra aynı listede açık kalır, diğer saatler için öneriler görünmeye devam eder
+    await expect(ac).toHaveAttribute('aria-expanded', 'true')
+    await expect(satir.getByText(/^1 etüt · 4 boş saat/)).toBeVisible()
+    await expect(ekle).toHaveCount(0)
+    await expect(kart.getByRole('button', { name: /^Hiç etüdü yok · \d+/ })).toHaveAttribute('aria-pressed', 'true')
+    // Liste değişince gerçek grubuna ("1 etüt") geçer
     await kart.getByRole('button', { name: /^1 etüt · / }).click()
     await expect(kart.locator('.et-bs-ac', { hasText: 'Elif Yıldız' })).toBeVisible()
     await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
