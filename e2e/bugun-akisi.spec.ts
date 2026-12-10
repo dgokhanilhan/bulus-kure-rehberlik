@@ -65,17 +65,19 @@ test('Bugün kartı ve etüt akışı: sıradaki, şu an, öğrenci görünümü
     await expect(etutlerim).toBeVisible()
     await expect(etutlerim.locator('.et-item').filter({ hasText: 'Üslü ifadeler' }).getByRole('button', { name: 'Geldi' }).first()).toBeVisible()
     await etutlerim.screenshot({ path: `${OUT}/4-etutlerim.png` })
-    // Etüt gününden önce (koyu tema): "Öğrenciler" düğmesi okunur, açılınca adlar görünür
-    await page.evaluate((id) => localStorage.setItem('bk-theme:' + id, 'dark'), mat.id)
+    // Etüt gününden önce, koyu temalarda: "Öğrenciler" düğmesi okunur, açılınca adlar görünür
     await page.clock.setFixedTime(new Date(`2026-11-20T18:00:00+03:00`))
     await page.reload()
-    const ogrDugme = etutlerim.locator('.et-item').filter({ hasText: 'Üslü ifadeler' }).locator('summary')
-    await expect(ogrDugme).toBeVisible()
-    await erisim(page, 'main')
-    await ogrDugme.click()
-    await expect(etutlerim.locator('.et-item').filter({ hasText: 'Üslü ifadeler' })).toContainText(elif.full_name)
-    await etutlerim.screenshot({ path: `${OUT}/4b-etutlerim-koyu.png` })
-    await page.evaluate((id) => localStorage.removeItem('bk-theme:' + id), mat.id)
+    const oge = etutlerim.locator('.et-item').filter({ hasText: 'Üslü ifadeler' })
+    for (const tema of ['gece', 'uzay']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-skin', t), tema)
+      await expect(oge.locator('summary')).toBeVisible()
+      await erisim(page, 'main')
+    }
+    await oge.locator('summary').click()
+    await expect(oge).toContainText(elif.full_name)
+    await etutlerim.screenshot({ path: `${OUT}/4b-etutlerim-uzay.png` })
+    await page.evaluate(() => document.documentElement.removeAttribute('data-skin'))
     await page.clock.setFixedTime(new Date(`${PZT}T08:20:00+03:00`))
     await page.goto('/')
     await expect(kart).toBeVisible()
