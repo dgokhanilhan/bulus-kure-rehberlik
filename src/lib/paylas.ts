@@ -1,4 +1,4 @@
-// WhatsApp ile PDF paylaşımı (veli raporu, toplu rapor, gelişim dosyası). Bağımlılıksız: birim testinde doğrudan çalışır.
+// WhatsApp ile PDF/görsel paylaşımı (veli raporu, toplu rapor, gelişim dosyası, öğrenci etüt programı). Bağımlılıksız: birim testinde doğrudan çalışır.
 
 /**
  * PDF'i WhatsApp'ta paylaşır: telefonda paylaşım menüsü (dosyayla) açılır, kişi orada seçilir. Dosya paylaşımı
@@ -15,7 +15,7 @@ export function iosMu(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> & { p
 }
 export async function whatsappPaylas(blob: Blob, dosya: string, metin: string): Promise<'paylasildi' | 'iptal' | 'indirildi' | 'izin'> {
   if (paylasimSuruyor) return 'iptal'
-  const file = new File([blob], dosya, { type: 'application/pdf' })
+  const file = new File([blob], dosya, { type: blob.type || 'application/pdf' })
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
   if (nav.share && nav.canShare?.({ files: [file] })) {
     paylasimSuruyor = true

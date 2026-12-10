@@ -56,6 +56,7 @@ import { EtutGruplariBolum } from './EtutGruplari'
 import { useEtutGruplari } from '@/lib/etutData'
 import './Etut.css'
 import { AkilliEtut } from './AkilliEtut'
+import { OgrenciProgrami } from './OgrenciProgrami'
 import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
 
@@ -74,13 +75,15 @@ export default function EtutPage() {
   )
 }
 
-// Personel: program / etütlerim ile Akıllı Etüt arasında sekme (?sekme=akilli — bildirim bağlantısı buraya gelir)
+// Personel: program / etütlerim, Akıllı Etüt ve (yalnız rehber/yönetici) Öğrenci Programı arasında sekme
+// (?sekme=akilli — bildirim bağlantısı buraya gelir; ?sekme=ogrenci)
+type Sekme = 'program' | 'akilli' | 'ogrenci'
 function PersonelSekmeler({ tam }: { tam: boolean }) {
   const [sp, setSp] = useSearchParams()
-  const sekme = sp.get('sekme') === 'akilli' ? 'akilli' : 'program'
-  const sec = (k: 'program' | 'akilli') => {
+  const sekme: Sekme = sp.get('sekme') === 'akilli' ? 'akilli' : sp.get('sekme') === 'ogrenci' && tam ? 'ogrenci' : 'program'
+  const sec = (k: Sekme) => {
     const n = new URLSearchParams(sp)
-    if (k === 'akilli') n.set('sekme', 'akilli')
+    if (k !== 'program') n.set('sekme', k)
     else n.delete('sekme')
     setSp(n, { replace: true })
   }
@@ -91,12 +94,13 @@ function PersonelSekmeler({ tam }: { tam: boolean }) {
         options={[
           ['program', tam ? 'Program' : 'Etütlerim'],
           ['akilli', tam ? 'Akıllı Etüt' : 'Ortak eksikler'],
+          ...(tam ? ([['ogrenci', 'Öğrenci Programı']] as const) : []),
         ]}
         onChange={sec}
         label="Etüt bölümü"
         className="et-sekme"
       />
-      {sekme === 'akilli' ? <AkilliEtut salt={!tam} /> : tam ? <PlanView /> : <OgretmenView />}
+      {sekme === 'akilli' ? <AkilliEtut salt={!tam} /> : sekme === 'ogrenci' ? <OgrenciProgrami /> : tam ? <PlanView /> : <OgretmenView />}
     </>
   )
 }
