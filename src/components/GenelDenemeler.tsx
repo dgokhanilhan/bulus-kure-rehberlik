@@ -23,6 +23,7 @@ import {
 import { trD } from '@/lib/format'
 import { Seg } from './Indicator'
 import { LineChart } from './LineChart'
+import { Modal } from './Modal'
 
 const n2 = (x: number) => x.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
 const sign = (x: number) => (x > 0 ? `+${n2(x)}` : n2(x))
@@ -42,6 +43,9 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
   }, [ds.data, studentId, tabs.length, part])
   const delta = lastExamDelta(mine.exams, new Map([...mine.res].map(([k, r]) => [k, { totalNet: r.total_net ?? 0, successPct: r.success_pct }])))
   const [sel, setSel] = useState<string | null>(null)
+  // Grafikteki noktaya dokununca deneme ayrıntısı pencerede açılır (öğretmen sayfasındaki gibi); sayfa yerinde kalır
+  const [pencere, setPencere] = useState<string | null>(null)
+  const acik = mine.exams.find((e) => e.id === pencere) ?? null
   const shown = mine.exams.find((e) => e.id === sel) ?? delta?.exam ?? null
 
   return (
@@ -104,7 +108,7 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
                 <LineChart
                   values={mine.exams.map((e) => mine.res.get(e.id)!.total_net ?? 0)}
                   labels={mine.exams.map((e) => e.name)}
-                  onSelect={(i) => setSel(mine.exams[i]!.id)}
+                  onSelect={(i) => setPencere(mine.exams[i]!.id)}
                 />
               </div>
             </div>
@@ -126,6 +130,19 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
             </>
           )}
         </>
+      )}
+      {acik && (
+        <Modal title={acik.name} sub={`${trD(acik.exam_date)}${acik.publisher ? ` · ${acik.publisher}` : ''}`} width={640} onClose={() => setPencere(null)}>
+          <div className="stack" style={{ gap: 14 }}>
+            <ScoreCards score={mine.res.get(acik.id)!.score} scores={examScores(mine.res.get(acik.id)?.source)} />
+            <Bolumler
+              exam={acik}
+              result={mine.res.get(acik.id)!}
+              sections={tpls.data?.find((t) => t.id === acik.exam_template_id)?.sections ?? []}
+              profile={profileFor(profiles.data ?? [], grade, Number(academicYear(acik.exam_date).slice(0, 4)))}
+            />
+          </div>
+        </Modal>
       )}
     </section>
   )

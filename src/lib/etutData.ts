@@ -53,7 +53,7 @@ export interface EtutKayit {
   ders: number
   student_id: string
   yoklama: 'geldi' | 'gelmedi' | null
-  etut_hucreler: { teacher_name: string; konu: string | null; salon: string | null } | null
+  etut_hucreler: { teacher_id?: string | null; teacher_name: string; konu: string | null; salon: string | null } | null
   etut_gunler: { tarih: string; saatler: Saat[]; kademe: Kademe; durum?: 'taslak' | 'yayinda' } | null
 }
 
@@ -100,9 +100,22 @@ export function useEtutOgrenci(studentId: string | null | undefined, enabled = t
       ok<EtutKayit[]>(
         await supabase
           .from('etut_ogrenciler')
-          .select('id, ders, student_id, yoklama, etut_hucreler(teacher_name, konu, salon), etut_gunler(tarih, saatler, kademe, durum)')
+          .select('id, ders, student_id, yoklama, etut_hucreler(teacher_id, teacher_name, konu, salon), etut_gunler(tarih, saatler, kademe, durum)')
           .eq('student_id', studentId!),
       ).sort((a, b) => (a.etut_gunler?.tarih ?? '').localeCompare(b.etut_gunler?.tarih ?? '') || a.ders - b.ders),
+  })
+}
+/** Öğrencinin yayımlanmış etütlerini veren öğretmenlerin branşı (renk için; öğrenci profiles'ı okuyamaz) */
+export function useEtutOgretmenBranslari(studentId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['etut', 'ogretmen-brans', studentId ?? ''],
+    enabled: !!studentId,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('etut_ogretmen_branslari', { p_student: studentId })
+      if (error) return new Map<string, string>()
+      return new Map(((data ?? []) as { teacher_id: string; branch: string | null }[]).filter((r) => r.branch).map((r) => [r.teacher_id, r.branch!]))
+    },
   })
 }
 /** Sınıfın yayınlanmış etütleri (veli toplantısı): öğrenci, tarih, konu, yoklama. */

@@ -55,7 +55,7 @@ test('etüt talebi, rehber planı, yayın ve veli görünümü', async ({ page }
   // Veli yalnız çocuğunun etüdünü görür
   await login(page, ...DEMO.veli)
   await menuSayfa(page, 'Etüt')
-  await expect(page.getByRole('heading', { name: 'Yaklaşan etütler' })).toBeVisible()
+  await expect(page.getByRole('region', { name: /etütleri$/ }).first()).toBeVisible()
   await expect(page.getByText(/E2E Kesirler tekrar/)).toBeVisible()
   await shot(page, 'etut-veli')
   await page.setViewportSize({ width: 390, height: 844 })

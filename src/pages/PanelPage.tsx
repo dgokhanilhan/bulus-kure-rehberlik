@@ -34,6 +34,8 @@ import { Seg } from '@/components/Indicator'
 import { Icon } from '@/components/Icon'
 import { examTrack } from '@/lib/roles'
 import { ProgramimIndir } from '@/components/ProgramimIndir'
+import { GunAkisi, cogunDuzey, sinifDuzeyi, type AkisOgesi } from '@/components/GunAkisi'
+import { useEtutBenim } from '@/lib/etutData'
 import {
   BugununKonulari,
   Card,
@@ -456,37 +458,85 @@ function BurslulukCard({ d }: { d: number }) {
 }
 
 function DerslerimCard({ d }: { d: number }) {
+  const { profile } = useAuth()
   const classes = useClasses()
   const bells = useBellTimes()
-  const hm = useHm()
-  const dow = isoDow(todayISO())
+  const today = todayISO()
+  const dow = isoDow(today)
   const q = useBugunDerslerim()
-  const simdi = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date())
-  // Sıradaki ders: bitiş saati henüz gelmemiş ilk ders (zil saatleri girilmemişse işaretlenmez)
-  const sonraki = (q.data ?? []).find((l) => {
-    const b = bells.data?.find((x) => x.period === l.period)
-    return b ? b.ends.slice(0, 5) > simdi : false
-  })
+  const etut = useEtutBenim(dow === 6 ? profile?.id : null)
   const ad = (id: string) => classes.data?.find((c) => c.id === id)?.name ?? ''
+  const bell = (p: number) => bells.data?.find((x) => x.period === p)
+  const dersler = q.data ?? []
+  const etutler = (etut.data ?? []).filter((h) => h.etut_gunler?.tarih === today)
+  const zilsiz = dersler.some((l) => !bell(l.period))
+  const ogeler: AkisOgesi[] = [
+    ...(zilsiz
+      ? []
+      : dersler.map((l) => {
+          const b = bell(l.period)!
+          const sinif = ad(l.class_id)
+          return {
+            id: l.id,
+            bas: b.starts.slice(0, 5),
+            bit: b.ends.slice(0, 5),
+            etiket: sinif,
+            baslik: l.subject,
+            ozet: `${l.period}. ders · ${sinif} ${l.subject}`,
+            eylem: (
+              <>
+                <Link className="btn sm pri" to={`/odevler?yeni=${l.class_id}`} aria-label={`${sinif} ${l.subject} için ödev ver`}>
+                  ＋ Ödev
+                </Link>
+                <Link className="btn sm" to={`/ogrenciler?sinif=${encodeURIComponent(sinif)}`} aria-label={`${sinif} öğrencilerine not ekle`}>
+                  ✎ Not
+                </Link>
+              </>
+            ),
+          }
+        })),
+    ...etutler.flatMap((h) => {
+      const sa = h.etut_gunler!.saatler[h.ders - 1]
+      if (!sa) return []
+      const duzey = cogunDuzey(h.etut_ogrenciler.map((o) => sinifDuzeyi(o.class_name)))
+      const n = h.etut_ogrenciler.length
+      return [
+        {
+          id: h.id,
+          bas: sa.bas,
+          bit: sa.bit,
+          etiket: duzey ? `${duzey}. sınıf` : 'Etüt',
+          baslik: h.konu || 'Etüt',
+          ozet: `${h.ders}. ders · ${duzey ? `${duzey}. sınıf etüdü` : 'Etüt'}`,
+          alt: [h.salon ? `Salon ${h.salon}` : null, `${n} öğrenci`].filter(Boolean).join(' · '),
+          eylem: (
+            <Link className="btn sm pri" to="/etut">
+              Öğrenciler ve yoklama
+            </Link>
+          ),
+        },
+      ]
+    }),
+  ]
+  const etutGunu = dow === 6 && etutler.length > 0
   return (
-    <Card id="derslerim" title={CARD_TR.derslerim} to="/okul" toLabel="Program" d={d}>
-      {(q.data ?? []).length ? (
-        q.data!.map((l) => (
-          <div key={l.id} className={`as-ders${l === sonraki ? ' simdi' : ''}`}>
-            <span className="m num">{hm(l.period)}</span>
+    <Card id="derslerim" title={etutGunu ? 'Cumartesi etüt günü' : CARD_TR.derslerim} to={etutGunu ? '/etut' : '/okul'} toLabel={etutGunu ? 'Etütlerim' : 'Program'} d={d}>
+      {ogeler.length ? (
+        <>
+          <p className="m" style={{ margin: '0 0 10px', fontSize: 13 }}>
+            {etutGunu ? `${etutler.length} etüdün var` : `${dersler.length} dersin var`} · {[...ogeler].sort((a, b) => a.bas.localeCompare(b.bas))[0]!.bas}–
+            {[...ogeler].sort((a, b) => b.bit.localeCompare(a.bit))[0]!.bit}
+          </p>
+          <GunAkisi tarih={today} ogeler={ogeler} bitti={etutGunu ? 'Bugünkü etütlerin bitti. Emeğine sağlık!' : 'Bugünkü derslerin bitti.'} />
+        </>
+      ) : dersler.length ? (
+        dersler.map((l) => (
+          <div key={l.id} className="as-ders">
+            <span className="m num">{l.period}. ders</span>
             <div className="t">
               <b>
                 {ad(l.class_id)} · {l.subject}
               </b>
-              {l === sonraki && <span className="chip up">Sıradaki</span>}
-            </div>
-            <div className="as-acts">
-              <Link className={`btn sm${l === sonraki ? ' pri' : ''}`} to={`/odevler?yeni=${l.class_id}`} aria-label={`${ad(l.class_id)} ${l.subject} için ödev ver`}>
-                ＋ Ödev
-              </Link>
-              <Link className="btn sm" to={`/ogrenciler?sinif=${encodeURIComponent(ad(l.class_id))}`} aria-label={`${ad(l.class_id)} öğrencilerine not ekle`}>
-                ✎ Not
-              </Link>
             </div>
           </div>
         ))
