@@ -34,6 +34,7 @@ import {
   etutBolumleri,
 } from '@/lib/etut'
 import {
+  etutDegisiklikleriBildir,
   etutKaydet,
   etutRpc,
   etutTalepEkle,
@@ -41,6 +42,7 @@ import {
   etutTalepReddet,
   etutYoklama,
   useEtutBenim,
+  useEtutBekleyenBildirim,
   useEtutGunler,
   useEtutHucreler,
   useKademeOgretmenleri,
@@ -56,6 +58,7 @@ import { EtutGruplariBolum } from './EtutGruplari'
 import { useEtutGruplari } from '@/lib/etutData'
 import './Etut.css'
 import { AkilliEtut } from './AkilliEtut'
+import { OgrenciProgrami } from './OgrenciProgrami'
 import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
 
@@ -74,13 +77,15 @@ export default function EtutPage() {
   )
 }
 
-// Personel: program / etütlerim ile Akıllı Etüt arasında sekme (?sekme=akilli — bildirim bağlantısı buraya gelir)
+// Personel: program / etütlerim, Akıllı Etüt ve (yalnız rehber/yönetici) Öğrenci Programı arasında sekme
+// (?sekme=akilli — bildirim bağlantısı buraya gelir; ?sekme=ogrenci)
+type Sekme = 'program' | 'akilli' | 'ogrenci'
 function PersonelSekmeler({ tam }: { tam: boolean }) {
   const [sp, setSp] = useSearchParams()
-  const sekme = sp.get('sekme') === 'akilli' ? 'akilli' : 'program'
-  const sec = (k: 'program' | 'akilli') => {
+  const sekme: Sekme = sp.get('sekme') === 'akilli' ? 'akilli' : sp.get('sekme') === 'ogrenci' && tam ? 'ogrenci' : 'program'
+  const sec = (k: Sekme) => {
     const n = new URLSearchParams(sp)
-    if (k === 'akilli') n.set('sekme', 'akilli')
+    if (k !== 'program') n.set('sekme', k)
     else n.delete('sekme')
     setSp(n, { replace: true })
   }
@@ -91,12 +96,13 @@ function PersonelSekmeler({ tam }: { tam: boolean }) {
         options={[
           ['program', tam ? 'Program' : 'Etütlerim'],
           ['akilli', tam ? 'Akıllı Etüt' : 'Ortak eksikler'],
+          ...(tam ? ([['ogrenci', 'Öğrenci Programı']] as const) : []),
         ]}
         onChange={sec}
         label="Etüt bölümü"
         className="et-sekme"
       />
-      {sekme === 'akilli' ? <AkilliEtut salt={!tam} /> : tam ? <PlanView /> : <OgretmenView />}
+      {sekme === 'akilli' ? <AkilliEtut salt={!tam} /> : sekme === 'ogrenci' ? <OgrenciProgrami /> : tam ? <PlanView /> : <OgretmenView />}
     </>
   )
 }
@@ -133,6 +139,7 @@ function PlanView() {
   })
   const gun = (gunler.data ?? []).find((g) => g.tarih === tarih && g.kademe === kademe) ?? null
   const hucreQ = useEtutHucreler(gun?.id)
+  const bekleyenBildirim = useEtutBekleyenBildirim(gun?.id, gun?.durum === 'yayinda')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -143,6 +150,7 @@ function PlanView() {
   const [ice, setIce] = useState(false)
   // Aynı derste iki etüde yazılan öğrenci varsa kaydet / yayınla öncesi "yine de" onayı
   const [onay, setOnay] = useState<'kaydet' | 'yayinla' | null>(null)
+  const [bildirOnay, setBildirOnay] = useState(false)
 
   const teachers = useMemo(
     () =>
@@ -220,7 +228,7 @@ function PlanView() {
       const id = await etutKaydet(gun?.id ?? null, { tarih, kademe, saatler: draft!.saatler, hucreler: draft!.hucreler })
       setDirty(false)
       await refresh()
-      toast(gun?.durum === 'yayinda' ? 'Kaydedildi; programı değişen öğrenci ve velilere bildirim gitti' : 'Taslak kaydedildi')
+      toast(gun?.durum === 'yayinda' ? 'Kaydedildi. Veliye bildirim gitmedi; hazır olunca "Değişiklikleri bildir"e bas.' : 'Taslak kaydedildi')
       return id
     } catch (e) {
       toast((e as Error).message, 'warn')
@@ -238,6 +246,19 @@ function PlanView() {
       await etutRpc('etut_yayinla', id)
       await refresh()
       toast('Program yayınlandı')
+    } catch (e) {
+      toast((e as Error).message, 'warn')
+    }
+  }
+  // Yayındaki program: kayıtlar sessiz; değişen öğrencilere ve velilerine tek bildirim (0118)
+  async function bildir() {
+    if (!gun) return
+    const id = dirty ? await save() : gun.id
+    if (!id) return
+    try {
+      const n = await etutDegisiklikleriBildir(id)
+      await refresh()
+      toast(n ? `${n} öğrenciye ve velisine bildirim gitti` : 'Bildirilecek değişiklik yok')
     } catch (e) {
       toast((e as Error).message, 'warn')
     }
@@ -324,7 +345,7 @@ function PlanView() {
       <header className="page-intro">
         <span className="label">Rehberlik · Cumartesi</span>
         <h1 className="hd">Etüt</h1>
-        <p className="m">Öğretmen × ders saati planını hazırla, öğretmenlerin etüt taleplerini yerleştir, yayınla. Yayınlanan program veli ve öğrenciye görünür.</p>
+        <p className="m">Öğretmen × ders saati planını hazırla, öğretmenlerin etüt taleplerini yerleştir, yayınla. Yayınlanan program veli ve öğrenciye görünür; sonraki kayıtlar bildirim göndermez, hazır olunca "Değişiklikleri bildir"e bas. Cuma 18.00’de etüdü olan herkese yarının programı hatırlatılır.</p>
       </header>
 
       {/* S38: yapışkan eylem çubuğu yalnız program ve talepler boyunca; Gruplar kartının üstünü örtmez */}
@@ -512,14 +533,43 @@ function PlanView() {
         <button className="btn" onClick={() => save()} disabled={busy || (!dirty && !!gun)}>
           <Icon name="check" size={16} /> Kaydet
         </button>
-        <button className="btn pri" onClick={() => publish()} disabled={busy || (gun?.durum === 'yayinda' && !dirty)}>
-          <Icon name="right" size={16} /> {gun?.durum === 'yayinda' ? 'Değişiklikleri yayınla' : 'Yayınla'}
-        </button>
+        {gun?.durum === 'yayinda' ? (
+          <button
+            className="btn pri"
+            onClick={() => setBildirOnay(true)}
+            disabled={busy || (!dirty && !bekleyenBildirim.data)}
+            title="Kayıtlar bildirim göndermez. Son bildirimden bu yana etüdü değişen öğrencilere ve velilerine tek bildirim gider."
+          >
+            <Icon name="bell" size={16} /> Değişiklikleri bildir{!dirty && bekleyenBildirim.data ? ` (${bekleyenBildirim.data} öğrenci)` : ''}
+          </button>
+        ) : (
+          <button className="btn pri" onClick={() => publish()} disabled={busy}>
+            <Icon name="right" size={16} /> Yayınla
+          </button>
+        )}
       </div>
       </div>
 
       <EtutGruplariBolum kademe={kademe} gruplar={gruplar} ogrenciler={kadOgr} />
 
+      {bildirOnay && (
+        <Confirm
+          title="Değişiklikleri bildir"
+          action="Bildirim gönder"
+          onClose={() => setBildirOnay(false)}
+          onConfirm={async () => {
+            setBildirOnay(false)
+            await bildir()
+          }}
+        >
+          <p style={{ fontSize: 14 }}>
+            {dirty
+              ? 'Önce değişiklikler kaydedilir. '
+              : `${bekleyenBildirim.data ?? 0} öğrencinin etüdü son bildirimden bu yana değişti. `}
+            Etüdü değişen her öğrenciye ve velisine tek bildirim gider; programdan çıkarılan öğrenciye "iptal" bildirimi gider.
+          </p>
+        </Confirm>
+      )}
       {onay && (
         <Confirm
           title="Aynı ders saatinde iki etüt"

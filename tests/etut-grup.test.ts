@@ -81,13 +81,16 @@ describe('gruba etüt (etut_grup_ekle)', () => {
     expect((await grup(rehber, { ders: 1, teacher_id: matId, ogrenciler: [] })).error?.message).toMatch(/öğrenci/)
   })
 
-  it('program yayındaysa yeni eklenen öğrencinin velisine bildirim gider', async () => {
+  it('program yayındaysa gruba ekleme sessiz (0118); "Değişiklikleri bildir" ile velisine bildirim gider', async () => {
     const g = (await svc.from('etut_gunler').select('id').eq('tarih', TARIH).single()).data!
     expect((await rehber.rpc('etut_yayinla', { p_gun: g.id })).error).toBeNull()
     const once = new Date().toISOString()
     const r = await grup(rehber, { ders: 4, teacher_id: matId, konu: 'Kesirler', ogrenciler: [ELIF] })
     expect(r.data).toMatchObject({ durum: 'yayinda', eklenen: 1 })
-    const n = (await veliElif.from('notifications').select('text, type').gte('created_at', once)).data ?? []
-    expect(n.some((x) => x.type === 'etut' && /Etüt programı güncellendi/.test(x.text))).toBe(true)
+    const yeni = async () => ((await veliElif.from('notifications').select('text, type').gte('created_at', once)).data ?? []).filter((x) => x.type === 'etut')
+    expect(await yeni()).toEqual([])
+    expect((await rehber.rpc('etut_bekleyen_bildirim', { p_gun: g.id })).data).toBe(1)
+    expect((await rehber.rpc('etut_degisiklikleri_bildir', { p_gun: g.id })).data).toBe(1)
+    expect((await yeni()).some((x) => /Etüt programı güncellendi/.test(x.text))).toBe(true)
   })
 })

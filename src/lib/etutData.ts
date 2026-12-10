@@ -179,6 +179,24 @@ export async function etutKaydet(gunId: string | null, data: { tarih: string; ka
   if (error) throw new Error(error.message)
   return id as string
 }
+/** Yayındaki programda son bildirimden bu yana etüdü değişen öğrenci sayısı (0118; kayıtlar sessiz). */
+export function useEtutBekleyenBildirim(gunId: string | null | undefined, yayinda: boolean) {
+  return useQuery({
+    queryKey: ['etut', 'bekleyen-bildirim', gunId ?? ''],
+    enabled: !!gunId && yayinda,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('etut_bekleyen_bildirim', { p_gun: gunId })
+      if (error) throw new Error(error.message)
+      return (data as number) ?? 0
+    },
+  })
+}
+/** Değişen öğrencilere ve velilerine tek bildirim; bildirim giden öğrenci sayısını döndürür. */
+export async function etutDegisiklikleriBildir(gunId: string) {
+  const { data, error } = await supabase.rpc('etut_degisiklikleri_bildir', { p_gun: gunId })
+  if (error) throw new Error(error.message)
+  return (data as number) ?? 0
+}
 export async function etutRpc(fn: 'etut_yayinla' | 'etut_sil', gunId: string) {
   const { error } = await supabase.rpc(fn, { p_gun: gunId })
   if (error) throw new Error(error.message)
