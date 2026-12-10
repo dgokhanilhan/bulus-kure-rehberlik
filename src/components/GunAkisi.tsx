@@ -37,6 +37,14 @@ export function useSimdi() {
   return { tarih: todayISO(n), saat: istanbulSaat(n) }
 }
 
+/** Rozette sınıf varken başlığın başındaki aynı sınıf ("7. sınıflar · ", "5. Sınıflar - ") tekrar yazılmaz */
+const baslikSade = (o: AkisOgesi) => {
+  const m = /^(\d{1,2})\. sınıf$/.exec(o.etiket)
+  if (!m) return o.baslik
+  const k = o.baslik.replace(new RegExp(String.raw`^\s*${m[1]}\.\s*sınıf(lar)?\s*[·\-–—:]\s*`, 'iu'), '').trim()
+  return k ? k.charAt(0).toLocaleUpperCase('tr') + k.slice(1) : o.baslik
+}
+
 const sure = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} sa${m % 60 ? ` ${m % 60} dk` : ''}` : `${m} dk`)
 
 function Gosterge({ oran, sayi, birim }: { oran: number; sayi: string; birim: string }) {
@@ -84,8 +92,9 @@ export function GunAkisi({
   const durum = (o: AkisOgesi) => (!bugun ? (tarih < simdi.tarih ? 'gecmis' : 'gelecek') : dk(o.bit) <= t ? 'gecmis' : dk(o.bas) <= t ? 'simdi' : 'gelecek')
   const suan = l.find((o) => durum(o) === 'simdi')
   const sira = l.find((o) => durum(o) === 'gelecek')
-  // "şimdi" çizgisi: günün ilk dersinden 3 saat önce ile son ders bitişi arasında, sıradaki kutunun önünde
-  const cizgi = bugun && l.length && t >= dk(l[0]!.bas) - 180 && t < dk(l[l.length - 1]!.bit) ? (sira?.id ?? null) : null
+  // "şimdi" çizgisi: günün ilk dersinden 3 saat önce ile son ders bitişi arasında, sıradaki kutunun önünde.
+  // Ders sürerken çizilmez (o kutudaki ilerleme çubuğu saati gösterir; çizgi dersin altında "bitti" gibi okunuyordu).
+  const cizgi = bugun && !suan && l.length && t >= dk(l[0]!.bas) - 180 && t < dk(l[l.length - 1]!.bit) ? (sira?.id ?? null) : null
 
   let ust: ReactNode = null
   if (sayac && bugun && suan) {
@@ -148,7 +157,7 @@ export function GunAkisi({
                 <div className="ga-govde">
                   <div className="ga-bas">
                     <span className="ga-etiket">{o.etiket}</span>
-                    <b>{o.baslik}</b>
+                    <b>{baslikSade(o)}</b>
                     {d === 'simdi' && <span className="ga-rozet">Şu an</span>}
                   </div>
                   {(o.alt || (d === 'gecmis' && o.sonra)) && <div className="ga-alt">{[o.alt, d === 'gecmis' ? o.sonra : null].filter(Boolean).join(' · ')}</div>}
