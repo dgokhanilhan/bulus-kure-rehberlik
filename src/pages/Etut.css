@@ -123,5 +123,5 @@
 .et-gun{display:flex;flex-direction:column;gap:0;margin-bottom:18px}
 .et-gun-bas{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .et-gun-bas b{font-size:15px}
-.et-ogr summary{cursor:pointer;font-weight:700;font-size:12.5px;color:#1d2250;min-height:32px;display:flex;align-items:center}
-.et-ogr .m{color:#43486e;font-size:12.5px}
+.et-ogr summary{cursor:pointer;font-weight:700;font-size:12.5px;color:var(--primary);min-height:44px;display:flex;align-items:center}
+.et-ogr .m{color:var(--ink-muted);font-size:12.5px}
