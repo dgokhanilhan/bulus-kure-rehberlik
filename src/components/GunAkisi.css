@@ -41,3 +41,15 @@
 .ga-oge.simdi::before,.ga-oge.siradaki::before{background:var(--primary);border-color:var(--primary)}
 .ga-oge.simdi{box-shadow:inset 3px 0 0 var(--primary)}
 @media (prefers-reduced-motion:reduce){.ga-dolu,.ga-ibre{transition:none}}
+/* Yatay akış (ana sayfa üstü): geniş ekranda dersler yan yana kutular; saat kutunun üstünde. Dar ekranda alt alta kalır. */
+@media (min-width:720px){
+.ga-yatay .ga-liste{padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px}
+.ga-yatay .ga-liste::before,.ga-yatay .ga-oge::before,.ga-yatay .ga-cizgi{display:none}
+.ga-yatay .ga-ara{display:none}
+.ga-yatay .ga-oge{height:100%;display:flex;flex-direction:column}
+.ga-yatay .ga-saat{position:static;width:auto;text-align:left;font-size:13px;margin-bottom:6px}
+.ga-yatay .ga-saat small{display:inline;font-size:12px}
+.ga-yatay .ga-saat small::before{content:"–"}
+.ga-yatay .ga-govde{display:flex;flex-direction:column;flex:1}
+.ga-yatay .ga-eylem{margin-top:auto;padding-top:8px}
+}

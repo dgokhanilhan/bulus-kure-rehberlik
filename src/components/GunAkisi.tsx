@@ -77,6 +77,7 @@ export function GunAkisi({
   bitti,
   sayac = true,
   eylemHep = false,
+  yatay = false,
 }: {
   tarih: string
   ogeler: AkisOgesi[]
@@ -84,6 +85,8 @@ export function GunAkisi({
   sayac?: boolean
   /** false: düğmeler yalnız şu anki (yoksa sıradaki) kutuda */
   eylemHep?: boolean
+  /** Geniş ekranda dersler yan yana (ana sayfanın üstündeki "Bugünkü derslerim"); dar ekranda yine alt alta */
+  yatay?: boolean
 }) {
   const simdi = useSimdi()
   const bugun = tarih === simdi.tarih
@@ -131,7 +134,7 @@ export function GunAkisi({
   }
 
   return (
-    <div className="ga">
+    <div className={`ga${yatay ? ' ga-yatay' : ''}`}>
       {ust}
       <ol className="ga-liste">
         {l.map((o, i) => {
