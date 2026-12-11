@@ -56,6 +56,7 @@ import {
 import { EtutIceAktar } from './EtutIceAktar'
 import { EtutGruplariBolum } from './EtutGruplari'
 import { useEtutGruplari } from '@/lib/etutData'
+import { salonAdlari, salonCakismalari, salonDagit, salonlariOku } from '@/lib/etutSalon'
 import './Etut.css'
 
 // Etüt programı PDF biçimleri (Program → "PDF indir / yazdır")
@@ -164,6 +165,8 @@ function PlanView() {
   const [bildirOnay, setBildirOnay] = useState(false)
   const [pdfSecim, setPdfSecim] = useState(false)
   const [pdfHazir, setPdfHazir] = useState<PdfBicim | null>(null)
+  const [salonAc, setSalonAc] = useState(false)
+  const [salonHepsi, setSalonHepsi] = useState(false)
 
   const teachers = useMemo(
     () =>
@@ -226,6 +229,16 @@ function PlanView() {
     draft.hucreler.find((h) => h.ders === ders && h.teacher_name.trim().toLocaleLowerCase('tr') === name.trim().toLocaleLowerCase('tr'))
   const issues = sorunlar(draft.hucreler, (id) => stName.get(id) ?? 'Öğrenci', gruplar)
   const cakisma = issues.filter((i) => i.tur === 'cakisma')
+  for (const c of salonCakismalari(draft.hucreler)) issues.push({ ciddi: false, text: `${c.salon} ${c.ders}. derste iki etüde yazılmış (${c.ogretmenler.join(', ')}).` })
+  const salonlar = salonlariOku(ayar.list('etut.salonlar'))
+  const duzeyOf = new Map((students.data ?? []).map((s) => [s.id, s.grade]))
+  function salonlariDagit() {
+    const r = salonDagit(draft!.hucreler, salonlar, (id) => duzeyOf.get(id), gruplar, { hepsi: salonHepsi })
+    if (r.degisen) change((x) => ({ ...x, hucreler: x.hucreler.map((h, i) => (h.tur === 'etut' ? { ...h, salon: r.salonlar[i] ?? null } : h)) }))
+    setSalonAc(false)
+    const eksik = r.atanamayan.length ? ` ${r.atanamayan.length} etüde sınıf kalmadı: ${r.atanamayan.map((a) => `${a.ders}. ders ${a.teacher_name}`).join(', ')}.` : ''
+    toast(r.degisen ? `${r.degisen} etüdün sınıfı yazıldı. Kontrol edip "Kaydet"e bas.${eksik}` : `Değişen sınıf yok.${eksik}`, r.atanamayan.length ? 'warn' : 'spark')
+  }
   const sh = saatHatasi(draft.saatler)
   const bekleyen = (talepler.data ?? []).filter((t) => t.durum === 'bekliyor')
   const serverCell = (name: string, ders: number) =>
@@ -501,6 +514,9 @@ function PlanView() {
           <button className="btn sm" onClick={() => setIce(true)}>
             <Icon name="up" size={15} /> İçe aktar (Excel, görsel, PDF)
           </button>
+          <button className="btn sm" onClick={() => setSalonAc(true)}>
+            <Icon name="spark" size={15} /> Sınıfları otomatik dağıt
+          </button>
           <label className="et-check">
             <input type="checkbox" checked={hepsi} onChange={(e) => setHepsi(e.target.checked)} /> Diğer kademedeki öğretmenleri de göster
           </label>
@@ -588,6 +604,38 @@ function PlanView() {
         onChange={(hucreler) => change((x) => ({ ...x, hucreler }))}
       />
 
+      {salonAc && (
+        <Modal
+          title="Sınıfları otomatik dağıt"
+          sub="Her etüt grubuna, o derste boş olan bir sınıf yazılır."
+          onClose={() => setSalonAc(false)}
+          footer={
+            <>
+              <button className="btn" onClick={() => setSalonAc(false)}>
+                Vazgeç
+              </button>
+              <button className="btn pri" onClick={salonlariDagit} disabled={!salonlar.length}>
+                Dağıt
+              </button>
+            </>
+          }
+        >
+          <ul className="et-salon-kural">
+            <li>Sabit etüt grupları (ör. 8 - 1. Grup, 8 - 2. Grup) hep kendi sınıflarında: 8A, 8B.</li>
+            <li>Kalabalık gruplar (6 ve üstü öğrenci) önce kendi sınıf düzeyinin akıllı tahtalı sınıfına; dolarsa öbür akıllı tahtalı sınıflara.</li>
+            <li>Küçük gruplar (1–5 öğrenci, birebir, eksik tamamlama) önce akıllı tahtası olmayan sınıflara.</li>
+            <li>Öğretmen uygunsa bir önceki dersteki sınıfında kalır.</li>
+          </ul>
+          <p className="m">
+            Akıllı tahtalı: {salonlar.filter((s) => s.akilli).map((s) => s.ad).join(', ') || 'yok'} · Tahtasız: {salonlar.filter((s) => !s.akilli).map((s) => s.ad).join(', ') || 'yok'}
+          </p>
+          {!salonlar.some((s) => s.akilli) && <p className="m">Akıllı tahtalı sınıfları Yönetim → Tüm ayarlar → Etüt salonları'nda adın sonuna * koyarak işaretle (ör. 5A*).</p>}
+          <label className="et-check">
+            <input type="checkbox" checked={salonHepsi} onChange={(e) => setSalonHepsi(e.target.checked)} /> Elle yazılmış sınıfları da yeniden dağıt
+          </label>
+        </Modal>
+      )}
+
       {pdfSecim && (
         <Modal title="PDF indir" sub="Programı hangi biçimde indirmek istiyorsun?" onClose={() => setPdfSecim(false)}>
           <div className="et-pdf-secim">
@@ -672,7 +720,7 @@ function PlanView() {
           value={editing}
           students={kadOgr.map((s) => ({ id: s.id, name: `${s.full_name} (${s.class_name})` }))}
           gruplar={gruplar}
-          salonlar={ayar.list('etut.salonlar')}
+          salonlar={salonAdlari(ayar.list('etut.salonlar'))}
           etiketler={ayar.list('etut.mesgul_etiketleri')}
           busyIn={(sid) => draft.hucreler.find((h) => h.ders === edit.ders && h.tur === 'etut' && h.ogrenciler.includes(sid) && h !== editing)?.teacher_name ?? null}
           server={!dirty && gun?.durum === 'yayinda' && tarih <= today ? (serverCell(edit.teacher, edit.ders) ?? null) : null}

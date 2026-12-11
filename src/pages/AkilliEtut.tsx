@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { usePeople, useStudents } from '@/lib/data'
 import { useExamContext } from '@/lib/sinavBaglami'
 import { useAyar } from '@/lib/ayarlar'
+import { salonAdlari } from '@/lib/etutSalon'
 import { isTeacherP } from '@/lib/roles'
 import { todayISO, trD, trDW } from '@/lib/format'
 import { useToast } from '@/components/Toast'
@@ -14,7 +15,7 @@ import { Icon } from '@/components/Icon'
 import { Modal } from '@/components/Modal'
 import { Confirm } from '@/components/Confirm'
 import { bransDersleri, dersSuz } from '@/lib/denemeSecimi'
-import { cumartesiler, SALONLAR, VARSAYILAN_SAATLER, type Kademe, type Saat } from '@/lib/etut'
+import { cumartesiler, VARSAYILAN_SAATLER, type Kademe, type Saat } from '@/lib/etut'
 import { etutGrupEkle, etutTalepEkle, useEtutGruplari, useEtutRefresh, useKademeOgretmenleri } from '@/lib/etutData'
 import {
   AKILLI_SINIFLAR,
@@ -1146,6 +1147,7 @@ function GrupKarti(p: {
 }) {
   const { g } = p
   const [ekle, setEkle] = useState('')
+  const salonlar = salonAdlari(useAyar().list('etut.salonlar'))
   const ayni = p.gruplar.filter((x) => x.id !== g.id && x.ders === g.ders)
   const icinde = new Set(p.gruplar.filter((x) => x.ders === g.ders).flatMap((x) => x.ogrenciler.map((o) => o.id)))
   // Eklenebilecekler: yedekler önce, sonra bu ünitede zorlananlar, sonra kademedeki diğer öğrenciler
@@ -1194,9 +1196,9 @@ function GrupKarti(p: {
         </label>
         <label className="field">
           Salon
-          <input list="ak-salonlar" maxLength={40} value={g.salon} onChange={(e) => p.onChange((x) => ({ ...x, salon: e.target.value }))} placeholder="ETÜT-1" />
+          <input list="ak-salonlar" maxLength={40} value={g.salon} onChange={(e) => p.onChange((x) => ({ ...x, salon: e.target.value }))} placeholder="Ör. 7A" />
           <datalist id="ak-salonlar">
-            {SALONLAR.map((s) => (
+            {salonlar.map((s) => (
               <option key={s} value={s} />
             ))}
           </datalist>
