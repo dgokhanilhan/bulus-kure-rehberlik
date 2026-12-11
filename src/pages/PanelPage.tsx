@@ -149,8 +149,11 @@ export default function PanelPage() {
   const s = role === 'ogrenci' ? list.find((x) => x.id === profile?.student_id) : role === 'veli' ? (list.find((x) => x.id === activeStudent?.id) ?? list[0]) : undefined
   // LGS kartı yalnız seçili öğrenci 8. sınıftaysa: ana sayfa düzeni açık bıraksa da sınıf seviyesi aşılamaz (öğretmen ana sayfasında LGS kartı yok)
   const cards = layout.filter((c) => c.on && (!CARD_MODULE[c.id] || mods[CARD_MODULE[c.id]!]) && (c.id !== 'lgs' || examTrack(s?.grade) === 'lgs'))
+  // Öğretmen: "Bugünkü derslerim" (açıksa) sayfanın en üstünde, tam genişlikte; gruplardan çıkar
+  const ustDers = role === 'ogretmen' && cards.some((c) => c.id === 'derslerim')
+  const kartlar = ustDers ? cards.filter((c) => c.id !== 'derslerim') : cards
   // Gruplar düzendeki ilk kartlarının sırasıyla dizilir (yöneticinin sıralaması korunur)
-  const gruplar = [...new Set(cards.map((c) => GRUP[c.id]))].map((g) => [g, cards.filter((c) => GRUP[c.id] === g)] as const)
+  const gruplar = [...new Set(kartlar.map((c) => GRUP[c.id]))].map((g) => [g, kartlar.filter((c) => GRUP[c.id] === g)] as const)
   const first = profile?.full_name.split(' ')[0]
   let sira = 0
 
@@ -184,8 +187,15 @@ export default function PanelPage() {
               <BugununKonulari s={s} />
             </div>
           )}
+          {ustDers && (
+            <GrupCtx.Provider value="calisma">
+              <WideCtx.Provider value>
+                <DerslerimCard d={++sira} yatay />
+              </WideCtx.Provider>
+            </GrupCtx.Provider>
+          )}
           {role === 'ogretmen' && <OgretmenUst />}
-          {cards.length ? (
+          {kartlar.length ? (
             gruplar.map(([g, cs]) => (
               <section key={g} className="as-grup" aria-label={GRUP_TR[g]} data-grup={g}>
                 <h2 className="as-grup-baslik">{GRUP_TR[g]}</h2>
@@ -200,7 +210,7 @@ export default function PanelPage() {
                 </div>
               </section>
             ))
-          ) : (
+          ) : ustDers ? null : (
             <div className="empty">Ana sayfada gösterilecek kart seçilmemiş.</div>
           )}
         </>
@@ -486,7 +496,7 @@ const dersEylem = (sinif: string, ders: string, classId: string, vurgu: boolean)
   </>
 )
 
-function DerslerimCard({ d }: { d: number }) {
+function DerslerimCard({ d, yatay = false }: { d: number; yatay?: boolean }) {
   const { profile } = useAuth()
   const classes = useClasses()
   const bells = useBellTimes()
@@ -547,7 +557,7 @@ function DerslerimCard({ d }: { d: number }) {
             {etutGunu ? `${etutler.length} etüdün var` : `${dersler.length} dersin var`} · {[...ogeler].sort((a, b) => a.bas.localeCompare(b.bas))[0]!.bas}–
             {[...ogeler].sort((a, b) => b.bit.localeCompare(a.bit))[0]!.bit}
           </p>
-          <GunAkisi tarih={today} ogeler={ogeler} bitti={etutGunu ? 'Bugünkü etütlerin bitti. Emeğine sağlık!' : 'Bugünkü derslerin bitti.'} />
+          <GunAkisi tarih={today} ogeler={ogeler} yatay={yatay} bitti={etutGunu ? 'Bugünkü etütlerin bitti. Emeğine sağlık!' : 'Bugünkü derslerin bitti.'} />
         </>
       ) : dersler.length ? (
         dersler.map((l) => (

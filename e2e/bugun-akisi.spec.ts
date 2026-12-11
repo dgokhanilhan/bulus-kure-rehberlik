@@ -82,10 +82,10 @@ test('Bugün kartı ve etüt akışı: sıradaki, şu an, öğrenci görünümü
     // Etüt gününden önce, koyu temalarda: "Öğrenciler" düğmesi okunur, açılınca adlar görünür
     await page.clock.setFixedTime(new Date(`2026-11-20T18:00:00+03:00`))
     await page.reload()
-    // Etüt günü değilken form üstte kalır
+    // Etüt günü değilken de Etütlerim en üstte
     await expect(etutlerim).toBeVisible()
     const basliklar2 = await page.locator('main h2').allInnerTexts()
-    expect(basliklar2.indexOf('Etüt talebi oluştur')).toBeLessThan(basliklar2.indexOf('Etütlerim'))
+    expect(basliklar2.indexOf('Etütlerim')).toBeLessThan(basliklar2.indexOf('Etüt talebi oluştur'))
     const oge = etutlerim.locator('.et-item').filter({ hasText: 'Üslü ifadeler' })
     for (const tema of ['gece', 'uzay']) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-skin', t), tema)

@@ -1026,8 +1026,7 @@ function OgretmenView() {
     setBusy(false)
   }
 
-  // Etüt gününde (bugün etüdü varsa) Etütlerim ve yoklama en üstte
-  const etutGunu = guncelEtutler.some((h) => h.etut_gunler?.tarih === today)
+  // Etütlerim (ve etüt gününde yoklama) her zaman en üstte
   const etutlerimKart = (
     <section className="card et-card">
       <h2 className="sec">Etütlerim</h2>
@@ -1122,7 +1121,7 @@ function OgretmenView() {
         <h1 className="hd">Etüt</h1>
         <p className="m">Öğrencilerin için etüt talebi oluştur; rehber öğretmen programa yerleştirir. Etüt gününde yoklamanı buradan al.</p>
       </header>
-      {etutGunu && etutlerimKart}
+      {etutlerimKart}
 
       {talepAcik ? (
       <section className="card et-card">
@@ -1235,7 +1234,6 @@ function OgretmenView() {
         )}
       </section>
 
-      {!etutGunu && etutlerimKart}
 
       <section className="card et-card">
         <h2 className="sec">Yayınlanan programlar</h2>
