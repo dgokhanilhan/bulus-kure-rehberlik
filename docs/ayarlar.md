@@ -221,7 +221,7 @@ Tür ve sınırlar veritabanında (`setting_spec()`), ad ve açıklamalar `src/l
 | `etut.mesgul_etiketleri` | Meşgul hazır etiketleri | Virgülle ayrılmış (izinli, voleybol…). | İzinli,Sınav gözetmeni,Voleybol,Toplantı,Raporlu | Etüt |
 | `etut.saatler_lise` | Lise etüt saatleri | 5 ders: SS:DD-SS:DD, virgülle ayrılır. | 09:20-10:00,10:10-10:50,11:00-11:40,11:50-12:30,12:40-13:20 | Etüt |
 | `etut.saatler_ortaokul` | Ortaokul etüt saatleri | 5 ders: SS:DD-SS:DD, virgülle ayrılır. Yeni programın varsayılanı. | 09:00-09:40,09:50-10:30,10:40-11:20,11:30-12:10,12:20-13:00 | Etüt |
-| `etut.salonlar` | Etüt salonları | Virgülle ayrılmış sınıf/salon adları; akıllı tahtalı sınıfın sonuna * koy (ör. 5A*,6A*,11A). Hücre penceresinde öneri ve “Sınıfları otomatik dağıt”ta kullanılır. | ETÜT-1,ETÜT-2,ETÜT-3,ETÜT-4,ETÜT-5,ETÜT-6 | Etüt |
+| `etut.salonlar` | Etüt salonları | Virgülle ayrılmış sınıf/salon adları; akıllı tahtalı sınıfın sonuna * koy (ör. 5A*,6A*,11A); aynı öncelikte listede önce yazılan sınıf seçilir. Hücre penceresinde öneri ve “Sınıfları otomatik dağıt”ta kullanılır. | ETÜT-1,ETÜT-2,ETÜT-3,ETÜT-4,ETÜT-5,ETÜT-6 | Etüt |
 | `etut.talep_son_gun` | Talep için en geç (gün önce) | İstenen Cumartesi'den en az kaç gün önce talep edilir (0 = sınır yok). | 0 | Etüt |
 
 ## Gözetmen

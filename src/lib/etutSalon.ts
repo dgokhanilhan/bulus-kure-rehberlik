@@ -4,9 +4,10 @@
 //  - Sabit gruplar ("8-1. Grup", "8-2. Grup" gibi etüt grupları) hep kendi düzeyinin sıradaki akıllı tahtalı sınıfına
 //    (8-1 → 8A, 8-2 → 8B).
 //  - Her grup (küçük grup ve birebir dahil) önce akıllı tahtalı sınıfa: kendi düzeyinin sınıfı, sonra aynı kademenin
-//    öbür akıllı tahtalı sınıfları, sonra öbür kademenin (9A, 10A), en son sabit grupların boş kalan sınıfı (8A/8B).
-//    Akıllı tahtalı sınıf kalmazsa tahtasız sınıflara (11A, 11B, 12A, 12B).
-//  - Kalabalık gruplar önce yerleşir; akıllı tahtalı sınıf yetmezse tahtasız sınıfa en küçük gruplar kalır.
+//    öbür akıllı tahtalı sınıfları, sonra öbür kademenin (10A, 9A), en son sabit grupların boş kalan sınıfı (8A/8B).
+//    Akıllı tahtalı sınıf kalmazsa akıllı tahtasız sınıflara (11A, 11B, 12A, 12B).
+//  - Aynı öncelikteki boş sınıflardan ayardaki listede önce yazılan seçilir (10A ortaokul katında: 10A*,9A* sırası).
+//  - Kalabalık gruplar önce yerleşir; akıllı tahtalı sınıf yetmezse akıllı tahtasız sınıfa en küçük gruplar kalır.
 //  - Aynı öğretmen, uygunsa bir önceki dersteki sınıfında kalır.
 //  - Elle yazılmış salona (hepsi seçilmedikçe) dokunulmaz.
 

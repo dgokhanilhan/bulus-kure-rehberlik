@@ -622,12 +622,12 @@ function PlanView() {
         >
           <ul className="et-salon-kural">
             <li>Sabit etüt grupları (ör. 8 - 1. Grup, 8 - 2. Grup) hep kendi sınıflarında: 8A, 8B.</li>
-            <li>Her grup (küçük grup ve birebir dahil) önce akıllı tahtalı sınıfa: kendi sınıf düzeyininki, sonra ortaokulun öbür akıllı tahtalı sınıfları, sonra 9A ve 10A.</li>
-            <li>Kalabalık gruplar önce yerleşir. Akıllı tahtalı sınıf kalmazsa en küçük gruplar tahtasız sınıflara gider.</li>
+            <li>Her grup (küçük grup ve birebir dahil) önce akıllı tahtalı sınıfa: kendi sınıf düzeyininki, sonra ortaokulun öbür akıllı tahtalı sınıfları, sonra lisenin akıllı tahtalı sınıfları. Aynı öncelikte boş sınıflardan aşağıdaki listede önce yazılan seçilir.</li>
+            <li>Kalabalık gruplar önce yerleşir. Akıllı tahtalı sınıf kalmazsa en küçük gruplar akıllı tahtasız sınıflara gider.</li>
             <li>Öğretmen uygunsa bir önceki dersteki sınıfında kalır.</li>
           </ul>
           <p className="m">
-            Akıllı tahtalı: {salonlar.filter((s) => s.akilli).map((s) => s.ad).join(', ') || 'yok'} · Tahtasız: {salonlar.filter((s) => !s.akilli).map((s) => s.ad).join(', ') || 'yok'}
+            Akıllı tahtalı: {salonlar.filter((s) => s.akilli).map((s) => s.ad).join(', ') || 'yok'} · Akıllı tahtasız: {salonlar.filter((s) => !s.akilli).map((s) => s.ad).join(', ') || 'yok'}
           </p>
           {!salonlar.some((s) => s.akilli) && <p className="m">Akıllı tahtalı sınıfları Yönetim → Tüm ayarlar → Etüt salonları'nda adın sonuna * koyarak işaretle (ör. 5A*).</p>}
           <label className="et-check">

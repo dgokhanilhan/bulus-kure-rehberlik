@@ -44,11 +44,11 @@ describe('salonDagit', () => {
     expect(r.salonlar).toEqual(['7A', '7B', '5A', '6B', '6A'])
   })
 
-  it('ortaokulun akıllı sınıfları dolunca 9A/10A, sonra 8A/8B (8 grubu yoksa), en son tahtasız sınıf', () => {
+  it('ortaokulun akıllı sınıfları dolunca 9A/10A, sonra 8A/8B (8 grubu yoksa), en son akıllı tahtasız sınıf', () => {
     const hs = [5, 5, 6, 6, 7, 7, 7, 7, 7].map((d, k) => h(1, `T${k}`, ogr(d, 8, k * 20)))
     const r = salonDagit(hs, S, duzey, g8)
     expect(r.salonlar).toEqual(['5A', '9A', '6A', '6B', '7A', '7B', '10A', '8A', '8B'])
-    // 8. sınıf grubu yoksa 8A/8B'den önce 9A/10A; hepsi doluysa tahtasız sınıf
+    // 8. sınıf grubu yoksa 8A/8B'den önce 9A/10A; hepsi doluysa akıllı tahtasız sınıf
     const r2 = salonDagit([...hs, h(1, 'X', ogr(7, 9, 500))], S, duzey, g8)
     expect(r2.salonlar.filter((x) => x === '11A')).toHaveLength(1)
     expect(r2.atanamayan).toEqual([])
@@ -77,11 +77,19 @@ describe('salonDagit', () => {
 })
 
 describe('salonDagit · küçük gruplar', () => {
-  it('kendi düzeyi doluysa ortaokulun akıllı sınıfı, o da doluysa 9A/10A, en son tahtasız sınıf', () => {
+  it('kendi düzeyi doluysa ortaokulun akıllı sınıfı, o da doluysa 9A/10A, en son akıllı tahtasız sınıf', () => {
     // 7A, 7B dolu (kalabalık 7'ler) → 7. sınıf birebirleri 5A, 6A, 6B, sonra 9A, 10A, sonra 11A
     const hs = [h(1, 'A', ogr(7, 14)), h(1, 'B', ogr(7, 12, 20)), ...[1, 1, 1, 1, 1, 1].map((n, k) => h(1, `K${k}`, ogr(7, n, 100 + k)))]
     const r = salonDagit(hs, salonlariOku('5A*,6A*,6B*,7A*,7B*,9A*,10A*,11A,11B'.split(',')), duzey)
     expect(r.salonlar).toEqual(['7A', '7B', '5A', '6A', '6B', '9A', '10A', '11A'])
+  })
+})
+
+describe('salonDagit · liste sırası', () => {
+  it('aynı öncelikte iki boş sınıftan listede önce yazılan seçilir (10A*,9A*)', () => {
+    const liste = salonlariOku('5A*,7A*,10A*,9A*,11A'.split(','))
+    const r = salonDagit([h(1, 'A', ogr(7, 12)), h(1, 'B', ogr(7, 8, 20)), h(1, 'C', ogr(7, 6, 40)), h(1, 'D', ogr(7, 2, 60))], liste, duzey)
+    expect(r.salonlar).toEqual(['7A', '5A', '10A', '9A'])
   })
 })
 
