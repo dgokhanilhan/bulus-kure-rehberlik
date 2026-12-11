@@ -24,7 +24,7 @@ describe('salonDagit', () => {
     { ad: '8-2. Grup', ogrenciler: ogr(8, 12, 100) },
   ]
 
-  it('8. sınıf grupları hep 8A ve 8B; kalabalıklar kendi düzeyine; küçükler tahtasız sınıfa', () => {
+  it('8. sınıf grupları hep 8A ve 8B; küçük gruplar da boş akıllı tahtalı sınıfa (önce kendi düzeyi)', () => {
     const hs = [
       h(1, 'A', ogr(8, 12, 100)),
       h(1, 'B', ogr(8, 10)),
@@ -34,7 +34,7 @@ describe('salonDagit', () => {
       h(1, 'F', ogr(7, 1, 50)),
     ]
     const r = salonDagit(hs, S, duzey, g8)
-    expect(r.salonlar).toEqual(['8B', '8A', '7A', '5A', '11A', '11B'])
+    expect(r.salonlar).toEqual(['8B', '8A', '7A', '5A', '6A', '7B'])
     expect(r.atanamayan).toEqual([])
   })
 
@@ -73,6 +73,15 @@ describe('salonDagit', () => {
     const r = salonDagit(hs, salonlariOku(['11A']), duzey)
     expect(r.salonlar).toEqual(['11A', null])
     expect(r.atanamayan).toEqual([{ ders: 3, teacher_name: 'B' }])
+  })
+})
+
+describe('salonDagit · küçük gruplar', () => {
+  it('kendi düzeyi doluysa ortaokulun akıllı sınıfı, o da doluysa 9A/10A, en son tahtasız sınıf', () => {
+    // 7A, 7B dolu (kalabalık 7'ler) → 7. sınıf birebirleri 5A, 6A, 6B, sonra 9A, 10A, sonra 11A
+    const hs = [h(1, 'A', ogr(7, 14)), h(1, 'B', ogr(7, 12, 20)), ...[1, 1, 1, 1, 1, 1].map((n, k) => h(1, `K${k}`, ogr(7, n, 100 + k)))]
+    const r = salonDagit(hs, salonlariOku('5A*,6A*,6B*,7A*,7B*,9A*,10A*,11A,11B'.split(',')), duzey)
+    expect(r.salonlar).toEqual(['7A', '7B', '5A', '6A', '6B', '9A', '10A', '11A'])
   })
 })
 
