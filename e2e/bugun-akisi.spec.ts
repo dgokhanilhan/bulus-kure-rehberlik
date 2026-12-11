@@ -7,6 +7,8 @@ const T = '2026-11-21' // Cumartesi
 const PZT = '2026-11-23'
 const OUT = 'e2e-artifacts/bugun-akisi'
 const erisim = async (page: Page, sec: string) => {
+  // Kart açılışı ve tema renk geçişleri bitmeden ölçme (sonsuz döngülü nabız animasyonları hariç)
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity))
   const r = await new AxeBuilder({ page }).include(sec).withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id} ${v.nodes[0]?.target}`)).toEqual([])
 }

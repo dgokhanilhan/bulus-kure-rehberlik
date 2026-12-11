@@ -45,10 +45,23 @@ test('etüt talebi, rehber planı, yayın ve veli görünümü', async ({ page }
   await expect(page.getByText('Program yayınlandı')).toBeVisible()
   await expect(page.getByText('Yayında', { exact: true })).toBeVisible()
   await shot(page, 'etut-rehber')
-  const dl = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'PDF indir / yazdır' }).click()
+  // Dört PDF biçimi: klasik tablo, büyük yazılı tablo, öğretmen sayfaları, telefon
   await mkdir('e2e-artifacts', { recursive: true })
-  await (await dl).saveAs('e2e-artifacts/etut.pdf')
+  for (const [ad, ek] of [
+    ['Klasik tablo', ''],
+    ['Büyük yazılı tablo', '_Buyuk-Tablo'],
+    ['Özet ve öğretmen sayfaları', '_Ogretmen-Sayfalari'],
+    ['Telefon sayfaları', '_Telefon'],
+  ] as const) {
+    await page.getByRole('button', { name: 'PDF indir / yazdır' }).click()
+    const pencere = page.getByRole('dialog', { name: 'PDF indir' })
+    const dl = page.waitForEvent('download')
+    await pencere.getByRole('button', { name: new RegExp(`^${ad}`) }).click()
+    const d = await dl
+    expect(d.suggestedFilename()).toMatch(new RegExp(`^Etut-Programi${ek}_[a-z]+_\\d{4}-\\d{2}-\\d{2}\\.pdf$`))
+    await d.saveAs(`e2e-artifacts/etut${ek}.pdf`)
+    await expect(pencere).toBeHidden()
+  }
   await page.getByRole('button', { name: /^Profil:/ }).click()
   await page.getByRole('menuitem', { name: 'Çıkış yap' }).click()
 
