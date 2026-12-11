@@ -3,9 +3,10 @@
 // Kurallar (okulun isteği):
 //  - Sabit gruplar ("8-1. Grup", "8-2. Grup" gibi etüt grupları) hep kendi düzeyinin sıradaki akıllı tahtalı sınıfına
 //    (8-1 → 8A, 8-2 → 8B).
-//  - Kalabalık gruplar (küçük grup sınırının üstü) önce kendi düzeyinin akıllı tahtalı sınıfına, sonra aynı kademenin
-//    öbür akıllı tahtalı sınıflarına, sonra öbür kademenin akıllı tahtalı sınıflarına, en son tahtasız sınıflara.
-//  - Küçük gruplar (birebir, eksik tamamlama, sınır dahil) önce akıllı tahtası olmayan sınıflara.
+//  - Her grup (küçük grup ve birebir dahil) önce akıllı tahtalı sınıfa: kendi düzeyinin sınıfı, sonra aynı kademenin
+//    öbür akıllı tahtalı sınıfları, sonra öbür kademenin (9A, 10A), en son sabit grupların boş kalan sınıfı (8A/8B).
+//    Akıllı tahtalı sınıf kalmazsa tahtasız sınıflara (11A, 11B, 12A, 12B).
+//  - Kalabalık gruplar önce yerleşir; akıllı tahtalı sınıf yetmezse tahtasız sınıfa en küçük gruplar kalır.
 //  - Aynı öğretmen, uygunsa bir önceki dersteki sınıfında kalır.
 //  - Elle yazılmış salona (hepsi seçilmedikçe) dokunulmaz.
 
@@ -15,8 +16,6 @@ export interface Salon {
   /** Sınıf düzeyi (5A → 5); sınıf adı değilse null */
   duzey: number | null
 }
-
-export const KUCUK_GRUP_SINIRI = 5
 
 /** Ayar listesinden salonlar ("5A*" → akıllı tahtalı 5A) */
 export function salonlariOku(liste: string[]): Salon[] {
@@ -59,9 +58,8 @@ export function salonDagit(
   salonlar: Salon[],
   duzeyOf: (studentId: string) => number | null | undefined,
   gruplar: { ad: string; ogrenciler: string[] }[] = [],
-  secenek: { hepsi?: boolean; kucukSinir?: number } = {},
+  secenek: { hepsi?: boolean } = {},
 ): DagitimSonuc {
-  const kucukSinir = secenek.kucukSinir ?? KUCUK_GRUP_SINIRI
   const sonuc: (string | null)[] = hucreler.map((h) => (h.tur === 'etut' ? (h.salon?.trim() ? h.salon.trim() : null) : (h.salon ?? null)))
   const atanamayan: DagitimSonuc['atanamayan'] = []
 
@@ -110,13 +108,12 @@ export function salonDagit(
     })
     const sira = [
       ...bilgi.filter((b) => b.sabit).sort((a, b) => a.sabit!.sira - b.sabit!.sira),
-      ...bilgi.filter((b) => !b.sabit && b.n > kucukSinir).sort((a, b) => b.n - a.n),
-      ...bilgi.filter((b) => !b.sabit && b.n <= kucukSinir).sort((a, b) => b.n - a.n),
+      ...bilgi.filter((b) => !b.sabit).sort((a, b) => b.n - a.n),
     ]
-    // 1. tur: kalabalık gruplar (büyükten küçüğe) önce kendi düzeyinin akıllı tahtalı sınıfını alır
+    // 1. tur: gruplar (büyükten küçüğe) önce kendi düzeyinin akıllı tahtalı sınıfını alır
     const ilkTur = new Map<number, Salon>()
     for (const b of sira) {
-      if (b.sabit || b.n <= kucukSinir || b.duzey == null) continue
+      if (b.sabit || b.duzey == null) continue
       const onceki = oncekiSalon.get(anahtar(b.h.teacher_name))
       const aday = akilliDuzey(b.duzey).filter((s) => !dolu.has(anahtar(s.ad)))
       const s = aday.find((x) => onceki && anahtar(onceki) === anahtar(x.ad)) ?? aday[0]
@@ -134,21 +131,13 @@ export function salonDagit(
       }
       if (!sec) {
         const kad = kademeOf(b.duzey)
-        const buyuk = b.n > kucukSinir
         const kat = (s: Salon): number => {
           const sabitSinif = s.duzey != null && sabitDuzeyler.has(s.duzey) && s.duzey !== b.duzey
-          if (buyuk) {
-            if (!s.akilli) return 4
-            if (s.duzey === b.duzey) return 0
-            if (sabitSinif) return 3
-            if (kad && kademeOf(s.duzey) === kad) return 1
-            return 2
-          }
-          if (!s.akilli) return 0
-          if (sabitSinif) return 4
-          if (s.duzey === b.duzey) return 3
-          if (kad && kademeOf(s.duzey) === kad) return 2
-          return 1
+          if (!s.akilli) return 4
+          if (s.duzey === b.duzey) return 0
+          if (sabitSinif) return 3
+          if (kad && kademeOf(s.duzey) === kad) return 1
+          return 2
         }
         const onceki = oncekiSalon.get(anahtar(b.h.teacher_name))
         const puan = (s: Salon) => kat(s) * 2 + (onceki && anahtar(onceki) === anahtar(s.ad) ? 0 : 1)

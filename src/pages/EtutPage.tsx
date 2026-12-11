@@ -622,8 +622,8 @@ function PlanView() {
         >
           <ul className="et-salon-kural">
             <li>Sabit etüt grupları (ör. 8 - 1. Grup, 8 - 2. Grup) hep kendi sınıflarında: 8A, 8B.</li>
-            <li>Kalabalık gruplar (6 ve üstü öğrenci) önce kendi sınıf düzeyinin akıllı tahtalı sınıfına; dolarsa öbür akıllı tahtalı sınıflara.</li>
-            <li>Küçük gruplar (1–5 öğrenci, birebir, eksik tamamlama) önce akıllı tahtası olmayan sınıflara.</li>
+            <li>Her grup (küçük grup ve birebir dahil) önce akıllı tahtalı sınıfa: kendi sınıf düzeyininki, sonra ortaokulun öbür akıllı tahtalı sınıfları, sonra 9A ve 10A.</li>
+            <li>Kalabalık gruplar önce yerleşir. Akıllı tahtalı sınıf kalmazsa en küçük gruplar tahtasız sınıflara gider.</li>
             <li>Öğretmen uygunsa bir önceki dersteki sınıfında kalır.</li>
           </ul>
           <p className="m">
