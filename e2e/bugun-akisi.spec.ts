@@ -88,6 +88,8 @@ test('Bugün kartı ve etüt akışı: sıradaki, şu an, öğrenci görünümü
     for (const tema of ['gece', 'uzay']) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-skin', t), tema)
       await expect(oge.locator('summary')).toBeVisible()
+      // Sekme yazılarında renk geçişi (.25 s) var; ölçümü geçiş bitince yap
+      await page.waitForTimeout(400)
       await erisim(page, 'main')
     }
     await oge.locator('summary').click()

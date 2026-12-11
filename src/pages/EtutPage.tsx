@@ -57,6 +57,15 @@ import { EtutIceAktar } from './EtutIceAktar'
 import { EtutGruplariBolum } from './EtutGruplari'
 import { useEtutGruplari } from '@/lib/etutData'
 import './Etut.css'
+
+// Etüt programı PDF biçimleri (Program → "PDF indir / yazdır")
+type PdfBicim = 'klasik' | 'tablo' | 'ogretmen' | 'telefon'
+const PDF_BICIM: Record<PdfBicim, { ad: string; aciklama: string; dosya: string }> = {
+  klasik: { ad: 'Klasik tablo', aciklama: 'Bugüne kadarki çıktı: tüm program tek tabloda, küçük yazı, daha az sayfa.', dosya: '' },
+  tablo: { ad: 'Büyük yazılı tablo', aciklama: 'Aynı tablo, büyük ve koyu yazıyla. Panoya asmak için.', dosya: '_Buyuk-Tablo' },
+  ogretmen: { ad: 'Özet ve öğretmen sayfaları', aciklama: 'İlk sayfa adsız özet çizelge; sonra her öğretmene A4 dikey kendi sayfası, öğrenci adları numaralı.', dosya: '_Ogretmen-Sayfalari' },
+  telefon: { ad: 'Telefon sayfaları', aciklama: 'Her öğretmene telefon ekranı boyunda bir sayfa; WhatsApp’ta yakınlaştırmadan okunur.', dosya: '_Telefon' },
+}
 import { AkilliEtut } from './AkilliEtut'
 import { useOgrenciEtutAkisi } from '@/components/OgrenciEtutAkisi'
 import { OgrenciProgrami } from './OgrenciProgrami'
@@ -153,6 +162,8 @@ function PlanView() {
   // Aynı derste iki etüde yazılan öğrenci varsa kaydet / yayınla öncesi "yine de" onayı
   const [onay, setOnay] = useState<'kaydet' | 'yayinla' | null>(null)
   const [bildirOnay, setBildirOnay] = useState(false)
+  const [pdfSecim, setPdfSecim] = useState(false)
+  const [pdfHazir, setPdfHazir] = useState<PdfBicim | null>(null)
 
   const teachers = useMemo(
     () =>
@@ -278,14 +289,16 @@ function PlanView() {
       toast((e as Error).message, 'warn')
     }
   }
-  async function downloadPdf() {
+  async function downloadPdf(bicim: PdfBicim) {
+    setPdfHazir(bicim)
     try {
-      const { etutPdf } = await import('@/lib/etutPdf')
+      const m = await import('@/lib/etutPdf')
+      const uret = bicim === 'klasik' ? (await import('@/lib/etutPdfKlasik')).etutPdfKlasik : bicim === 'ogretmen' ? m.etutPdfOgretmen : bicim === 'telefon' ? m.etutPdfTelefon : m.etutPdf
       // Sınıfın ya da etüt grubunun tamamı yazılan etütte adlar tek tek değil, "5/A (tüm sınıf)" / grup adı olarak yazılır
       const siniflar = new Map<string, string[]>()
       for (const s of kadOgr) siniflar.set(s.class_name, [...(siniflar.get(s.class_name) ?? []), s.id])
       const kisaAd = (id: string) => (stName.get(id) ?? '').replace(/ \(.*/, '')
-      const blob = await etutPdf({
+      const blob = await uret({
         school: school.data?.name ?? KURUM.ad,
         title: `${KADEME_TR[kademe]} · ${new Date(`${tarih}T12:00:00Z`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long', timeZone: 'UTC' })}`,
         durum: gun?.durum === 'yayinda' ? 'Yayında' : 'Taslak',
@@ -298,7 +311,15 @@ function PlanView() {
             if (!h) return null
             return h.tur === 'mesgul'
               ? { tur: 'mesgul' as const, aciklama: h.aciklama ?? '', renk: mesgulRenk(h.aciklama) }
-              : { tur: 'etut' as const, konu: h.konu ?? '', salon: h.salon ?? '', ogrenciler: ogrenciOzeti(h.ogrenciler, siniflar, gruplar, kisaAd) }
+              : {
+                  tur: 'etut' as const,
+                  konu: h.konu ?? '',
+                  salon: h.salon ?? '',
+                  ogrenciler: ogrenciOzeti(h.ogrenciler, siniflar, gruplar, kisaAd),
+                  // Öğretmen ve telefon sayfalarında adlar tek tek, alfabetik
+                  adlar: h.ogrenciler.map(kisaAd).filter(Boolean).sort((a, b) => a.localeCompare(b, 'tr')),
+                  sayi: h.ogrenciler.length,
+                }
           }),
         })),
         printed: new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' }),
@@ -306,14 +327,16 @@ function PlanView() {
       })
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `Etut-Programi_${kademe}_${tarih}.pdf`
+      a.download = `Etut-Programi${PDF_BICIM[bicim].dosya}_${kademe}_${tarih}.pdf`
       document.body.appendChild(a)
       a.click()
       a.remove()
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+      setPdfSecim(false)
     } catch {
       toast('PDF oluşturulamadı.', 'warn')
     }
+    setPdfHazir(null)
   }
   function placeTalep(t: EtutTalep) {
     const name = teachers.find((x) => x.id === t.teacher_id)?.name ?? t.teacher_name
@@ -529,7 +552,7 @@ function PlanView() {
             <Icon name="trash" size={16} /> Sil
           </button>
         )}
-        <button className="btn" onClick={downloadPdf}>
+        <button className="btn" onClick={() => setPdfSecim(true)}>
           <Icon name="doc" size={16} /> PDF indir / yazdır
         </button>
         <button className="btn" onClick={() => save()} disabled={busy || (!dirty && !!gun)}>
@@ -565,6 +588,18 @@ function PlanView() {
         onChange={(hucreler) => change((x) => ({ ...x, hucreler }))}
       />
 
+      {pdfSecim && (
+        <Modal title="PDF indir" sub="Programı hangi biçimde indirmek istiyorsun?" onClose={() => setPdfSecim(false)}>
+          <div className="et-pdf-secim">
+            {(Object.keys(PDF_BICIM) as PdfBicim[]).map((b) => (
+              <button key={b} className="et-pdf-bicim" onClick={() => downloadPdf(b)} disabled={!!pdfHazir}>
+                <b>{PDF_BICIM[b].ad}</b>
+                <span className="m">{pdfHazir === b ? 'Hazırlanıyor…' : PDF_BICIM[b].aciklama}</span>
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
       {bildirOnay && (
         <Confirm
           title="Değişiklikleri bildir"
