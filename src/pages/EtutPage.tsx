@@ -70,6 +70,7 @@ const PDF_BICIM: Record<PdfBicim, { ad: string; aciklama: string; dosya: string 
 import { AkilliEtut } from './AkilliEtut'
 import { useOgrenciEtutAkisi } from '@/components/OgrenciEtutAkisi'
 import { OgrenciProgrami } from './OgrenciProgrami'
+import { EtutRaporu } from './EtutRaporu'
 import { BosSaatOnerileri } from './EtutOneri'
 import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
@@ -90,11 +91,12 @@ export default function EtutPage() {
 }
 
 // Personel: program / etütlerim, Akıllı Etüt ve (yalnız rehber/yönetici) Öğrenci Programı arasında sekme
-// (?sekme=akilli — bildirim bağlantısı buraya gelir; ?sekme=ogrenci)
-type Sekme = 'program' | 'akilli' | 'ogrenci'
+// (?sekme=akilli — bildirim bağlantısı buraya gelir; ?sekme=ogrenci; ?sekme=rapor)
+type Sekme = 'program' | 'akilli' | 'ogrenci' | 'rapor'
 function PersonelSekmeler({ tam }: { tam: boolean }) {
   const [sp, setSp] = useSearchParams()
-  const sekme: Sekme = sp.get('sekme') === 'akilli' ? 'akilli' : sp.get('sekme') === 'ogrenci' && tam ? 'ogrenci' : 'program'
+  const q = sp.get('sekme')
+  const sekme: Sekme = q === 'akilli' ? 'akilli' : q === 'ogrenci' && tam ? 'ogrenci' : q === 'rapor' && tam ? 'rapor' : 'program'
   const sec = (k: Sekme) => {
     const n = new URLSearchParams(sp)
     if (k !== 'program') n.set('sekme', k)
@@ -108,13 +110,18 @@ function PersonelSekmeler({ tam }: { tam: boolean }) {
         options={[
           ['program', tam ? 'Program' : 'Etütlerim'],
           ['akilli', tam ? 'Akıllı Etüt' : 'Ortak eksikler'],
-          ...(tam ? ([['ogrenci', 'Öğrenci Programı']] as const) : []),
+          ...(tam
+            ? ([
+                ['ogrenci', 'Öğrenci Programı'],
+                ['rapor', 'Rapor / Analiz'],
+              ] as const)
+            : []),
         ]}
         onChange={sec}
         label="Etüt bölümü"
         className="et-sekme"
       />
-      {sekme === 'akilli' ? <AkilliEtut salt={!tam} /> : sekme === 'ogrenci' ? <OgrenciProgrami /> : tam ? <PlanView /> : <OgretmenView />}
+      {sekme === 'akilli' ? <AkilliEtut salt={!tam} /> : sekme === 'ogrenci' ? <OgrenciProgrami /> : sekme === 'rapor' ? <EtutRaporu /> : tam ? <PlanView /> : <OgretmenView />}
     </>
   )
 }
