@@ -49,6 +49,10 @@ import {
   useKademeOgretmenleri,
   useEtutRefresh,
   useEtutTalepler,
+  useEtutSinifiAyar,
+  useEtutSinifiHaric,
+  etutSinifiAyarKaydet,
+  etutSinifiHaricYaz,
   type EtutGun,
   type EtutHucreRow,
   type EtutTalep,
@@ -71,6 +75,8 @@ import { AkilliEtut } from './AkilliEtut'
 import { useOgrenciEtutAkisi } from '@/components/OgrenciEtutAkisi'
 import { OgrenciProgrami } from './OgrenciProgrami'
 import { EtutRaporu } from './EtutRaporu'
+import { EsAyarModal, EsSaatModal } from './EtutSinifi'
+import { esAcik, esImza, esMi, esOgretmenSec, etutSinifiPlani, type DigerHucre } from '@/lib/etutSinifi'
 import { BosSaatOnerileri } from './EtutOneri'
 import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
@@ -174,6 +180,14 @@ function PlanView() {
   const [pdfHazir, setPdfHazir] = useState<PdfBicim | null>(null)
   const [salonAc, setSalonAc] = useState(false)
   const [salonHepsi, setSalonHepsi] = useState(false)
+  // Etüt sınıfı (0120): ayar, elle çıkarılanlar, diğer kademenin aynı günkü programı (öğretmen doluluğu)
+  const { profile } = useAuth()
+  const esAyarQ = useEtutSinifiAyar(kademe)
+  const haricQ = useEtutSinifiHaric(tarih, kademe)
+  const digerGun = (gunler.data ?? []).find((g) => g.tarih === tarih && g.kademe !== kademe) ?? null
+  const digerQ = useEtutHucreler(digerGun?.id)
+  const [esAyarAc, setEsAyarAc] = useState(false)
+  const [esSaat, setEsSaat] = useState<number | null>(null)
 
   const teachers = useMemo(
     () =>
@@ -230,18 +244,53 @@ function PlanView() {
   if (!draft || people.isLoading || students.isLoading) return <p className="m">Yükleniyor…</p>
   // Satırlar: bu programda kaydı olanlar + bu kademede derse girenler (ders programından; iki kademede dersi olan ikisinde de).
   // "Diğer kademeyi de göster" açıksa bütün öğretmenler.
+  // Etüt sınıfı: her çizimde taslaktan hesaplanır, kayıtta programa yazılır. Ayar/çıkarılanlar/diğer kademe yüklenmeden
+  // hesaplanmaz (yarım veriyle yanlış dağıtım kaydedilmesin); tablo yoksa ya da okunamazsa program eskisi gibi çalışır.
+  const esAyar = esAyarQ.data ?? null
+  const esHazir = esAyarQ.isSuccess && haricQ.isSuccess && (!digerGun || digerQ.isSuccess)
+  const esAktif = esHazir && esAcik(esAyar)
+  const asilHucreler = draft.hucreler.filter((h) => !esMi(h))
+  const esSira = new Map((students.data ?? []).map((s) => [s.id, `${s.class_name} ${s.full_name}`]))
+  const esHavuz = esAktif
+    ? esAyar!.ogretmenler.map((id) => teachers.find((t) => t.id === id)).filter((t): t is (typeof teachers)[number] => !!t).map((t) => ({ id: t.id, name: t.name }))
+    : []
+  const esDiger: DigerHucre[] = digerGun
+    ? (digerQ.data ?? []).flatMap((h) => {
+        const saat = digerGun.saatler[h.ders - 1]
+        return saat ? [{ saat, teacher_id: h.teacher_id, teacher_name: h.teacher_name, tur: h.tur, konu: h.konu, aciklama: h.aciklama, ogrenciSayisi: h.etut_ogrenciler.length }] : []
+      })
+    : []
+  const esGirdi = (hucreler: Hucre[], yeniden = false) =>
+    etutSinifiPlani({ hucreler, saatler: draft.saatler, diger: esDiger, ayar: esAyar!, havuz: esHavuz, haric: haricQ.data ?? new Set(), sira: (id) => esSira.get(id) ?? id, yeniden })
+  const esPlan = esAktif ? esGirdi(draft.hucreler) : null
+  // Etüt sınıfı kapatıldıysa eski etüt sınıfı hücreleri bir sonraki kayıtta kalkar
+  const gorunen = esPlan ? esPlan.hucreler : esHazir && esAyar && !esAktif ? asilHucreler : draft.hucreler
+  const esDegisti = esImza(gorunen) !== esImza(draft.hucreler)
+  const kirli = dirty || esDegisti
   const kademeAdlari = teachers.filter((t) => kademeOgr.data?.[kademe].has(t.id)).map((t) => t.name)
-  const rows = [...new Set([...draft.rows, ...kademeAdlari, ...(hepsi ? teachers.map((t) => t.name) : [])])].sort((a, b) => a.localeCompare(b, 'tr'))
+  const rows = [...new Set([...draft.rows, ...kademeAdlari, ...gorunen.filter(esMi).map((h) => h.teacher_name), ...(hepsi ? teachers.map((t) => t.name) : [])])].sort((a, b) =>
+    a.localeCompare(b, 'tr'),
+  )
   const cellOf = (name: string, ders: number) =>
-    draft.hucreler.find((h) => h.ders === ders && h.teacher_name.trim().toLocaleLowerCase('tr') === name.trim().toLocaleLowerCase('tr'))
-  const issues = sorunlar(draft.hucreler, (id) => stName.get(id) ?? 'Öğrenci', gruplar)
+    gorunen.find((h) => h.ders === ders && h.teacher_name.trim().toLocaleLowerCase('tr') === name.trim().toLocaleLowerCase('tr'))
+  const issues = sorunlar(gorunen, (id) => stName.get(id) ?? 'Öğrenci', gruplar)
   const cakisma = issues.filter((i) => i.tur === 'cakisma')
-  for (const c of salonCakismalari(draft.hucreler)) issues.push({ ciddi: false, text: `${c.salon} ${c.ders}. derste iki etüde yazılmış (${c.ogretmenler.join(', ')}).` })
-  const salonlar = salonlariOku(ayar.list('etut.salonlar'))
+  // Etüt sınıfının iki öğretmeni aynı sınıfta olabilir (kalabalık saat): yalnız ikisi de etüt sınıfıysa uyarı yok
+  const esAdlari = (ders: number) => new Set(gorunen.filter((h) => esMi(h) && h.ders === ders).map((h) => h.teacher_name))
+  for (const c of salonCakismalari(gorunen))
+    if (!c.ogretmenler.every((o) => esAdlari(c.ders).has(o))) issues.push({ ciddi: false, text: `${c.salon} ${c.ders}. derste iki etüde yazılmış (${c.ogretmenler.join(', ')}).` })
+  for (const s of esPlan?.saatler ?? [])
+    if (s.eksik) issues.push({ ciddi: false, text: `Etüt sınıfı ${s.ders}. ders: ${s.ogrenciler.length} öğrenci için boş havuz öğretmeni yetmiyor (${s.eksik} eksik).` })
+  if (esDegisti && !dirty) issues.push({ ciddi: false, tur: 'bilgi', text: 'Etüt sınıfı programın son haline göre güncellendi. Programa yazmak için "Kaydet"e bas.' })
+  const esSalonlari = esAktif ? new Set([esAyar!.salon, esAyar!.salon2 ?? ''].map((x) => x.trim().toLocaleLowerCase('tr')).filter(Boolean)) : new Set<string>()
+  const salonlar = salonlariOku(ayar.list('etut.salonlar')).filter((s) => !esSalonlari.has(s.ad.trim().toLocaleLowerCase('tr')))
   const duzeyOf = new Map((students.data ?? []).map((s) => [s.id, s.grade]))
   function salonlariDagit() {
-    const r = salonDagit(draft!.hucreler, salonlar, (id) => duzeyOf.get(id), gruplar, { hepsi: salonHepsi })
-    if (r.degisen) change((x) => ({ ...x, hucreler: x.hucreler.map((h, i) => (h.tur === 'etut' ? { ...h, salon: r.salonlar[i] ?? null } : h)) }))
+    // Etüt sınıfı hücreleri ve sınıfı dağıtıma girmez
+    const asil = draft!.hucreler.filter((h) => !esMi(h))
+    const r = salonDagit(asil, salonlar, (id) => duzeyOf.get(id), gruplar, { hepsi: salonHepsi })
+    const yeni = new Map(asil.map((h, i) => [h, r.salonlar[i] ?? null]))
+    if (r.degisen) change((x) => ({ ...x, hucreler: x.hucreler.map((h) => (h.tur === 'etut' && yeni.has(h) ? { ...h, salon: yeni.get(h) ?? null } : h)) }))
     setSalonAc(false)
     const eksik = r.atanamayan.length ? ` ${r.atanamayan.length} etüde sınıf kalmadı: ${r.atanamayan.map((a) => `${a.ders}. ders ${a.teacher_name}`).join(', ')}.` : ''
     toast(r.degisen ? `${r.degisen} etüdün sınıfı yazıldı. Kontrol edip "Kaydet"e bas.${eksik}` : `Değişen sınıf yok.${eksik}`, r.atanamayan.length ? 'warn' : 'spark')
@@ -258,7 +307,7 @@ function PlanView() {
     if (cakisma.length && !onayli) return setOnay('kaydet'), null
     setBusy(true)
     try {
-      const id = await etutKaydet(gun?.id ?? null, { tarih, kademe, saatler: draft!.saatler, hucreler: draft!.hucreler })
+      const id = await etutKaydet(gun?.id ?? null, { tarih, kademe, saatler: draft!.saatler, hucreler: gorunen })
       setDirty(false)
       await refresh()
       toast(gun?.durum === 'yayinda' ? 'Kaydedildi. Veliye bildirim gitmedi; hazır olunca "Değişiklikleri bildir"e bas.' : 'Taslak kaydedildi')
@@ -272,7 +321,7 @@ function PlanView() {
   }
   async function publish(onayli = false) {
     if (cakisma.length && !onayli) return setOnay('yayinla')
-    const id = dirty || !gun ? await save(onayli) : gun.id
+    const id = kirli || !gun ? await save(onayli) : gun.id
     if (!id) return
     if (!onayli && !window.confirm('Program yayınlansın mı? Etüdü olan öğrenci ve velilere bildirim gider.')) return
     try {
@@ -286,7 +335,7 @@ function PlanView() {
   // Yayındaki program: kayıtlar sessiz; değişen öğrencilere ve velilerine tek bildirim (0118)
   async function bildir() {
     if (!gun) return
-    const id = dirty ? await save() : gun.id
+    const id = kirli ? await save() : gun.id
     if (!id) return
     try {
       const n = await etutDegisiklikleriBildir(id)
@@ -360,7 +409,7 @@ function PlanView() {
   }
   function placeTalep(t: EtutTalep) {
     const name = teachers.find((x) => x.id === t.teacher_id)?.name ?? t.teacher_name
-    const d = yerlesimOner(draft!.hucreler, name, t.ogrenciler, t.istenen_ders)
+    const d = yerlesimOner(draft!.hucreler.filter((h) => !esMi(h)), name, t.ogrenciler, t.istenen_ders)
     if (!d) return toast(`${name} için bu programda uygun boş ders yok (öğretmen ya da öğrenciler dolu).`, 'warn')
     change((x) => ({
       ...x,
@@ -425,7 +474,7 @@ function PlanView() {
             ))}
           </div>
           <span className={`chip ${gun?.durum === 'yayinda' ? 'up' : 'n'}`}>{!gun ? 'Yeni program' : gun.durum === 'yayinda' ? 'Yayında' : 'Taslak'}</span>
-          {dirty && <span className="chip gold">Kaydedilmemiş değişiklik</span>}
+          {kirli && <span className="chip gold">Kaydedilmemiş değişiklik</span>}
         </div>
 
         <div className="et-saat">
@@ -465,6 +514,30 @@ function PlanView() {
               </tr>
             </thead>
             <tbody>
+              {esPlan && (
+                <tr className="et-es-satir" data-testid="es-satir">
+                  <td>
+                    <b>Etüt sınıfı</b>
+                    <span className="m">{esAyar!.salon} · otomatik</span>
+                  </td>
+                  {esPlan.saatler.map((s) => (
+                    <td key={s.ders}>
+                      <button className={`et-cell es-ozet${s.ogrenciler.length ? '' : ' bos'}${s.eksik ? ' eksik' : ''}`} aria-label={`Etüt sınıfı ${s.ders}. ders`} onClick={() => setEsSaat(s.ders)}>
+                        {s.ogrenciler.length ? (
+                          <>
+                            <b>{s.ogrenciler.length} öğrenci</b>
+                            <span className="m">{s.ogretmenler.join(' + ') || 'Öğretmen yok'}</span>
+                            {s.eksik > 0 && <span className="es-uyari">Boş öğretmen yetmiyor</span>}
+                            {s.ogretmenler.length > 1 && <span className="es-uyari">Kalabalık · {s.ogretmenler.length} öğretmen</span>}
+                          </>
+                        ) : (
+                          <span className="m">Boş öğrenci yok</span>
+                        )}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+              )}
               {rows.map((r) => (
                 <tr key={r}>
                   <td>
@@ -472,16 +545,21 @@ function PlanView() {
                   </td>
                   {DERSLER.map((d) => {
                     const h = cellOf(r, d)
+                    const es = !!h && esMi(h)
                     return (
                       <td key={d}>
-                        <button className={`et-cell ${h ? (h.tur === 'mesgul' ? `busy ${mesgulRenk(h.aciklama) ?? ''}` : 'etut') : ''}`} aria-label={`${r} ${d}. ders`} onClick={() => setEdit({ teacher: r, ders: d })}>
+                        <button
+                          className={`et-cell ${h ? (h.tur === 'mesgul' ? `busy ${mesgulRenk(h.aciklama) ?? ''}` : es ? 'etut es' : 'etut') : ''}`}
+                          aria-label={`${r} ${d}. ders`}
+                          onClick={() => (es ? setEsSaat(d) : setEdit({ teacher: r, ders: d }))}
+                        >
                           {!h ? (
                             <span className="m">+</span>
                           ) : h.tur === 'mesgul' ? (
                             <span>{h.aciklama || 'Meşgul'}</span>
                           ) : (
                             <>
-                              <b>{h.konu}</b>
+                              <b>{es ? `Etüt sınıfı${h.salon ? ` · ${h.salon}` : ''}` : h.konu}</b>
                               <span className="m">
                                 {[h.salon, `${h.ogrenciler.length} öğrenci`].filter(Boolean).join(' · ')}
                               </span>
@@ -524,6 +602,21 @@ function PlanView() {
           <button className="btn sm" onClick={() => setSalonAc(true)}>
             <Icon name="spark" size={15} /> Sınıfları otomatik dağıt
           </button>
+          <button className="btn sm" onClick={() => setEsAyarAc(true)} data-testid="es-ayar">
+            <Icon name="users" size={15} /> Etüt sınıfı{esAktif ? `: ${esAyar!.salon}` : ''}
+          </button>
+          {esAktif && (
+            <button
+              className="btn sm"
+              title="Elle seçilenler dahil bütün saatlerin öğretmenini yükü en az olana göre yeniden dağıtır"
+              onClick={() => {
+                change((x) => ({ ...x, hucreler: esGirdi(x.hucreler, true).hucreler }))
+                toast('Etüt sınıfı öğretmenleri yeniden dağıtıldı. Kontrol edip "Kaydet"e bas.', 'spark')
+              }}
+            >
+              Etüt sınıfını yeniden dağıt
+            </button>
+          )}
           <label className="et-check">
             <input type="checkbox" checked={hepsi} onChange={(e) => setHepsi(e.target.checked)} /> Diğer kademedeki öğretmenleri de göster
           </label>
@@ -578,17 +671,17 @@ function PlanView() {
         <button className="btn" onClick={() => setPdfSecim(true)}>
           <Icon name="doc" size={16} /> PDF indir / yazdır
         </button>
-        <button className="btn" onClick={() => save()} disabled={busy || (!dirty && !!gun)}>
+        <button className="btn" onClick={() => save()} disabled={busy || (!kirli && !!gun)}>
           <Icon name="check" size={16} /> Kaydet
         </button>
         {gun?.durum === 'yayinda' ? (
           <button
             className="btn pri"
             onClick={() => setBildirOnay(true)}
-            disabled={busy || (!dirty && !bekleyenBildirim.data)}
+            disabled={busy || (!kirli && !bekleyenBildirim.data)}
             title="Kayıtlar bildirim göndermez. Son bildirimden bu yana etüdü değişen öğrencilere ve velilerine tek bildirim gider."
           >
-            <Icon name="bell" size={16} /> Değişiklikleri bildir{!dirty && bekleyenBildirim.data ? ` (${bekleyenBildirim.data} öğrenci)` : ''}
+            <Icon name="bell" size={16} /> Değişiklikleri bildir{!kirli && bekleyenBildirim.data ? ` (${bekleyenBildirim.data} öğrenci)` : ''}
           </button>
         ) : (
           <button className="btn pri" onClick={() => publish()} disabled={busy}>
@@ -604,12 +697,62 @@ function PlanView() {
         tarih={tarih}
         kademe={kademe}
         saatler={draft.saatler}
-        hucreler={draft.hucreler}
+        hucreler={asilHucreler}
         ogrenciler={kadOgr}
         ogretmenler={teachers}
         sinifOgretmen={kademeOgr.data?.sinif}
-        onChange={(hucreler) => change((x) => ({ ...x, hucreler }))}
+        onChange={(hucreler) => change((x) => ({ ...x, hucreler: [...hucreler, ...x.hucreler.filter(esMi)] }))}
       />
+
+      {esAyarAc && (
+        <EsAyarModal
+          kademe={kademe}
+          ayar={esAyar}
+          teachers={teachers}
+          kademeOgretmen={kademeOgr.data?.[kademe]}
+          salonlar={salonAdlari(ayar.list('etut.salonlar'))}
+          onClose={() => setEsAyarAc(false)}
+          onSave={async (a) => {
+            try {
+              await etutSinifiAyarKaydet(profile!.school_id!, kademe, a)
+              await refresh()
+              setEsAyarAc(false)
+              toast(a.aktif ? 'Etüt sınıfı ayarlandı. Programı kontrol edip "Kaydet"e bas.' : 'Etüt sınıfı kapatıldı. "Kaydet"e basınca programdan kalkar.', 'spark')
+            } catch (e) {
+              toast((e as Error).message, 'warn')
+            }
+          }}
+        />
+      )}
+      {esSaat && esPlan && (
+        <EsSaatModal
+          ders={esSaat}
+          saat={draft.saatler[esSaat - 1]}
+          salon={esAyar!.salon}
+          plan={esPlan}
+          havuz={esHavuz}
+          haric={haricQ.data ?? new Set()}
+          ogrenciAdi={(id) => {
+            const s = (students.data ?? []).find((x) => x.id === id)
+            return { ad: s?.full_name ?? 'Öğrenci', sinif: s?.class_name ?? '' }
+          }}
+          onClose={() => setEsSaat(null)}
+          onSec={(secilen) => {
+            const d = esSaat
+            change((x) => ({ ...x, hucreler: esOgretmenSec(x.hucreler, d, secilen, esAyar!.salon) }))
+            setEsSaat(null)
+            toast(secilen.length ? `${d}. ders etüt sınıfı: ${secilen.map((t) => t.name).join(', ')}. "Kaydet"e bas.` : `${d}. ders etüt sınıfı öğretmeni otomatik seçilecek. "Kaydet"e bas.`, 'spark')
+          }}
+          onHaric={async (sid, h) => {
+            try {
+              await etutSinifiHaricYaz({ school_id: profile!.school_id!, tarih, kademe, ders: esSaat, student_id: sid }, h)
+              await haricQ.refetch()
+            } catch (e) {
+              toast((e as Error).message, 'warn')
+            }
+          }}
+        />
+      )}
 
       {salonAc && (
         <Modal
@@ -666,7 +809,7 @@ function PlanView() {
           }}
         >
           <p style={{ fontSize: 14 }}>
-            {dirty
+            {kirli
               ? 'Önce değişiklikler kaydedilir. '
               : `${bekleyenBildirim.data ?? 0} öğrencinin etüdü son bildirimden bu yana değişti. `}
             Etüdü değişen her öğrenciye ve velisine tek bildirim gider; programdan çıkarılan öğrenciye "iptal" bildirimi gider.
@@ -729,7 +872,7 @@ function PlanView() {
           gruplar={gruplar}
           salonlar={salonAdlari(ayar.list('etut.salonlar'))}
           etiketler={ayar.list('etut.mesgul_etiketleri')}
-          busyIn={(sid) => draft.hucreler.find((h) => h.ders === edit.ders && h.tur === 'etut' && h.ogrenciler.includes(sid) && h !== editing)?.teacher_name ?? null}
+          busyIn={(sid) => draft.hucreler.find((h) => h.ders === edit.ders && h.tur === 'etut' && !esMi(h) && h.ogrenciler.includes(sid) && h !== editing)?.teacher_name ?? null}
           server={!dirty && gun?.durum === 'yayinda' && tarih <= today ? (serverCell(edit.teacher, edit.ders) ?? null) : null}
           onYoklama={async () => {
             await refresh()

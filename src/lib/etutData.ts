@@ -5,6 +5,7 @@ import { supabase } from './supabase'
 import { pages } from './sayfali'
 import type { Hucre, Kademe, Saat } from './etut'
 import type { EtutGrubu } from './etutGruplari'
+import type { EsAyar } from './etutSinifi'
 
 export interface EtutGun {
   id: string
@@ -329,5 +330,50 @@ export async function grupKaydet(g: { id?: string; school_id: string; kademe: Ka
 }
 export async function grupSil(id: string) {
   const { error } = await supabase.from('etut_gruplari').delete().eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+// ---------- Etüt sınıfı (0120) ----------
+export function useEtutSinifiAyar(kademe: Kademe) {
+  return useQuery({
+    queryKey: ['etut', 'sinif-ayar', kademe],
+    queryFn: async (): Promise<EsAyar | null> => {
+      const { data, error } = await supabase.from('etut_sinifi').select('aktif, salon, salon2, ogretmenler, once, ara, sonra, kapasite').eq('kademe', kademe).maybeSingle()
+      if (error) throw new Error(error.message)
+      return (data as EsAyar | null) ?? null
+    },
+  })
+}
+export async function etutSinifiAyarKaydet(school_id: string, kademe: Kademe, a: EsAyar) {
+  const row = {
+    school_id,
+    kademe,
+    aktif: a.aktif,
+    salon: a.salon.trim(),
+    salon2: a.salon2?.trim() || null,
+    ogretmenler: a.ogretmenler,
+    once: a.once,
+    ara: a.ara,
+    sonra: a.sonra,
+    kapasite: Math.min(200, Math.max(1, Math.round(a.kapasite) || 30)),
+    updated_at: new Date().toISOString(),
+  }
+  const { error } = await supabase.from('etut_sinifi').upsert(row, { onConflict: 'school_id,kademe' })
+  if (error) throw new Error(error.message)
+}
+export function useEtutSinifiHaric(tarih: string, kademe: Kademe) {
+  return useQuery({
+    queryKey: ['etut', 'sinif-haric', tarih, kademe],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('etut_sinifi_haric').select('ders, student_id').eq('tarih', tarih).eq('kademe', kademe)
+      if (error) throw new Error(error.message)
+      return new Set(((data ?? []) as { ders: number; student_id: string }[]).map((r) => `${r.ders}|${r.student_id}`))
+    },
+  })
+}
+export async function etutSinifiHaricYaz(p: { school_id: string; tarih: string; kademe: Kademe; ders: number; student_id: string }, haric: boolean) {
+  const { error } = haric
+    ? await supabase.from('etut_sinifi_haric').upsert(p, { onConflict: 'school_id,tarih,kademe,ders,student_id', ignoreDuplicates: true })
+    : await supabase.from('etut_sinifi_haric').delete().match({ tarih: p.tarih, kademe: p.kademe, ders: p.ders, student_id: p.student_id })
   if (error) throw new Error(error.message)
 }

@@ -26,6 +26,7 @@
 .er-tur .er-t-eksik{border-color:var(--signal)}
 .er-tur .er-t-birebir{border-color:#2f7d9a}
 .er-tur .er-t-talep{border-color:#a3712b}
+.er-tur .er-t-sinif{border-color:#c9a227}
 .er-tur .er-t-konu{border-color:var(--ink-muted)}
 .er-bar{display:inline-block;width:90px;height:8px;border-radius:99px;background:var(--surface-sunken);vertical-align:middle;overflow:hidden;border:1px solid var(--line)}
 .er-tur .er-bar{background:var(--surface)}
@@ -60,6 +61,7 @@
 .er .chip.er-c-birebir{background:#e2f0f5;color:#1f5f78}
 .er .chip.er-c-talep{background:#f6ecdc;color:#7a5216}
 .er .chip.er-c-konu{background:var(--surface-sunken);color:var(--ink-2)}
+.er .chip.er-c-sinif{background:#f6efd2;color:#6b540c}
 .er .er-tablo th,.er .er-tablo td{overflow-wrap:normal;word-break:normal}
 .er .er-tablo th{white-space:nowrap}
 @media (max-width:640px){
