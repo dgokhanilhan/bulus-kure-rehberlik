@@ -22,6 +22,7 @@ import { useYaklasanlar, useYaklasanPlan, YaklasanListesi, type YaklasanRow } fr
 import { KURUM } from '@/lib/kurum'
 
 const TopluRapor = lazy(() => import('./TopluRapor'))
+const OturmaPlaniBolumu = lazy(() => import('./OturmaPlani'))
 
 type Step = 'drop' | 'read' | 'review' | 'done' | 'genel'
 interface ExamRow {
@@ -409,6 +410,11 @@ export default function DenemelerPage() {
               Yanlış yüklenen deneme silinebilir; öğrencilerin bu denemedeki sonuçları ve raporları da silinir. Konuları yalnız ünite adı olarak
               gelen bir denemede "Konuları gizle" ile konu analizini kapatabilirsin; puan ve netler aynen kalır, istediğinde geri açılır.
             </span>
+          </Dropdown>
+          <Dropdown title="Deneme oturma planı" sub="Sınıf sınıf rastgele oturma; yan yana ve arka arkaya farklı kitapçık" icon={<Icon name="grid" size={22} />} delay={4}>
+            <Suspense fallback={<p className="m">Yükleniyor…</p>}>
+              <OturmaPlaniBolumu />
+            </Suspense>
           </Dropdown>
         </div>
       )}
