@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Dataset, Question, Result } from './analiz'
-import { VARSAYILAN_AYAR, grupBol, cakismaCoz, dolulukHesapla, etkiHesapla, grupOner, ihtiyacTablosu, islenenCikar, islenenler, kucukGrupKur, ogrenciCumlesi, ogretmenAta, ogretmenCakismaGider, sabitGrup, sabitPlanla, varsayilanKaydir, saatAta, tekSaatSec, type AkilliAyar, type IhtiyacTablosu, type PlanGrup, type SabitDers } from './akilliEtut'
+import { VARSAYILAN_AYAR, grupBol, cakismaCoz, dolulukHesapla, etkiHesapla, grupOner, ihtiyacTablosu, islenenler, kapanisEtkisi, pekistirmeKonusu, kucukGrupKur, ogrenciCumlesi, ogretmenAta, ogretmenCakismaGider, sabitGrup, sabitPlanla, varsayilanKaydir, saatAta, tekSaatSec, type AkilliAyar, type IhtiyacTablosu, type PlanGrup, type SabitDers } from './akilliEtut'
 
 // Durum biçimi: büyük harf doğru, küçük harf yanlış, '_' boş, '*' okunamadı
 const soru = (exam: string, subject: string, q_no: number, kod: string | null, match: Question['match'] = 'code_exact'): Question => ({
@@ -282,42 +282,133 @@ describe('işlenen konular, sabit dersler (0116, 0117)', () => {
   const tablo = (satirlar: ReturnType<typeof satir>[]) => ({ satirlar, disarida: 0, veriYok: [], denemeSayisi: 2 }) as unknown as IhtiyacTablosu
   const grup = (o: Partial<PlanGrup>): PlanGrup => ({ id: 'g', ad: 'Mat-A', ders: 'MAT', ders_kodu: 'MAT', unite: 'Kesirler', uniteler: ['Kesirler'], karma: false, teacher_id: 't', ders_saati: 1, salon: '', isinma_soru: 0, ogrenciler: [], yedek: [], karsi: [], neden: '', ...o })
 
-  it('son denemeden sonra aktarılan ve hücresi duran etüt işlendi sayılır; gelip gelmemesine bakılmaz', () => {
-    const g = grup({ hucre_id: 'h1', ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }, { id: 'b', kaynak: 'oneri', once: 1 }] })
-    const silinen = grup({ hucre_id: 'h2', unite: 'Açılar', uniteler: ['Açılar'], ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }] })
-    const planlar = [
-      { durum: 'aktarildi', tarih: '2026-12-12', gruplar: [g, silinen] },
-      { durum: 'aktarildi', tarih: '2026-11-28', gruplar: [grup({ hucre_id: 'h3', unite: 'Üslü', uniteler: ['Üslü'], ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }] })] },
-      { durum: 'taslak', tarih: '2026-12-12', gruplar: [grup({ hucre_id: 'h4', unite: 'Oran', uniteler: ['Oran'], ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }] })] },
-    ]
-    const h = (id: string, tarih: string, ogr = ['a', 'b']) => ({ id, tarih, ders: 1, teacher_id: 't', konu: null, ogrenciler: ogr })
-    const isl = islenenler(planlar, '2026-12-01', [h('h1', '2026-12-12'), h('h3', '2026-11-28'), h('h4', '2026-12-12')], '2026-12-19')
-    expect([...isl].sort()).toEqual(['a|MAT|Kesirler', 'b|MAT|Kesirler'])
-    // Aynı Cumartesi (ya da sonrası) için öneri hazırlanırken o günün aktarımı sayılmaz
-    expect(islenenler(planlar, '2026-12-01', [h('h1', '2026-12-12')], '2026-12-12').size).toBe(0)
-    const t = tablo([satir('MAT', 'Kesirler', ['a', 'b', 'c']), satir('MAT', 'Tam sayılar', ['a', 'd'])])
-    const r = islenenCikar(t, isl)
-    expect(r.cikan).toBe(2)
-    expect(r.uniteler).toBe(1)
-    expect(r.tablo.satirlar[0]!.zorlanan.map((o) => o.sid)).toEqual(['c'])
-    expect(r.tablo.satirlar[1]!.zorlanan.map((o) => o.sid)).toEqual(['a', 'd'])
+  const U = [
+    { ders: 'MAT', unite: 'Kesirler' },
+    { ders: 'MAT', unite: 'Açılar' },
+    { ders: 'MAT', unite: 'Tam sayılar' },
+    { ders: 'FEN', unite: 'Kuvvet' },
+    { ders: 'FEN', unite: 'Kuvvet ve enerji' },
+    { ders: 'ING', unite: 'Places and Things' },
+  ]
+  const hc = (o: Partial<{ id: string; tarih: string; ders: number; teacher_id: string | null; konu: string | null; ogrenciler: string[] }>) => ({
+    id: 'h',
+    tarih: '2026-12-12',
+    ders: 1,
+    teacher_id: 't',
+    konu: '7. sınıflar · Pekiştirme · Kesirler',
+    ogrenciler: ['a', 'b'],
+    ...o,
+  })
+  const isl = (hucreler: ReturnType<typeof hc>[], o: { planlar?: { durum: string; tarih: string; grade?: number; gruplar: PlanGrup[] }[]; oncesi?: string; grade?: number } = {}) =>
+    islenenler({ planlar: o.planlar ?? [], hucreler, oncesi: o.oncesi ?? '2026-12-19', grade: o.grade ?? 7, uniteler: U })
+
+  it('başlıktan ünite okunur: tam ad eşleşir, sınıf düzeyi ayrılır, kesilen başlık tanınır', () => {
+    expect(pekistirmeKonusu('7. sınıflar · Pekiştirme · Kesirler + Tam sayılar')).toMatchObject({ grade: 7, parcalar: ['kesirler', 'tam sayılar'] })
+    expect(pekistirmeKonusu('5. Sınıflar - Pekiştirme')).toBeNull()
+    expect(pekistirmeKonusu('8 - 1. Grup · Türkçe')).toBeNull()
+    expect([...isl([hc({ konu: '7. sınıflar · Pekiştirme · Kesirler + Tam sayılar' })]).keys()].sort()).toEqual(['a|MAT|Kesirler', 'a|MAT|Tam sayılar', 'b|MAT|Kesirler', 'b|MAT|Tam sayılar'])
+    // "Kuvvet ve enerji" etüdü "Kuvvet" ünitesini kapatmaz
+    expect([...isl([hc({ konu: '7. sınıflar · Pekiştirme · Kuvvet ve enerji', ogrenciler: ['a'] })]).keys()]).toEqual(['a|FEN|Kuvvet ve enerji'])
+    // Başka sınıfın etüdü bu sınıfta sayılmaz; birebir/serbest başlık sayılmaz
+    expect(isl([hc({ konu: '6. sınıflar · Pekiştirme · Kesirler' })]).size).toBe(0)
+    expect(isl([hc({ konu: 'Birebir' }), hc({ konu: '5. Sınıflar - Pekiştirme' })]).size).toBe(0)
+    // 120 karakterde kesilmiş başlık: yarım kalan son ünite adı da tanınır
+    const uzun = { ders: 'TUR', unite: 'Metnin anlamı ve çıkarım becerileri üzerine çok uzun bir ünite adı' }
+    const konu = `7. sınıflar · Pekiştirme · Kesirler + ${uzun.unite}`.slice(0, 120)
+    const r = islenenler({ planlar: [], hucreler: [hc({ konu, ogrenciler: ['a'] })], oncesi: '2026-12-19', grade: 7, uniteler: [...U, uzun] })
+    expect([...r.keys()].sort()).toEqual(['a|MAT|Kesirler', `a|TUR|${uzun.unite}`])
   })
 
-  it('program yeniden kaydedilip hücre kimliği değişse de etüt işlendi sayılır; öğrenciler programdan alınır', () => {
-    const g = grup({ hucre_id: 'eski', teacher_id: 't1', ders_saati: 3, unite: 'Places and Things', uniteler: ['Places and Things'], ders: 'ING' as never, ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }, { id: 'b', kaynak: 'oneri', once: 1 }] })
-    const planlar = [{ durum: 'aktarildi', tarih: '2026-12-12', gruplar: [g] }]
-    // Saat değişmiş (3 → 1), kimlik yeni; programda b çıkarılmış, c eklenmiş (c gelmemiş olsa da sayılır)
-    const yeni = { id: 'yeni', tarih: '2026-12-12', ders: 1, teacher_id: 't1', konu: '6. sınıflar · Pekiştirme · Places and Things', ogrenciler: ['a', 'c'] }
-    expect([...islenenler(planlar, '2026-12-01', [yeni], '2026-12-19')].sort()).toEqual(['a|ING|Places and Things', 'c|ING|Places and Things'])
-    // Başka öğretmenin ya da başka konunun etüdü sayılmaz
-    expect(islenenler(planlar, '2026-12-01', [{ ...yeni, teacher_id: 't2' }], '2026-12-19').size).toBe(0)
-    expect(islenenler(planlar, '2026-12-01', [{ ...yeni, konu: 'Biographies' }], '2026-12-19').size).toBe(0)
-    // Konu kısaltılmışsa aynı saat aranır; başka saatte sayılmaz
-    const kisa = { ...yeni, ders: 3, konu: '6. Sınıflar - Pekiştirme' }
-    expect(islenenler(planlar, '2026-12-01', [kisa], '2026-12-19').size).toBe(2)
-    expect(islenenler(planlar, '2026-12-01', [{ ...kisa, ders: 2 }], '2026-12-19').size).toBe(0)
-    // Programdan silinen etüt sayılmaz
-    expect(islenenler(planlar, '2026-12-01', [], '2026-12-19').size).toBe(0)
+  it('programın son hali esastır: silip yeniden kurma, saat ve öğrenci değişikliği; yoklamaya bakılmaz', () => {
+    // Plan 50 kez yeniden aktarılmış olsun: eski sürümlerin hücreleri programda yok; son programda Kesirler 3. derste a ve c ile
+    const eskiSurumler = Array.from({ length: 50 }, (_, i) =>
+      grup({ id: `g${i}`, hucre_id: `silinen${i}`, unite: i % 2 ? 'Açılar' : 'Kesirler', uniteler: [i % 2 ? 'Açılar' : 'Kesirler'], ogrenciler: [{ id: 'x', kaynak: 'oneri', once: 1 }] }),
+    )
+    const planlar = [{ durum: 'aktarildi', tarih: '2026-12-12', grade: 7, gruplar: eskiSurumler }]
+    const r = isl([hc({ id: 'son', ders: 3, ogrenciler: ['a', 'c'] })], { planlar })
+    expect([...r.entries()].sort()).toEqual([
+      ['a|MAT|Kesirler', '2026-12-12'],
+      ['c|MAT|Kesirler', '2026-12-12'],
+    ])
+    // Programdan tamamen silinen etüt sayılmaz (plan aktarılmış olsa da)
+    expect(isl([], { planlar }).size).toBe(0)
+    // Hazırlanan Cumartesi'nin kendisi ve sonrası sayılmaz
+    expect(isl([hc({})], { oncesi: '2026-12-12' }).size).toBe(0)
+    // Aynı ünite iki Cumartesi işlendiyse en geç tarih
+    expect(isl([hc({ tarih: '2026-11-28', ogrenciler: ['a'] }), hc({ id: 'h2', ogrenciler: ['a'] })]).get('a|MAT|Kesirler')).toBe('2026-12-12')
+  })
+
+  it('başlığı elle değiştirilen etüt: plan grubunun hücresi duruyorsa ya da aynı öğretmenin başlığında ünite geçiyorsa sayılır', () => {
+    const g = grup({ hucre_id: 'h1', teacher_id: 't1', ders: 'ING' as never, unite: 'Places and Things', uniteler: ['Places and Things'] })
+    const planlar = [{ durum: 'aktarildi', tarih: '2026-12-12', grade: 7, gruplar: [g] }]
+    expect([...isl([hc({ id: 'h1', konu: 'İngilizce tekrar', ogrenciler: ['a'] })], { planlar }).keys()]).toEqual(['a|ING|Places and Things'])
+    expect([...isl([hc({ id: 'yeni', teacher_id: 't1', konu: 'Places and Things tekrar', ogrenciler: ['b'] })], { planlar }).keys()]).toEqual(['b|ING|Places and Things'])
+    // Başka öğretmen, başka gün ya da taslak plan sayılmaz
+    expect(isl([hc({ id: 'yeni', teacher_id: 't2', konu: 'Places and Things tekrar' })], { planlar }).size).toBe(0)
+    expect(isl([hc({ id: 'yeni', teacher_id: 't1', tarih: '2026-12-05', konu: 'Places and Things tekrar' })], { planlar }).size).toBe(0)
+    expect(isl([hc({ id: 'h1', konu: 'İngilizce tekrar' })], { planlar: [{ ...planlar[0]!, durum: 'taslak' }] }).size).toBe(0)
+  })
+
+  it('yeni deneme gelince kapanan eksik geri gelmez; eski kalan eksiklerle yeni denemenin yeni yanlışları birleşir', () => {
+    // e1 (01.11), e2 (15.11) → 12.12 Cumartesi etüdü → e3 (17.12, Perşembe)
+    const sorular = ['e1', 'e2', 'e3'].flatMap((e) => [
+      soru(e, 'MAT', 1, 'MAT:kesir'),
+      soru(e, 'MAT', 2, 'MAT:kesir'),
+      soru(e, 'MAT', 3, 'MAT:aci'),
+      soru(e, 'MAT', 4, 'MAT:aci'),
+      soru(e, 'FEN', 1, 'FEN:kuvvet'),
+      soru(e, 'FEN', 2, 'FEN:kuvvet'),
+    ])
+    const ex = [{ id: 'e1', d: '2026-11-01' }, { id: 'e2', d: '2026-11-15' }, { id: 'e3', d: '2026-12-17' }]
+    const ds = veriSeti(
+      [
+        // a: Kesirler ve Açılar'da zorlanmış; 12.12'de Kesirler etüdüne yazıldı (gelmedi). e3'te Kesirler doğru, Açılar yine yanlış
+        sonuc('e1', 'a', { MAT: 'abcd', FEN: 'AB' }),
+        sonuc('e2', 'a', { MAT: 'abcd', FEN: 'AB' }),
+        sonuc('e3', 'a', { MAT: 'ABcd', FEN: 'AB' }),
+        // b: Kesirler etüdüne yazıldı; e3'te Kesirler'de YİNE yanlış → yeni eksik
+        sonuc('e1', 'b', { MAT: 'abCD', FEN: 'AB' }),
+        sonuc('e2', 'b', { MAT: 'abCD', FEN: 'AB' }),
+        sonuc('e3', 'b', { MAT: 'abCD', FEN: 'AB' }),
+        // c: Kesirler etüdüne yazıldı; e3'e girmedi → Kesirler tamamen kapandı
+        sonuc('e1', 'c', { MAT: 'abCD', FEN: 'AB' }),
+        sonuc('e2', 'c', { MAT: 'abCD', FEN: 'AB' }),
+        // d: hiç etüt almadı; Kuvvet eksiği eski denemelerden sürüyor, Açılar'da e3'te iki yeni yanlış (e2'de bir)
+        sonuc('e1', 'd', { MAT: 'ABCD', FEN: 'ab' }),
+        sonuc('e2', 'd', { MAT: 'ABcD', FEN: 'ab' }),
+        sonuc('e3', 'd', { MAT: 'ABcd', FEN: 'AB' }),
+      ],
+      sorular,
+      ex,
+    )
+    const ids = ['a', 'b', 'c', 'd']
+    const kapanis = isl([hc({ ogrenciler: ['a', 'b', 'c'] })], { oncesi: '2026-12-19' })
+    const zor = (t: IhtiyacTablosu, u: string) => t.satirlar.find((s) => s.unite === u)?.zorlanan.map((o) => o.sid).sort() ?? []
+
+    // 19.12 için, yeni deneme gelmeden (son 2 deneme): Kesirler kapandı, Açılar ve Kuvvet sürüyor
+    const once = ihtiyacTablosu(ds, ['e1', 'e2'], ids, uniteBul, VARSAYILAN_AYAR, kapanis)
+    expect(zor(once, 'Kesirler')).toEqual([])
+    expect(zor(once, 'Açılar')).toEqual(['a'])
+    expect(zor(once, 'Kuvvet')).toEqual(['d'])
+
+    // Perşembe e3 geldi, "son 3 deneme": kapanan Kesirler'e eski denemeler girmez; yalnız e3'te yine yanlış yapan b döner
+    const son3 = ihtiyacTablosu(ds, ['e1', 'e2', 'e3'], ids, uniteBul, VARSAYILAN_AYAR, kapanis)
+    expect(zor(son3, 'Kesirler')).toEqual(['b'])
+    expect(son3.satirlar.find((s) => s.unite === 'Kesirler')!.ogrenciler.find((o) => o.sid === 'b')).toMatchObject({ soru: 2, deneme: 1 })
+    expect(zor(son3, 'Açılar')).toEqual(['a', 'd']) // a'nın eski kalan eksiği + d'nin yeni eksiği
+    expect(zor(son3, 'Kuvvet')).toEqual(['d'])
+    // "son 2 deneme" (e2 + e3) de aynı kuralı izler
+    expect(zor(ihtiyacTablosu(ds, ['e2', 'e3'], ids, uniteBul, VARSAYILAN_AYAR, kapanis), 'Kesirler')).toEqual(['b'])
+
+    const ham = ihtiyacTablosu(ds, ['e1', 'e2', 'e3'], ids, uniteBul)
+    expect(zor(ham, 'Kesirler')).toEqual(['a', 'b', 'c'])
+    expect(kapanisEtkisi(ham, son3, kapanis)).toEqual({ cikan: 2, uniteler: 1, yeniden: 1 })
+
+    // 19.12'de a'ya Açılar işlendi → 26.12 için a'nın Açılar'ı da kapanır (e3 dahil, 19.12'den önce); d sürer
+    const kapanis2 = isl([hc({ ogrenciler: ['a', 'b', 'c'] }), hc({ id: 'h2', tarih: '2026-12-19', konu: '7. sınıflar · Pekiştirme · Açılar', ogrenciler: ['a'] })], { oncesi: '2026-12-26' })
+    const t26 = ihtiyacTablosu(ds, ['e1', 'e2', 'e3'], ids, uniteBul, VARSAYILAN_AYAR, kapanis2)
+    expect(zor(t26, 'Açılar')).toEqual(['d'])
+    expect(zor(t26, 'Kesirler')).toEqual(['b'])
   })
 
   it('ders başına grup sınırını aşan üniteler kaybolmaz: açıkta listesine düşer', () => {

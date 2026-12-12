@@ -221,16 +221,19 @@ export async function sabitYerlestir(tarih: string, kademe: Kademe, saatler: Saa
 
 /** Plan gruplarının hücreleri hâlâ programda mı (program silindiyse konu işlenmemiş sayılır). */
 /** Aktarılan planların günlerindeki etütler (öğrencileriyle): işlenen konular programdan bulunur (islenenler). */
-export function useProgramHucreleri(tarihler: string[]) {
-  const t = [...new Set(tarihler)].sort()
+/** Kapanış için geçmiş Cumartesilerin programı (son hali): [bas, son) aralığındaki etütler ve yazılı öğrencileri. */
+export function useProgramHucreleri(bas: string | null, son: string) {
   return useQuery({
-    queryKey: ['akilli-etut', 'program-hucre', t.join(',')],
-    enabled: t.length > 0,
+    queryKey: ['akilli-etut', 'program-hucre', bas ?? '', son],
+    enabled: !!bas && bas < son,
     queryFn: async (): Promise<ProgramHucresi[]> => {
       const { data, error } = await supabase
         .from('etut_hucreler')
         .select('id, ders, teacher_id, konu, etut_gunler!inner(tarih), etut_ogrenciler(student_id)')
-        .in('etut_gunler.tarih', t)
+        .eq('tur', 'etut')
+        .gte('etut_gunler.tarih', bas!)
+        .lt('etut_gunler.tarih', son)
+        .limit(5000)
       if (error) throw new Error(error.message)
       return ((data ?? []) as unknown as {
         id: string

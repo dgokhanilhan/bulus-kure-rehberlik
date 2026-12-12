@@ -144,7 +144,8 @@ test('işlenen konu sıradan düşer; sabit dersler düğmeyle programa eklenir,
   const ak = page.getByTestId('akilli-etut')
   await ak.getByRole('button', { name: '7. sınıf' }).click()
   await ak.getByTestId('akilli-oner').click()
-  await expect(ak.getByTestId('islenen-not')).toContainText('1 ünite işlendi')
+  await expect(ak.getByTestId('islenen-not')).toContainText('işlenen 1 ünitedeki')
+  await expect(ak.getByTestId('islenen-not')).toContainText('kapanan eksik geri gelmez')
   await expect(ak.getByRole('article', { name: /^Mat-/ })).toHaveCount(0)
   await expect(ak.getByRole('article', { name: /^Fen-A grubu/ })).toHaveCount(1)
 
