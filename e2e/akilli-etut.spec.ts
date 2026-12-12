@@ -124,9 +124,16 @@ test('işlenen konu sıradan düşer; sabit dersler düğmeyle programa eklenir,
   const gun = (await svc.from('etut_gunler').insert({ school_id: SCHOOL, tarih: gecmis, kademe: 'ortaokul', saatler }).select('id').single()).data!
   const hucre = (await svc.from('etut_hucreler').insert({ gun_id: gun.id, school_id: SCHOOL, ders: 2, teacher_id: ogretmen.id, teacher_name: 'E2E Öğretmen', tur: 'etut', konu: '7. sınıflar · Pekiştirme · Üslü ifadeler' }).select('id').single()).data!
   const ogrenciler = ids.students.slice(0, 6).map((id) => ({ id, kaynak: 'oneri', once: 0.75 }))
-  // Önceki testte aktarılan plan (durum yalnız aktarımla "aktarıldı" olur) bu geçmiş etüde taşınır
+  // Programdaki etüdün öğrencileri (biri gelmedi: yine işlendi sayılır)
+  const ogrAd = (await svc.from('students').select('id, full_name').in('id', ids.students.slice(0, 6))).data!
+  const yaz = await svc.from('etut_ogrenciler').insert(
+    ogrAd.map((o, i) => ({ hucre_id: hucre.id, gun_id: gun.id, school_id: SCHOOL, ders: 2, student_id: o.id, student_name: o.full_name, yoklama: i ? 'geldi' : 'gelmedi' })),
+  )
+  if (yaz.error) throw yaz.error
+  // Önceki testte aktarılan plan (durum yalnız aktarımla "aktarıldı" olur) bu geçmiş etüde taşınır.
+  // Program yeniden kaydedilmiş gibi plandaki hücre kimliği eski: etüt aynı gün, öğretmen ve konudan bulunur.
   const pl = (await svc.from('etut_planlari').select('id').eq('grade', 7).eq('durum', 'aktarildi').single()).data!
-  const g = { id: 'MAT-0', ad: 'Mat-A', ders: 'MAT', ders_kodu: 'MAT', unite: 'Üslü ifadeler', uniteler: ['Üslü ifadeler'], karma: false, teacher_id: ogretmen.id, ders_saati: 2, salon: '', isinma_soru: 0, ogrenciler, yedek: [], karsi: [], neden: '', hucre_id: hucre.id }
+  const g = { id: 'MAT-0', ad: 'Mat-A', ders: 'MAT', ders_kodu: 'MAT', unite: 'Üslü ifadeler', uniteler: ['Üslü ifadeler'], karma: false, teacher_id: ogretmen.id, ders_saati: 2, salon: '', isinma_soru: 0, ogrenciler, yedek: [], karsi: [], neden: '', hucre_id: '00000000-0000-4000-8000-000000000001' }
   const up = await svc.from('etut_planlari').update({ tarih: gecmis, gruplar: [g] }).eq('id', pl.id)
   if (up.error) throw up.error
   const grp = (await svc.from('etut_gruplari').insert({ school_id: SCHOOL, kademe: 'ortaokul', ad: 'AKE2E Grup', ogrenciler: ids.students.slice(7, 10) }).select('id').single()).data!

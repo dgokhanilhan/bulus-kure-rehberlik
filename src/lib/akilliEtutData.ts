@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
 import { pages } from './sayfali'
-import type { AkilliAyar, DoluKayit, PlanGrup, SabitDers } from './akilliEtut'
+import type { AkilliAyar, DoluKayit, PlanGrup, ProgramHucresi, SabitDers } from './akilliEtut'
 import type { KazanimGirdi } from './etutUnite'
 import type { Kademe, Saat } from './etut'
 
@@ -220,19 +220,29 @@ export async function sabitYerlestir(tarih: string, kademe: Kademe, saatler: Saa
 }
 
 /** Plan gruplarının hücreleri hâlâ programda mı (program silindiyse konu işlenmemiş sayılır). */
-export function useMevcutHucreler(ids: string[]) {
-  const anahtar = [...ids].sort().join(',')
+/** Aktarılan planların günlerindeki etütler (öğrencileriyle): işlenen konular programdan bulunur (islenenler). */
+export function useProgramHucreleri(tarihler: string[]) {
+  const t = [...new Set(tarihler)].sort()
   return useQuery({
-    queryKey: ['akilli-etut', 'mevcut-hucre', anahtar],
-    enabled: ids.length > 0,
-    queryFn: async (): Promise<Set<string>> => {
-      const out = new Set<string>()
-      for (let i = 0; i < ids.length; i += 200) {
-        const { data, error } = await supabase.from('etut_hucreler').select('id').in('id', ids.slice(i, i + 200))
-        if (error) throw new Error(error.message)
-        for (const r of data ?? []) out.add(r.id as string)
-      }
-      return out
+    queryKey: ['akilli-etut', 'program-hucre', t.join(',')],
+    enabled: t.length > 0,
+    queryFn: async (): Promise<ProgramHucresi[]> => {
+      const { data, error } = await supabase
+        .from('etut_hucreler')
+        .select('id, ders, teacher_id, konu, etut_gunler!inner(tarih), etut_ogrenciler(student_id)')
+        .in('etut_gunler.tarih', t)
+      if (error) throw new Error(error.message)
+      return ((data ?? []) as unknown as {
+        id: string
+        ders: number
+        teacher_id: string | null
+        konu: string | null
+        etut_gunler: { tarih: string } | { tarih: string }[]
+        etut_ogrenciler: { student_id: string }[] | null
+      }[]).map((r) => {
+        const g = Array.isArray(r.etut_gunler) ? r.etut_gunler[0] : r.etut_gunler
+        return { id: r.id, tarih: g?.tarih ?? '', ders: r.ders, teacher_id: r.teacher_id, konu: r.konu, ogrenciler: (r.etut_ogrenciler ?? []).map((o) => o.student_id) }
+      })
     },
   })
 }

@@ -669,20 +669,49 @@ export function etkiHesapla(gruplar: PlanGrup[], sonraki: IhtiyacTablosu): GrupE
 
 // ── İşlenen konular, sınıf etüdü, sabit dersler (0116) ───────────────────────
 
-/** Son denemeden sonra programa aktarılmış (hücresi hâlâ duran) Akıllı Etüt grupları: "öğrenci|ders|ünite" işlendi sayılır.
+/** Etüt programında duran bir etüt (işlenen konuları bulmak için). */
+export interface ProgramHucresi {
+  id: string
+  tarih: string
+  ders: number
+  teacher_id: string | null
+  konu: string | null
+  ogrenciler: string[]
+}
+
+const kucult = (t: string) => t.toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim()
+
+/** Plan grubunun o gün programda yapılan karşılığı: önce kendi hücresi; program yeniden kaydedilince hücre kimliği
+ *  değiştiği için aynı gün, aynı öğretmen ve konusunda grubun ünitesi geçen etütler de sayılır (saat değişmiş olabilir).
+ *  Ünitesi yazmayan kısa "Pekiştirme" konusunda aynı saat de aranır. */
+export function grupHucreleri(g: PlanGrup, tarih: string, hucreler: readonly ProgramHucresi[]): ProgramHucresi[] {
+  const uniteler = (g.uniteler.length ? g.uniteler : [g.unite]).map(kucult).filter(Boolean)
+  return hucreler.filter(
+    (h) =>
+      (!!g.hucre_id && h.id === g.hucre_id) ||
+      (h.tarih === tarih && !!g.teacher_id && h.teacher_id === g.teacher_id && !!h.konu && uniteler.length > 0 && uniteler.every((u) => kucult(h.konu!).includes(u))) ||
+      // Öğretmen konuyu kısaltmışsa ("5. Sınıflar - Pekiştirme"): aynı gün, aynı saat ve öğretmen; konuda ünite yazmıyor
+      (h.tarih === tarih && !!g.teacher_id && h.teacher_id === g.teacher_id && h.ders === g.ders_saati && !!h.konu && !h.konu.includes('·') && kucult(h.konu).includes('pekiştirme')),
+  )
+}
+
+/** Son denemeden sonra programa aktarılmış ve o gün programda yapılan Akıllı Etüt grupları: "öğrenci|ders|ünite" işlendi sayılır.
+ *  Öğrenci listesi programdaki etütten alınır (sonradan eklenen / çıkarılan öğrenci doğru sayılır).
  *  Öğrencinin etüde gelip gelmediğine bakılmaz; yazılan konu işlenmiş kabul edilir. Yeni deneme gelince sıfırlanır. */
 export function islenenler(
   planlar: { durum: string; tarih: string; gruplar: PlanGrup[] }[],
   sonDenemeTarihi: string,
-  mevcutHucre: Set<string>,
+  hucreler: readonly ProgramHucresi[],
   oncesi: string,
 ): Set<string> {
   const out = new Set<string>()
   for (const pl of planlar) {
     if (pl.durum !== 'aktarildi' || pl.tarih <= sonDenemeTarihi || pl.tarih >= oncesi) continue
     for (const g of pl.gruplar) {
-      if (!g.hucre_id || !mevcutHucre.has(g.hucre_id)) continue
-      for (const o of g.ogrenciler) for (const u of g.uniteler.length ? g.uniteler : [g.unite]) out.add(`${o.id}|${g.ders}|${u}`)
+      const hs = grupHucreleri(g, pl.tarih, hucreler)
+      if (!hs.length) continue
+      const ogr = new Set(hs.flatMap((h) => h.ogrenciler))
+      for (const o of ogr) for (const u of g.uniteler.length ? g.uniteler : [g.unite]) out.add(`${o}|${g.ders}|${u}`)
     }
   }
   return out

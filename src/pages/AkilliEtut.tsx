@@ -59,7 +59,7 @@ import {
   useEtutPlanlari,
   useGunDoluluk,
   useKatalog,
-  useMevcutHucreler,
+  useProgramHucreleri,
   useSabitDersler,
   useSabitYerlesim,
   sabitKaydet,
@@ -601,12 +601,12 @@ function PlanBolumu(p: {
   const sabit = useSabitDersler()
   const yerlesim = useSabitYerlesim(tarih)
   const etutGruplari = useEtutGruplari()
-  // Son denemeden sonra programa aktarılan (hücresi duran) etütlerde işlenen öğrenci × ünite öneriye girmez
-  const gecmisHucre = useMemo(() => gecmis.flatMap((x) => x.gruplar.map((g) => g.hucre_id).filter((h): h is string => !!h)), [gecmis])
-  const mevcutHucre = useMevcutHucreler(gecmisHucre)
+  // Son denemeden sonra programa aktarılıp o gün yapılan etütlerde işlenen öğrenci × ünite öneriye girmez (gelip gelmemesine bakılmaz)
+  const gecmisGunler = useMemo(() => gecmis.filter((x) => x.tarih > p.sonDeneme.exam_date).map((x) => x.tarih), [gecmis, p.sonDeneme.exam_date])
+  const programHucre = useProgramHucreleri(gecmisGunler)
   const islenen = useMemo(
-    () => islenenCikar(p.tablo, islenenler(benim, p.sonDeneme.exam_date, mevcutHucre.data ?? new Set(), tarih)),
-    [p.tablo, benim, p.sonDeneme.exam_date, mevcutHucre.data, tarih],
+    () => islenenCikar(p.tablo, islenenler(benim, p.sonDeneme.exam_date, programHucre.data ?? [], tarih)),
+    [p.tablo, benim, p.sonDeneme.exam_date, programHucre.data, tarih],
   )
   // O Cumartesi dolu saatler: etüt programındaki her şey (ortaokul + lise) ve başka sınıfların kaydedilmiş taslakları.
   // Kademe saatleri farklı olabileceği için zaman örtüşmesiyle bu kademenin ders saatlerine çevrilir.

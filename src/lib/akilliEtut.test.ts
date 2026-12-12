@@ -290,16 +290,34 @@ describe('işlenen konular, sabit dersler (0116, 0117)', () => {
       { durum: 'aktarildi', tarih: '2026-11-28', gruplar: [grup({ hucre_id: 'h3', unite: 'Üslü', uniteler: ['Üslü'], ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }] })] },
       { durum: 'taslak', tarih: '2026-12-12', gruplar: [grup({ hucre_id: 'h4', unite: 'Oran', uniteler: ['Oran'], ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }] })] },
     ]
-    const isl = islenenler(planlar, '2026-12-01', new Set(['h1', 'h3', 'h4']), '2026-12-19')
+    const h = (id: string, tarih: string, ogr = ['a', 'b']) => ({ id, tarih, ders: 1, teacher_id: 't', konu: null, ogrenciler: ogr })
+    const isl = islenenler(planlar, '2026-12-01', [h('h1', '2026-12-12'), h('h3', '2026-11-28'), h('h4', '2026-12-12')], '2026-12-19')
     expect([...isl].sort()).toEqual(['a|MAT|Kesirler', 'b|MAT|Kesirler'])
     // Aynı Cumartesi (ya da sonrası) için öneri hazırlanırken o günün aktarımı sayılmaz
-    expect(islenenler(planlar, '2026-12-01', new Set(['h1']), '2026-12-12').size).toBe(0)
+    expect(islenenler(planlar, '2026-12-01', [h('h1', '2026-12-12')], '2026-12-12').size).toBe(0)
     const t = tablo([satir('MAT', 'Kesirler', ['a', 'b', 'c']), satir('MAT', 'Tam sayılar', ['a', 'd'])])
     const r = islenenCikar(t, isl)
     expect(r.cikan).toBe(2)
     expect(r.uniteler).toBe(1)
     expect(r.tablo.satirlar[0]!.zorlanan.map((o) => o.sid)).toEqual(['c'])
     expect(r.tablo.satirlar[1]!.zorlanan.map((o) => o.sid)).toEqual(['a', 'd'])
+  })
+
+  it('program yeniden kaydedilip hücre kimliği değişse de etüt işlendi sayılır; öğrenciler programdan alınır', () => {
+    const g = grup({ hucre_id: 'eski', teacher_id: 't1', ders_saati: 3, unite: 'Places and Things', uniteler: ['Places and Things'], ders: 'ING' as never, ogrenciler: [{ id: 'a', kaynak: 'oneri', once: 1 }, { id: 'b', kaynak: 'oneri', once: 1 }] })
+    const planlar = [{ durum: 'aktarildi', tarih: '2026-12-12', gruplar: [g] }]
+    // Saat değişmiş (3 → 1), kimlik yeni; programda b çıkarılmış, c eklenmiş (c gelmemiş olsa da sayılır)
+    const yeni = { id: 'yeni', tarih: '2026-12-12', ders: 1, teacher_id: 't1', konu: '6. sınıflar · Pekiştirme · Places and Things', ogrenciler: ['a', 'c'] }
+    expect([...islenenler(planlar, '2026-12-01', [yeni], '2026-12-19')].sort()).toEqual(['a|ING|Places and Things', 'c|ING|Places and Things'])
+    // Başka öğretmenin ya da başka konunun etüdü sayılmaz
+    expect(islenenler(planlar, '2026-12-01', [{ ...yeni, teacher_id: 't2' }], '2026-12-19').size).toBe(0)
+    expect(islenenler(planlar, '2026-12-01', [{ ...yeni, konu: 'Biographies' }], '2026-12-19').size).toBe(0)
+    // Konu kısaltılmışsa aynı saat aranır; başka saatte sayılmaz
+    const kisa = { ...yeni, ders: 3, konu: '6. Sınıflar - Pekiştirme' }
+    expect(islenenler(planlar, '2026-12-01', [kisa], '2026-12-19').size).toBe(2)
+    expect(islenenler(planlar, '2026-12-01', [{ ...kisa, ders: 2 }], '2026-12-19').size).toBe(0)
+    // Programdan silinen etüt sayılmaz
+    expect(islenenler(planlar, '2026-12-01', [], '2026-12-19').size).toBe(0)
   })
 
   it('ders başına grup sınırını aşan üniteler kaybolmaz: açıkta listesine düşer', () => {
