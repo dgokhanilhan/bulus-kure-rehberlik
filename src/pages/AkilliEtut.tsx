@@ -24,7 +24,7 @@ import {
   dolulukHesapla,
   etkiHesapla,
   grupOner,
-  islenenCikar,
+  kapanisEtkisi,
   islenenler,
   kucukGrupKur,
   grupBol,
@@ -59,7 +59,7 @@ import {
   useEtutPlanlari,
   useGunDoluluk,
   useKatalog,
-  useMevcutHucreler,
+  useProgramHucreleri,
   useSabitDersler,
   useSabitYerlesim,
   sabitKaydet,
@@ -601,13 +601,26 @@ function PlanBolumu(p: {
   const sabit = useSabitDersler()
   const yerlesim = useSabitYerlesim(tarih)
   const etutGruplari = useEtutGruplari()
-  // Son denemeden sonra programa aktarılan (hücresi duran) etütlerde işlenen öğrenci × ünite öneriye girmez
-  const gecmisHucre = useMemo(() => gecmis.flatMap((x) => x.gruplar.map((g) => g.hucre_id).filter((h): h is string => !!h)), [gecmis])
-  const mevcutHucre = useMevcutHucreler(gecmisHucre)
-  const islenen = useMemo(
-    () => islenenCikar(p.tablo, islenenler(benim, p.sonDeneme.exam_date, mevcutHucre.data ?? new Set(), tarih)),
-    [p.tablo, benim, p.sonDeneme.exam_date, mevcutHucre.data, tarih],
-  )
+  // Kapanış: geçmiş Cumartesilerde programda (son haliyle) Akıllı Etüt pekiştirmesine yazılan öğrenci × ünite işlendi sayılır
+  // (gelip gelmemesine bakılmaz). O tarihe kadarki denemeler o üçlüde sayılmaz; yeni deneme gelince yalnız yeni yanlış/boş
+  // yeni eksik olur, kapanan eksik geri gelmez. Kapsamın en eski denemesinden önceki etütler zaten etkisizdir.
+  const ilkDeneme = useMemo(() => {
+    const t = p.ds.exams.filter((e) => p.secili.includes(e.id)).map((e) => e.exam_date).sort()
+    return t[0] ?? null
+  }, [p.ds.exams, p.secili])
+  const programHucre = useProgramHucreleri(ilkDeneme, tarih)
+  const islenen = useMemo(() => {
+    const kapanis = islenenler({
+      planlar: benim,
+      hucreler: programHucre.data ?? [],
+      oncesi: tarih,
+      grade: p.grade,
+      uniteler: p.tablo.satirlar.map((s) => ({ ders: s.ders, unite: s.unite })),
+    })
+    if (!kapanis.size) return { tablo: p.tablo, cikan: 0, uniteler: 0, yeniden: 0, kapanis }
+    const kapali = ihtiyacTablosu(p.ds, p.secili, p.ogrIds, (_d, kod) => p.harita.get(kod)?.ad ?? null, p.ayar, kapanis)
+    return { tablo: kapali, ...kapanisEtkisi(p.tablo, kapali, kapanis), kapanis }
+  }, [p.tablo, p.ds, p.secili, p.ogrIds, p.harita, p.ayar, p.grade, benim, programHucre.data, tarih])
   // O Cumartesi dolu saatler: etüt programındaki her şey (ortaokul + lise) ve başka sınıfların kaydedilmiş taslakları.
   // Kademe saatleri farklı olabileceği için zaman örtüşmesiyle bu kademenin ders saatlerine çevrilir.
   const dolu = useMemo(() => {
@@ -885,8 +898,9 @@ function PlanBolumu(p: {
         />
         {islenen.cikan > 0 && (
           <p className="m ak-not" data-testid="islenen-not">
-            Son denemeden sonra yazılan etütlerde {islenen.uniteler} ünite işlendi; o ünitelerdeki {islenen.cikan} öğrenci kaydı öneriye girmez. Yeni deneme gelince
-            öneri baştan hesaplanır.
+            Önceki Cumartesilerde işlenen {islenen.uniteler} ünitedeki {islenen.cikan} öğrenci eksiği kapandı; öneriye girmez (gelip gelmemesine bakılmaz). Yeni
+            deneme gelince yalnız yeni yanlışlar eklenir, kapanan eksik geri gelmez.
+            {islenen.yeniden > 0 && ` Etütten sonraki denemede yine zorlanan ${islenen.yeniden} kayıt yeni eksik olarak öneride.`}
           </p>
         )}
         {yeniDeneme && (
@@ -906,7 +920,7 @@ function PlanBolumu(p: {
             {!gruplar.some((g) => g.ogrenciler.length) &&
               (islenen.cikan > 0 && !kucuk.length && !acikta.length ? (
                 <p className="m" data-testid="eksik-kalmadi">
-                  Son denemedeki ortak eksikler işlendi. Yeni deneme gelince öneri baştan hesaplanır; o zamana kadar etütleri Etüt programından elle yazabilirsin.
+                  Denemelerdeki ortak eksikler işlendi. Yeni deneme gelince yeni yanlışlarla öneri yeniden çıkar; o zamana kadar etütleri Etüt programından elle yazabilirsin.
                 </p>
               ) : (
                 <p className="m">Bu ayarlarla grup kurulacak kadar ortak zorlanma yok. Eşiği düşürebilir ya da küçük ihtiyaçları birebir etüde yönlendirebilirsin.</p>

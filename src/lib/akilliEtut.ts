@@ -103,17 +103,23 @@ export function ihtiyacTablosu(
   studentIds: string[],
   uniteBul: (ders: Subject, kod: string) => string | null,
   ayar: AkilliAyar = VARSAYILAN_AYAR,
+  /** Kapanan "öğrenci|ders|ünite" → etüt tarihi (islenenler). O tarihe kadarki denemeler bu üçlüde sayılmaz;
+   *  yalnız etütten sonraki denemedeki yanlış/boş yeni eksik olur. */
+  kapanis?: ReadonlyMap<string, string>,
 ): IhtiyacTablosu {
   const idx = indexResults(ds.results)
   const kazanimDers = new Map(ds.outcomes.map((o) => [o.code, o.subject]))
   // Denemeler tarihe göre: en yeni 1,0 · bir önceki 0,8 · daha öncekiler 0,6
   const sirali = ds.exams.filter((e) => examIds.includes(e.id)).sort((a, b) => b.exam_date.localeCompare(a.exam_date))
   const agirlik = new Map(sirali.map((e, i) => [e.id, ayar.agirlik ? (i === 0 ? 1 : i === 1 ? 0.8 : 0.6) : 1]))
+  const denemeTarihi = new Map(sirali.map((e) => [e.id, e.exam_date]))
   type Top = { soru: number; y: number; b: number; ws: number; wz: number; zorDen: Set<string>; den: Set<string> }
   const tablo = new Map<string, { ders: Subject; unite: string; sorular: Set<string>; ogr: Map<string, Top> }>()
   let disarida = 0
   const veriVar = new Set<string>()
   const ekle = (ders: Subject, unite: string, soruKey: string, sid: string, examId: string, m: Isaret, adet = 1, yAdet = 0, bAdet = 0) => {
+    const kapandi = kapanis?.get(`${sid}|${ders}|${unite}`)
+    if (kapandi && (denemeTarihi.get(examId) ?? '') <= kapandi) return
     const key = `${ders}|${unite}`
     let t = tablo.get(key)
     if (!t) tablo.set(key, (t = { ders, unite, sorular: new Set(), ogr: new Map() }))
@@ -669,39 +675,106 @@ export function etkiHesapla(gruplar: PlanGrup[], sonraki: IhtiyacTablosu): GrupE
 
 // ── İşlenen konular, sınıf etüdü, sabit dersler (0116) ───────────────────────
 
-/** Son denemeden sonra programa aktarılmış (hücresi hâlâ duran) Akıllı Etüt grupları: "öğrenci|ders|ünite" işlendi sayılır.
- *  Öğrencinin etüde gelip gelmediğine bakılmaz; yazılan konu işlenmiş kabul edilir. Yeni deneme gelince sıfırlanır. */
-export function islenenler(
-  planlar: { durum: string; tarih: string; gruplar: PlanGrup[] }[],
-  sonDenemeTarihi: string,
-  mevcutHucre: Set<string>,
-  oncesi: string,
-): Set<string> {
-  const out = new Set<string>()
-  for (const pl of planlar) {
-    if (pl.durum !== 'aktarildi' || pl.tarih <= sonDenemeTarihi || pl.tarih >= oncesi) continue
+/** Etüt programında duran bir etüt (işlenen konuları bulmak için). */
+export interface ProgramHucresi {
+  id: string
+  tarih: string
+  ders: number
+  teacher_id: string | null
+  konu: string | null
+  ogrenciler: string[]
+}
+
+const kucult = (t: string) => t.toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim()
+
+/** Plan grubunun o gün programda yapılan karşılığı: önce kendi hücresi; program yeniden kaydedilince hücre kimliği
+ *  değiştiği için aynı gün, aynı öğretmen ve konusunda grubun ünitesi (hepsi) geçen etütler de sayılır (saat değişmiş
+ *  olabilir). Konudaki sınıf düzeyi ("7. sınıflar · …") planınkinden farklıysa sayılmaz. Ünitesi yazmayan etüt sayılmaz. */
+export function grupHucreleri(g: PlanGrup, tarih: string, hucreler: readonly ProgramHucresi[], grade?: number): ProgramHucresi[] {
+  const uniteler = (g.uniteler.length ? g.uniteler : [g.unite]).map(kucult).filter(Boolean)
+  return hucreler.filter((h) => {
+    if (g.hucre_id && h.id === g.hucre_id) return true
+    if (h.tarih !== tarih || !g.teacher_id || h.teacher_id !== g.teacher_id || !h.konu || !uniteler.length) return false
+    const dz = /^\s*(\d{1,2})\s*\./.exec(h.konu)
+    if (grade && dz && Number(dz[1]) !== grade) return false
+    // Aktarım biçimindeki başlıkta ünite adları tam eşleşmeli ("Kuvvet" ≠ "Kuvvet ve enerji"); elle yazılmışsa içinde geçmesi yeter
+    const pk = pekistirmeKonusu(h.konu)
+    if (pk) return uniteler.every((u) => pk.parcalar.includes(u) || (u.includes(' + ') && pk.tam.includes(u)))
+    const k = kucult(h.konu)
+    return uniteler.every((u) => k.includes(u))
+  })
+}
+
+/** "7. sınıflar · Pekiştirme · A + B" → { grade: 7, parcalar: ['a', 'b'], kesik } (küçük harf). Aktarımın yazdığı başlık;
+ *  120 karakterde kesildiyse son parça yarım kalmış olabilir. */
+export function pekistirmeKonusu(konu: string | null): { grade: number; parcalar: string[]; tam: string; kesik: boolean } | null {
+  if (!konu) return null
+  const m = /^(\d{1,2})\s*\.\s*sınıf(?:lar)?\s*·\s*pekiştirme\s*·\s*(.+)$/.exec(kucult(konu))
+  if (!m) return null
+  const tam = m[2]!.trim()
+  return { grade: Number(m[1]), parcalar: tam.split(' + ').map((x) => x.trim()).filter(Boolean), tam, kesik: konu.length >= 120 }
+}
+
+/** Kapanan "öğrenci|ders|ünite" → kapandığı Cumartesi (en geç). Esas olan o Cumartesi programda EN SON duran etüttür:
+ *  program kaç kez silinip yeniden kurulsa da yalnız son hali sayılır; öğrenciler o etüde yazılı olanlardır (sonradan
+ *  eklenen / çıkarılan doğru sayılır), yoklamaya bakılmaz. İki yoldan bulunur:
+ *  1) Etüt başlığı "N. sınıflar · Pekiştirme · Ünite (+ Ünite)" ise (aktarımın yazdığı biçim) başlıktaki üniteler;
+ *  2) Aktarılmış plan grubunun programdaki karşılığı (grupHucreleri) — başlık elle değiştirilmiş olsa da hücre aynıysa.
+ *  `oncesi`: hazırlanan Cumartesi; bu tarih ve sonrası sayılmaz. Yeni deneme kapananı açmaz: ihtiyacTablosu kapanış
+ *  tarihine kadarki denemeleri o üçlüde saymaz, yalnız sonraki denemelerdeki yeni yanlış/boş yeni eksik olur. */
+export function islenenler(p: {
+  planlar: readonly { durum: string; tarih: string; grade?: number; gruplar: PlanGrup[] }[]
+  hucreler: readonly ProgramHucresi[]
+  oncesi: string
+  grade: number
+  /** Bu sınıfın bilinen üniteleri (ihtiyaç tablosundan): başlıktaki adı dersine bağlamak için. */
+  uniteler: readonly { ders: Subject; unite: string }[]
+}): Map<string, string> {
+  const out = new Map<string, string>()
+  const ekle = (sid: string, ders: Subject, unite: string, tarih: string) => {
+    const k = `${sid}|${ders}|${unite}`
+    if ((out.get(k) ?? '') < tarih) out.set(k, tarih)
+  }
+  const bilinen = p.uniteler.map((u) => ({ ...u, k: kucult(u.unite) })).filter((u) => u.k)
+  for (const h of p.hucreler) {
+    if (h.tarih >= p.oncesi || !h.ogrenciler.length) continue
+    const pk = pekistirmeKonusu(h.konu)
+    if (!pk || pk.grade !== p.grade) continue
+    const son = pk.parcalar.at(-1) ?? ''
+    for (const u of bilinen) {
+      const var_ =
+        pk.parcalar.includes(u.k) ||
+        (u.k.includes(' + ') && pk.tam.includes(u.k)) ||
+        (pk.kesik && son.length >= 8 && u.k.startsWith(son))
+      if (var_) for (const sid of h.ogrenciler) ekle(sid, u.ders, u.unite, h.tarih)
+    }
+  }
+  for (const pl of p.planlar) {
+    if (pl.durum !== 'aktarildi' || pl.tarih >= p.oncesi || (pl.grade != null && pl.grade !== p.grade)) continue
     for (const g of pl.gruplar) {
-      if (!g.hucre_id || !mevcutHucre.has(g.hucre_id)) continue
-      for (const o of g.ogrenciler) for (const u of g.uniteler.length ? g.uniteler : [g.unite]) out.add(`${o.id}|${g.ders}|${u}`)
+      const hs = grupHucreleri(g, pl.tarih, p.hucreler, pl.grade ?? p.grade)
+      for (const sid of new Set(hs.flatMap((h) => h.ogrenciler)))
+        for (const u of g.uniteler.length ? g.uniteler : [g.unite]) if (u) ekle(sid, g.ders, u, pl.tarih)
     }
   }
   return out
 }
 
-/** İşlenen öğrenci × üniteleri zorlananlardan çıkarır. */
-export function islenenCikar(tablo: IhtiyacTablosu, islenen: Set<string>): { tablo: IhtiyacTablosu; cikan: number; uniteler: number } {
-  if (!islenen.size) return { tablo, cikan: 0, uniteler: 0 }
+/** Kapanışın etkisi: ham tabloda zorlanıp kapanış sonrası düşen kayıtlar ve yeni denemede yine zorlananlar. */
+export function kapanisEtkisi(ham: IhtiyacTablosu, kapali: IhtiyacTablosu, kapanis: ReadonlyMap<string, string>) {
+  const kalan = new Set(kapali.satirlar.flatMap((s) => s.zorlanan.map((o) => `${o.sid}|${s.ders}|${s.unite}`)))
   let cikan = 0
-  let uniteler = 0
-  const satirlar = tablo.satirlar.map((s) => {
-    const kalan = s.zorlanan.filter((o) => !islenen.has(`${o.sid}|${s.ders}|${s.unite}`))
-    if (kalan.length < s.zorlanan.length) {
-      cikan += s.zorlanan.length - kalan.length
-      uniteler++
+  const uniteler = new Set<string>()
+  for (const s of ham.satirlar)
+    for (const o of s.zorlanan) {
+      const k = `${o.sid}|${s.ders}|${s.unite}`
+      if (kapanis.has(k) && !kalan.has(k)) {
+        cikan++
+        uniteler.add(`${s.ders}|${s.unite}`)
+      }
     }
-    return kalan.length === s.zorlanan.length ? s : { ...s, zorlanan: kalan }
-  })
-  return { tablo: { ...tablo, satirlar }, cikan, uniteler }
+  const yeniden = [...kalan].filter((k) => kapanis.has(k)).length
+  return { cikan, uniteler: uniteler.size, yeniden }
 }
 
 export interface SabitDers {
