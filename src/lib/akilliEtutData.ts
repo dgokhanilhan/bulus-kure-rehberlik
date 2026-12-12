@@ -117,16 +117,19 @@ export function useGunDoluluk(tarih: string | null) {
     queryFn: async (): Promise<DoluKayit[]> => {
       const { data, error } = await supabase
         .from('etut_hucreler')
-        .select('ders, teacher_id, etut_gunler!inner(tarih, kademe, saatler), etut_ogrenciler(student_id)')
+        .select('ders, teacher_id, aciklama, etut_gunler!inner(tarih, kademe, saatler), etut_ogrenciler(student_id)')
         .eq('etut_gunler.tarih', tarih!)
       if (error) throw new Error(error.message)
       const out: DoluKayit[] = []
       for (const r of (data ?? []) as unknown as {
         ders: number
         teacher_id: string | null
+        aciklama: string | null
         etut_gunler: { kademe: Kademe; saatler: Saat[] } | { kademe: Kademe; saatler: Saat[] }[]
         etut_ogrenciler: { student_id: string }[] | null
       }[]) {
+        // Etüt sınıfı (0120) engel değil: aktarımda öğretmen ve öğrenciler o saatte etüt sınıfından alınır
+        if ((r.aciklama ?? '').startsWith('Etüt sınıfı (')) continue
         const g = Array.isArray(r.etut_gunler) ? r.etut_gunler[0] : r.etut_gunler
         const saat = g?.saatler?.[r.ders - 1]
         if (!g || !saat) continue

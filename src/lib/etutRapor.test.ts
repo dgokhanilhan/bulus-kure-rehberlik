@@ -32,6 +32,8 @@ describe('etüt günü raporu', () => {
     expect(t('Kesirler', 'Veli talebi', 1)).toBe('talep')
     expect(etutTuru({ konu: 'Kesirler', aciklama: null, talep_id: 'x' }, 6)).toBe('talep')
     expect(t('TYT Mat. Soru Çözümü', null, 10)).toBe('konu')
+    expect(t('Etüt sınıfı · Ders çalışma saati', 'Etüt sınıfı (otomatik)', 30)).toBe('sinif')
+    expect(t('Etüt sınıfı · Ders çalışma saati', 'Etüt sınıfı (öğretmen elle)', 2)).toBe('sinif')
     expect(uniteOf('7. sınıflar · Pekiştirme · Metnin anlamı + Görsel')).toBe('Metnin anlamı + Görsel')
     expect(uniteOf('5. Sınıflar - Pekiştirme')).toBeNull()
   })

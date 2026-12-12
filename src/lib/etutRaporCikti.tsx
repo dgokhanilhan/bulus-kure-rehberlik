@@ -28,7 +28,7 @@ const C = {
   signalSoft: '#fbe9da',
   gold: '#e7c57a',
 }
-const TUR_RENK: Record<EtutTuru, string> = { akilli: C.primary, grup: '#6b5ca5', eksik: C.signal, birebir: '#2f7d9a', talep: '#a3712b', konu: C.muted }
+const TUR_RENK: Record<EtutTuru, string> = { akilli: C.primary, grup: '#6b5ca5', eksik: C.signal, birebir: '#2f7d9a', talep: '#a3712b', konu: C.muted, sinif: '#8a6d12' }
 const SANS = '"IBM Plex Sans", system-ui, sans-serif'
 const SERIF = 'Fraunces, Georgia, serif'
 const f = (px: number, w = 400, aile = SANS) => `${w} ${px}px ${aile}`
