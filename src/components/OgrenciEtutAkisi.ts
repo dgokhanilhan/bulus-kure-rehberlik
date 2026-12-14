@@ -2,6 +2,7 @@
 import { useChildContacts } from '@/lib/data'
 import { useEtutOgrenci, useEtutOgretmenBranslari } from '@/lib/etutData'
 import type { AkisOgesi } from './GunAkisi'
+import { dersEtiketi, hucreSaati } from '@/lib/denemeYoklama'
 
 export function useOgrenciEtutAkisi(studentId: string | null | undefined, veli: boolean) {
   const q = useEtutOgrenci(studentId)
@@ -18,9 +19,9 @@ export function useOgrenciEtutAkisi(studentId: string | null | undefined, veli: 
     return c?.branch?.trim() || null
   }
   const oge = (x: Kayit): AkisOgesi => {
-    const sa = x.etut_gunler!.saatler[x.ders - 1] ?? { bas: '', bit: '' }
-    const b = brans(x)
     const h = x.etut_hucreler
+    const sa = hucreSaati(x.etut_gunler!.saatler, { ders: x.ders, aciklama: h?.aciklama }) ?? { bas: '', bit: '' }
+    const b = brans(x)
     return {
       id: x.id,
       bas: sa.bas,
@@ -28,7 +29,7 @@ export function useOgrenciEtutAkisi(studentId: string | null | undefined, veli: 
       etiket: b ?? 'Etüt',
       baslik: h?.konu || 'Etüt',
       ozet: [b, h?.konu].filter(Boolean).join(' · ') || `${x.ders}. ders etüdü`,
-      alt: [`${x.ders}. ders`, h?.teacher_name, h?.salon ? `Salon ${h.salon}` : null].filter(Boolean).join(' · '),
+      alt: [dersEtiketi({ ders: x.ders, aciklama: h?.aciklama }), h?.teacher_name, h?.salon ? `Salon ${h.salon}` : null].filter(Boolean).join(' · '),
       sonra: x.yoklama === 'geldi' ? (veli ? 'Katıldı ✓' : 'Katıldın ✓') : x.yoklama === 'gelmedi' ? 'Katılmadı' : undefined,
     }
   }

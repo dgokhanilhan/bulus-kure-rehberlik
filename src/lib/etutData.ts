@@ -6,6 +6,7 @@ import { pages } from './sayfali'
 import type { Hucre, Kademe, Saat } from './etut'
 import type { EtutGrubu } from './etutGruplari'
 import type { EsAyar } from './etutSinifi'
+import type { EtutDeneme } from './denemeYoklama'
 
 export interface EtutGun {
   id: string
@@ -54,7 +55,7 @@ export interface EtutKayit {
   ders: number
   student_id: string
   yoklama: 'geldi' | 'gelmedi' | null
-  etut_hucreler: { teacher_id?: string | null; teacher_name: string; konu: string | null; salon: string | null } | null
+  etut_hucreler: { teacher_id?: string | null; teacher_name: string; konu: string | null; salon: string | null; aciklama?: string | null } | null
   etut_gunler: { tarih: string; saatler: Saat[]; kademe: Kademe; durum?: 'taslak' | 'yayinda' } | null
 }
 
@@ -101,7 +102,7 @@ export function useEtutOgrenci(studentId: string | null | undefined, enabled = t
       ok<EtutKayit[]>(
         await supabase
           .from('etut_ogrenciler')
-          .select('id, ders, student_id, yoklama, etut_hucreler(teacher_id, teacher_name, konu, salon), etut_gunler(tarih, saatler, kademe, durum)')
+          .select('id, ders, student_id, yoklama, etut_hucreler(teacher_id, teacher_name, konu, salon, aciklama), etut_gunler(tarih, saatler, kademe, durum)')
           .eq('student_id', studentId!),
       ).sort((a, b) => (a.etut_gunler?.tarih ?? '').localeCompare(b.etut_gunler?.tarih ?? '') || a.ders - b.ders),
   })
@@ -375,5 +376,42 @@ export async function etutSinifiHaricYaz(p: { school_id: string; tarih: string; 
   const { error } = haric
     ? await supabase.from('etut_sinifi_haric').upsert(p, { onConflict: 'school_id,tarih,kademe,ders,student_id', ignoreDuplicates: true })
     : await supabase.from('etut_sinifi_haric').delete().match({ tarih: p.tarih, kademe: p.kademe, ders: p.ders, student_id: p.student_id })
+  if (error) throw new Error(error.message)
+}
+
+// ---------- Cumartesi programında deneme (0121) ----------
+export function useEtutDenemeleri(tarih: string, kademe: Kademe) {
+  return useQuery({
+    queryKey: ['etut', 'deneme', tarih, kademe],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('etut_denemeler')
+        .select('id, tarih, kademe, ad, takvim_id, class_ids, oturumlar')
+        .eq('tarih', tarih)
+        .eq('kademe', kademe)
+        .order('updated_at')
+      if (error) throw new Error(error.message)
+      return (data ?? []) as EtutDeneme[]
+    },
+  })
+}
+/** Takvime bağlı denemeler (tarihi değişti mi denetimi için; bütün tarihler) */
+export function useEtutDenemeTakvimBaglari(kademe: Kademe) {
+  return useQuery({
+    queryKey: ['etut', 'deneme-takvim', kademe],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('etut_denemeler').select('id, tarih, takvim_id').eq('kademe', kademe).not('takvim_id', 'is', null)
+      if (error) throw new Error(error.message)
+      return (data ?? []) as { id: string; tarih: string; takvim_id: string }[]
+    },
+  })
+}
+export async function etutDenemeKaydet(school_id: string, d: Omit<EtutDeneme, 'id'> & { id?: string }) {
+  const row = { school_id, tarih: d.tarih, kademe: d.kademe, ad: d.ad.trim(), takvim_id: d.takvim_id, class_ids: d.class_ids, oturumlar: d.oturumlar, updated_at: new Date().toISOString() }
+  const { error } = d.id ? await supabase.from('etut_denemeler').update(row).eq('id', d.id) : await supabase.from('etut_denemeler').insert(row)
+  if (error) throw new Error(error.message)
+}
+export async function etutDenemeSil(id: string) {
+  const { error } = await supabase.from('etut_denemeler').delete().eq('id', id)
   if (error) throw new Error(error.message)
 }

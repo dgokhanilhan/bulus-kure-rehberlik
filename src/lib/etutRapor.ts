@@ -4,7 +4,7 @@
 
 import type { Kademe, Saat } from './etut'
 
-export type EtutTuru = 'akilli' | 'grup' | 'eksik' | 'birebir' | 'talep' | 'konu' | 'sinif'
+export type EtutTuru = 'akilli' | 'grup' | 'eksik' | 'birebir' | 'talep' | 'konu' | 'sinif' | 'deneme'
 export const TUR_AD: Record<EtutTuru, string> = {
   akilli: 'Akıllı Etüt (pekiştirme)',
   grup: 'Sınıf grup dersleri',
@@ -13,6 +13,7 @@ export const TUR_AD: Record<EtutTuru, string> = {
   talep: 'Talep üzerine',
   konu: 'Konu ve soru çözümü',
   sinif: 'Etüt sınıfı (ders çalışma)',
+  deneme: 'Deneme sınavı',
 }
 export const TUR_ACIKLAMA: Record<EtutTuru, string> = {
   akilli: 'Deneme analizinden çıkan ortak eksik üniteler',
@@ -22,8 +23,9 @@ export const TUR_ACIKLAMA: Record<EtutTuru, string> = {
   talep: 'Veli, öğrenci ya da öğretmen talebi',
   konu: 'Öğretmenin konu tekrarı ve soru çözümü',
   sinif: 'Boş saati olan öğrenciler, gözetimli ders çalışma',
+  deneme: 'Cumartesi denemesi; yoklamayı 1. oturumun gözetmeni alır',
 }
-export const TUR_SIRA: EtutTuru[] = ['akilli', 'grup', 'eksik', 'birebir', 'talep', 'konu', 'sinif']
+export const TUR_SIRA: EtutTuru[] = ['akilli', 'grup', 'eksik', 'birebir', 'talep', 'konu', 'sinif', 'deneme']
 
 export interface RaporOgrenciKaydi {
   student_id: string
@@ -107,6 +109,7 @@ const GRUP_RE = /^\s*\d{1,2}\s*[-–/]\s*\d{1,2}\s*\.?\s*grup/i
 export function etutTuru(h: Pick<RaporHucre, 'konu' | 'aciklama' | 'talep_id'>, ogrenciSayisi: number): EtutTuru {
   const k = kucuk(h.konu)
   const a = kucuk(h.aciklama)
+  if (a.startsWith('deneme yoklaması')) return 'deneme'
   if (a.startsWith('etüt sınıfı (') || k.startsWith('etüt sınıfı')) return 'sinif'
   if (h.talep_id || /tale[pb]|veli isteği|veli istegi/.test(`${k} ${a}`)) return 'talep'
   if (k.includes('pekiştirme') || a.startsWith('akıllı etüt')) return 'akilli'

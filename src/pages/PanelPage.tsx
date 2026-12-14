@@ -36,6 +36,7 @@ import { examTrack } from '@/lib/roles'
 import { ProgramimIndir } from '@/components/ProgramimIndir'
 import { GunAkisi, cogunDuzey, sinifDuzeyi, type AkisOgesi } from '@/components/GunAkisi'
 import { useEtutBenim } from '@/lib/etutData'
+import { hucreSaati } from '@/lib/denemeYoklama'
 import { useOgrenciEtutAkisi } from '@/components/OgrenciEtutAkisi'
 import {
   BugununKonulari,
@@ -526,7 +527,7 @@ function DerslerimCard({ d, yatay = false }: { d: number; yatay?: boolean }) {
           }
         })),
     ...etutler.flatMap((h) => {
-      const sa = h.etut_gunler!.saatler[h.ders - 1]
+      const sa = hucreSaati(h.etut_gunler!.saatler, h)
       if (!sa) return []
       const duzey = cogunDuzey(h.etut_ogrenciler.map((o) => sinifDuzeyi(o.class_name)))
       const n = h.etut_ogrenciler.length

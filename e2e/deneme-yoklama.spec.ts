@@ -1,0 +1,144 @@
+// Cumartesi programında deneme (0121): takvimdeki deneme önerilir, programa eklenir; denemedeki öğrenciler çakışan etütlerden
+// çıkar, 1. oturumun gözetmenine yoklama listesi yazılır; gözetmen değişince alınan yoklama korunur; takvimde tarih değişince uyarı.
+import { test, expect } from '@playwright/test'
+import { DEMO, login, menu, service } from './helpers'
+
+const SCHOOL = '00000000-0000-4000-8000-000000000001'
+const svc = service()
+// Diğer testlerle çakışmasın: 8. Cumartesi
+const TARIH = (() => {
+  const d = new Date(Date.now() + 3 * 3600_000)
+  d.setUTCDate(d.getUTCDate() + ((6 - d.getUTCDay() + 7) % 7) + 7 * 7)
+  return d.toISOString().slice(0, 10)
+})()
+const BASLIK = 'DNE2E Deneme LGS'
+// Seçenek metni "Ad — dolu (…)" olabilir: ada göre seç
+const sec = async (sel: import('@playwright/test').Locator, ad: string) => {
+  await sel.selectOption((await sel.locator('option', { hasText: ad }).getAttribute('value'))!)
+}
+
+async function temizle() {
+  await svc.from('etut_gunler').delete().eq('school_id', SCHOOL).eq('tarih', TARIH)
+  await svc.from('etut_denemeler').delete().eq('school_id', SCHOOL).eq('tarih', TARIH)
+  await svc.from('calendar_events').delete().eq('school_id', SCHOOL).eq('title', BASLIK)
+}
+test.afterAll(temizle)
+
+test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tarih değişikliği', async ({ page }) => {
+  test.setTimeout(180_000)
+  await temizle()
+  const t = async (email: string) => (await svc.from('profiles').select('id, full_name').eq('email', email).single()).data!
+  const murat = await t('matematik@buluskure.k12.tr')
+  const esra = await t('fen@buluskure.k12.tr')
+  const hakan = await t('turkce@buluskure.k12.tr')
+  const sinif = (await svc.from('classes').select('id, name').eq('school_id', SCHOOL).eq('name', '8/A').single()).data!
+  const ogr = (await svc.from('students').select('id, full_name, class_name').eq('class_id', sinif.id).is('archived_at', null).order('full_name')).data!
+  expect(ogr.length).toBeGreaterThan(1)
+  const baska = (await svc.from('students').select('id, full_name, class_name, classes!inner(name)').eq('school_id', SCHOOL).is('archived_at', null).eq('classes.name', '8/B').limit(1)).data!
+  expect(baska.length).toBe(1)
+
+  // Program: Murat 2. ders 8/A'dan iki öğrenci + 8/B'den biri; Esra 3. ders yalnız 8/A'dan biri (deneme saatinde → kalkar); Esra 5. ders 8/A (kalır)
+  const saatler = [['09:00', '09:40'], ['09:50', '10:30'], ['10:40', '11:20'], ['11:30', '12:10'], ['12:20', '13:00']].map(([bas, bit]) => ({ bas, bit }))
+  const gun = (await svc.from('etut_gunler').insert({ school_id: SCHOOL, tarih: TARIH, kademe: 'ortaokul', saatler }).select('id').single()).data!
+  const hucre = async (tp: { id: string; full_name: string }, ders: number, kim: { id: string; full_name: string; class_name: string | null }[], konu: string) => {
+    const h = (await svc.from('etut_hucreler').insert({ gun_id: gun.id, school_id: SCHOOL, ders, teacher_id: tp.id, teacher_name: tp.full_name, tur: 'etut', konu }).select('id').single()).data!
+    const r = await svc.from('etut_ogrenciler').insert(kim.map((s) => ({ hucre_id: h.id, gun_id: gun.id, school_id: SCHOOL, ders, student_id: s.id, student_name: s.full_name, class_name: s.class_name })))
+    if (r.error) throw r.error
+  }
+  await hucre(murat, 2, [ogr[0]!, ogr[1]!, baska[0]!], 'Karma etüt')
+  await hucre(esra, 3, [ogr[0]!], 'Tek kişilik')
+  await hucre(esra, 5, [ogr[1]!], 'Öğleden sonra')
+  const ev = (
+    await svc
+      .from('calendar_events')
+      .insert({ school_id: SCHOOL, title: BASLIK, type: 'deneme', starts_on: TARIH, ends_on: TARIH, target: 'sinif', class_id: sinif.id, class_ids: [sinif.id] })
+      .select('id')
+      .single()
+  ).data!
+
+  await login(page, ...DEMO.rehber)
+  await menu(page).filter({ hasText: 'Etüt' }).click()
+  await page.getByLabel('Cumartesi').first().selectOption(TARIH)
+  await expect(page.getByRole('button', { name: `${esra.full_name} 3. ders` })).toContainText('Tek kişilik')
+
+  // Takvim önerisi → pencere ön dolu (ad, 8/A, LGS şablonu)
+  const oneri = page.getByTestId('deneme-takvim')
+  await expect(oneri).toContainText(BASLIK)
+  await oneri.getByRole('button', { name: 'Programa ekle' }).click()
+  await expect(page.getByLabel('Deneme adı')).toHaveValue(BASLIK)
+  await expect(page.getByLabel('1. oturum adı')).toHaveValue('Sözel')
+  await expect(page.getByLabel('2. oturum adı')).toHaveValue('Sayısal')
+  // Esra'nın 3. ders etüdü denemeyle kalkacağı için gözetmen olabilir; Murat'ın 2. ders etüdü de kısmen kalkar ama hâlâ 8/B öğrencisi var → dolu
+  const gz1 = page.getByLabel('1. oturum 8/A gözetmeni')
+  await expect(gz1.locator('option', { hasText: murat.full_name })).toContainText('dolu')
+  await sec(gz1, hakan.full_name)
+  await sec(page.getByLabel('2. oturum 8/A gözetmeni'), esra.full_name)
+  await page.getByTestId('deneme-kaydet').click()
+
+  const satir = page.getByTestId('deneme-satir')
+  await expect(satir).toContainText(BASLIK)
+  await expect(satir).toContainText(`8/A → ${hakan.full_name}`)
+  await expect(page.getByTestId('deneme-takvim')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: `${hakan.full_name} 1. ders` })).toContainText('Deneme yoklaması · 8/A')
+  await expect(page.getByRole('button', { name: `${esra.full_name} 3. ders` })).toContainText('GÖZETMEN · Sayısal · 8/A')
+  await expect(page.getByRole('button', { name: `${murat.full_name} 2. ders` })).toContainText('1 öğrenci')
+  await expect(page.getByText(/Denemeyle çakışan 2 etütten/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/deneme-yoklama.png', fullPage: true })
+
+  await page.getByRole('button', { name: 'Kaydet' }).click()
+  await expect(page.getByText('Taslak kaydedildi')).toBeVisible()
+  const hucreler = async () =>
+    (await svc.from('etut_hucreler').select('id, ders, tur, teacher_name, konu, salon, aciklama, etut_ogrenciler(student_id, yoklama)').eq('gun_id', gun.id).order('ders')).data!
+  await expect
+    .poll(async () => (await hucreler()).map((h) => `${h.ders}|${h.tur}|${h.teacher_name}|${h.aciklama ?? h.konu}|${h.etut_ogrenciler.length}`).sort())
+    .toEqual([
+      `1|etut|${hakan.full_name}|Deneme yoklaması (1–4. ders)|${ogr.length}`,
+      `2|etut|${murat.full_name}|Karma etüt|1`,
+      `2|mesgul|${hakan.full_name}|GÖZETMEN · Sözel|0`,
+      `3|mesgul|${esra.full_name}|GÖZETMEN · Sayısal|0`,
+      `4|mesgul|${esra.full_name}|GÖZETMEN · Sayısal|0`,
+      `5|etut|${esra.full_name}|Öğleden sonra|1`,
+    ])
+  await expect(page.getByRole('button', { name: 'Kaydet' })).toBeDisabled()
+  const dn = (await svc.from('etut_denemeler').select('takvim_id, class_ids, oturumlar').eq('tarih', TARIH).single()).data!
+  expect(dn.takvim_id).toBe(ev.id)
+  expect(dn.class_ids).toEqual([sinif.id])
+
+  // Yoklama alındı (gözetmen) → gözetmen değişir → yoklama korunur
+  const yk = (await hucreler()).find((h) => h.ders === 1)!
+  await svc.from('etut_ogrenciler').update({ yoklama: 'gelmedi' }).eq('hucre_id', yk.id).eq('student_id', ogr[0]!.id)
+  await satir.getByRole('button', { name: `Deneme ${BASLIK} Sözel` }).click()
+  await sec(page.getByLabel('1. oturum 8/A gözetmeni'), murat.full_name)
+  await expect(page.getByText(/Gözetmenlik yazılamaz/)).toBeVisible()
+  await sec(page.getByLabel('1. oturum 8/A gözetmeni'), esra.full_name)
+  await page.getByTestId('deneme-kaydet').click()
+  await expect(page.getByRole('button', { name: `${esra.full_name} 1. ders` })).toContainText('Deneme yoklaması · 8/A')
+  await page.getByRole('button', { name: 'Kaydet' }).click()
+  await expect
+    .poll(async () => {
+      const h = (await hucreler()).find((x) => x.ders === 1 && x.tur === 'etut')!
+      return `${h.teacher_name}|${h.etut_ogrenciler.find((o) => o.student_id === ogr[0]!.id)?.yoklama}`
+    })
+    .toBe(`${esra.full_name}|gelmedi`)
+
+  // Takvimde tarih değişti → uyarı; "Burada kalsın" bağı koparır
+  const sonraki = new Date(`${TARIH}T12:00:00Z`)
+  sonraki.setUTCDate(sonraki.getUTCDate() + 7)
+  const yeni = sonraki.toISOString().slice(0, 10)
+  await svc.from('calendar_events').update({ starts_on: yeni, ends_on: yeni }).eq('id', ev.id)
+  await page.reload()
+  await page.getByLabel('Cumartesi').first().selectOption(TARIH)
+  const tasindi = page.getByTestId('deneme-tasindi')
+  await expect(tasindi).toContainText('taşındı')
+  await tasindi.getByRole('button', { name: 'Burada kalsın' }).click()
+  await expect(tasindi).toHaveCount(0)
+  expect((await svc.from('etut_denemeler').select('takvim_id').eq('tarih', TARIH).single()).data!.takvim_id).toBeNull()
+
+  // Elle kaldır → "Kaydet"te deneme hücreleri kalkar
+  await page.getByTestId('deneme-satir').getByRole('button', { name: `Deneme ${BASLIK} Sözel` }).click()
+  await page.getByRole('button', { name: 'Denemeyi kaldır' }).click()
+  await page.getByRole('button', { name: 'Evet, denemeyi kaldır' }).click()
+  await expect(page.getByTestId('deneme-satir')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Kaydet' }).click()
+  await expect.poll(async () => (await hucreler()).filter((h) => (h.aciklama ?? '').startsWith('Deneme') || (h.konu ?? '').startsWith('Deneme')).length).toBe(0)
+})
