@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/auth/AuthProvider'
 import { EVENT_TR, useCalendar, useConversations, useMeetings, useModules, useStudents } from '@/lib/data'
 import { useEtutBenim } from '@/lib/etutData'
+import { hucreSaati } from '@/lib/denemeYoklama'
 import { useBugunNobet } from '@/lib/odaData'
 import { usePendingCount } from './Shell'
 import { WITH_SHORT } from './Meetings'
@@ -47,7 +48,7 @@ function useGununAkisi(): AkisOge[] {
       })
     for (const h of etut.data ?? []) {
       if (h.etut_gunler?.tarih !== bugun) continue
-      const s = h.etut_gunler.saatler[h.ders - 1]
+      const s = hucreSaati(h.etut_gunler.saatler, h)
       l.push({
         key: `e-${h.id}`,
         saat: s?.bas ?? null,

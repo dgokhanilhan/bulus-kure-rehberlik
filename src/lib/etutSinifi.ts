@@ -82,6 +82,8 @@ export interface EsGirdi {
   sira: (studentId: string) => string
   /** Elle seçimler dahil bütün öğretmenleri yeniden dağıt */
   yeniden?: boolean
+  /** "ders|student_id": bu saatte başka işte (deneme); dolu sayılır, etüt sınıfına yazılmaz */
+  mesgulOgr?: Set<string>
 }
 
 /**
@@ -131,6 +133,12 @@ export function etutSinifiPlani(g: EsGirdi): EsPlan {
         if (!dersleri.has(s)) dersleri.set(s, new Set())
         dersleri.get(s)!.add(h.ders)
       }
+  for (const k of g.mesgulOgr ?? []) {
+    const [d, s] = k.split('|')
+    if (!s) continue
+    if (!dersleri.has(s)) dersleri.set(s, new Set())
+    dersleri.get(s)!.add(Number(d))
+  }
   const saatler: EsSaat[] = DERSLER.map((d) => ({ ders: d, ogrenciler: [], ogretmenler: [], eksik: 0, elle: false }))
   for (const [sid, ds] of dersleri) {
     const ilk = Math.min(...ds)

@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
-import { useModules, usePeople, useStudents } from '@/lib/data'
+import { useCalendar, useClasses, useModules, usePeople, useStudents, type CalEvent } from '@/lib/data'
 import { GunAkisi, cogunDuzey, sinifDuzeyi, type AkisOgesi } from '@/components/GunAkisi'
 import { useSchoolInfo } from '@/lib/files'
 import { isFullAccess, isTeacherP } from '@/lib/roles'
-import { todayISO, trDW } from '@/lib/format'
+import { addDays, todayISO, trDW } from '@/lib/format'
 import { useToast } from '@/components/Toast'
 import { useAyar } from '@/lib/ayarlar'
 import { Icon } from '@/components/Icon'
@@ -76,8 +76,11 @@ import { useOgrenciEtutAkisi } from '@/components/OgrenciEtutAkisi'
 import { OgrenciProgrami } from './OgrenciProgrami'
 import { EtutRaporu } from './EtutRaporu'
 import { EsAyarModal, EsSaatModal } from './EtutSinifi'
-import { esAcik, esImza, esMi, esOgretmenSec, etutSinifiPlani, type DigerHucre } from '@/lib/etutSinifi'
+import { esAcik, esMi, esOgretmenSec, etutSinifiPlani, type DigerHucre } from '@/lib/etutSinifi'
 import { BosSaatOnerileri } from './EtutOneri'
+import { DenemeModal } from './EtutDeneme'
+import { DN_SABLON, dersEtiketi, hucreSaati, denemeDersleri, denemeHucresiMi, denemeUygula, denemeYoklamaMi, gozetmenDoluluk, hucreImza, type EtutDeneme } from '@/lib/denemeYoklama'
+import { etutDenemeKaydet, etutDenemeSil, useEtutDenemeleri, useEtutDenemeTakvimBaglari } from '@/lib/etutData'
 import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
 
@@ -188,6 +191,12 @@ function PlanView() {
   const digerQ = useEtutHucreler(digerGun?.id)
   const [esAyarAc, setEsAyarAc] = useState(false)
   const [esSaat, setEsSaat] = useState<number | null>(null)
+  // Deneme (0121): bu Cumartesinin denemeleri, takvim (öneri ve tarih değişikliği), sınıflar
+  const denemeQ = useEtutDenemeleri(tarih, kademe)
+  const takvimBagQ = useEtutDenemeTakvimBaglari(kademe)
+  const classesQ = useClasses()
+  const takvimQ = useCalendar(addDays(tarih, -180), addDays(tarih, 180))
+  const [dnAc, setDnAc] = useState<(Omit<EtutDeneme, 'id'> & { id?: string }) | 'yeni' | null>(null)
 
   const teachers = useMemo(
     () =>
@@ -249,7 +258,6 @@ function PlanView() {
   const esAyar = esAyarQ.data ?? null
   const esHazir = esAyarQ.isSuccess && haricQ.isSuccess && (!digerGun || digerQ.isSuccess)
   const esAktif = esHazir && esAcik(esAyar)
-  const asilHucreler = draft.hucreler.filter((h) => !esMi(h))
   const esSira = new Map((students.data ?? []).map((s) => [s.id, `${s.class_name} ${s.full_name}`]))
   const esHavuz = esAktif
     ? esAyar!.ogretmenler.map((id) => teachers.find((t) => t.id === id)).filter((t): t is (typeof teachers)[number] => !!t).map((t) => ({ id: t.id, name: t.name }))
@@ -260,15 +268,64 @@ function PlanView() {
         return saat ? [{ saat, teacher_id: h.teacher_id, teacher_name: h.teacher_name, tur: h.tur, konu: h.konu, aciklama: h.aciklama, ogrenciSayisi: h.etut_ogrenciler.length }] : []
       })
     : []
+  // Deneme (0121): denemeler ve sınıflar yüklenmeden uygulanmaz (yarım veriyle hücre silinmesin); tablo yoksa eskisi gibi
+  const dnHazir = denemeQ.isSuccess && classesQ.isSuccess
+  const denemeler = dnHazir ? denemeQ.data : []
+  const sinifOgr = new Map<string, string[]>()
+  for (const s of students.data ?? []) if (s.class_id) sinifOgr.set(s.class_id, [...(sinifOgr.get(s.class_id) ?? []), s.id])
+  const sinifAdi = new Map((classesQ.data ?? []).map((c) => [c.id, c.name]))
+  const dnUygula = (hucreler: Hucre[], liste: EtutDeneme[] = denemeler) =>
+    denemeUygula({
+      hucreler,
+      denemeler: liste,
+      sinif: (id) => (sinifAdi.has(id) ? { ad: sinifAdi.get(id)!, ogrenciler: sinifOgr.get(id) ?? [] } : null),
+      ogretmen: (id) => teachers.find((t) => t.id === id) ?? null,
+    })
+  const dn = dnHazir ? dnUygula(draft.hucreler) : null
+  const temel = dn ? dn.hucreler : draft.hucreler
   const esGirdi = (hucreler: Hucre[], yeniden = false) =>
-    etutSinifiPlani({ hucreler, saatler: draft.saatler, diger: esDiger, ayar: esAyar!, havuz: esHavuz, haric: haricQ.data ?? new Set(), sira: (id) => esSira.get(id) ?? id, yeniden })
+    etutSinifiPlani({
+      hucreler: dnHazir ? dnUygula(hucreler).hucreler : hucreler,
+      saatler: draft.saatler,
+      diger: esDiger,
+      ayar: esAyar!,
+      havuz: esHavuz,
+      haric: haricQ.data ?? new Set(),
+      sira: (id) => esSira.get(id) ?? id,
+      yeniden,
+      mesgulOgr: dn?.mesgulOgr,
+    })
   const esPlan = esAktif ? esGirdi(draft.hucreler) : null
   // Etüt sınıfı kapatıldıysa eski etüt sınıfı hücreleri bir sonraki kayıtta kalkar
-  const gorunen = esPlan ? esPlan.hucreler : esHazir && esAyar && !esAktif ? asilHucreler : draft.hucreler
-  const esDegisti = esImza(gorunen) !== esImza(draft.hucreler)
+  const gorunen = esPlan ? esPlan.hucreler : esHazir && esAyar && !esAktif ? temel.filter((h) => !esMi(h)) : temel
+  const esDegisti = hucreImza(gorunen) !== hucreImza(draft.hucreler)
+  // Takvim: bu Cumartesinin denemeleri (öneri) ve takvimde tarihi değişen bağlı denemeler
+  const kademeSiniflar = (classesQ.data ?? [])
+    .filter((c) => kademeOf(c.grade) === kademe && c.active !== false && (sinifOgr.get(c.id)?.length ?? 0) > 0)
+    .map((c) => ({ id: c.id, ad: c.name, ogrenci: sinifOgr.get(c.id)!.length }))
+  const evSiniflar = (e: CalEvent) => {
+    const hepsi = kademeSiniflar.map((c) => c.id)
+    if (e.target === 'okul' || (e.target === 'kademe' && e.level === kademe)) return hepsi
+    if (e.target !== 'sinif') return []
+    const ids = new Set([...(e.class_ids ?? []), ...(e.class_id ? [e.class_id] : [])])
+    return hepsi.filter((id) => ids.has(id))
+  }
+  const takvim = takvimQ.data ?? []
+  const dnOneriler = dnHazir
+    ? takvim.filter((e) => e.type === 'deneme' && !e.taslak && e.starts_on <= tarih && e.ends_on >= tarih && evSiniflar(e).length && !denemeler.some((d) => d.takvim_id === e.id))
+    : []
+  const dnTasinan = takvimQ.isSuccess
+    ? denemeler.flatMap((d) => {
+        if (!d.takvim_id) return []
+        const ev = takvim.find((e) => e.id === d.takvim_id)
+        return !ev || ev.starts_on > tarih || ev.ends_on < tarih ? [{ d, ev: ev ?? null }] : []
+      })
+    : []
+  const sablon = () => (kademe === 'ortaokul' ? DN_SABLON.lgs : DN_SABLON.tek).map((o) => ({ ...o, gozetmen: {} }))
+  const dnSinifAd = (d: { class_ids: string[] }) => d.class_ids.map((id) => sinifAdi.get(id) ?? '?').join(', ')
   const kirli = dirty || esDegisti
   const kademeAdlari = teachers.filter((t) => kademeOgr.data?.[kademe].has(t.id)).map((t) => t.name)
-  const rows = [...new Set([...draft.rows, ...kademeAdlari, ...gorunen.filter(esMi).map((h) => h.teacher_name), ...(hepsi ? teachers.map((t) => t.name) : [])])].sort((a, b) =>
+  const rows = [...new Set([...draft.rows, ...kademeAdlari, ...gorunen.filter((h) => esMi(h) || denemeHucresiMi(h)).map((h) => h.teacher_name), ...(hepsi ? teachers.map((t) => t.name) : [])])].sort((a, b) =>
     a.localeCompare(b, 'tr'),
   )
   const cellOf = (name: string, ders: number) =>
@@ -281,7 +338,22 @@ function PlanView() {
     if (!c.ogretmenler.every((o) => esAdlari(c.ders).has(o))) issues.push({ ciddi: false, text: `${c.salon} ${c.ders}. derste iki etüde yazılmış (${c.ogretmenler.join(', ')}).` })
   for (const s of esPlan?.saatler ?? [])
     if (s.eksik) issues.push({ ciddi: false, text: `Etüt sınıfı ${s.ders}. ders: ${s.ogrenciler.length} öğrenci için boş havuz öğretmeni yetmiyor (${s.eksik} eksik).` })
-  if (esDegisti && !dirty) issues.push({ ciddi: false, tur: 'bilgi', text: 'Etüt sınıfı programın son haline göre güncellendi. Programa yazmak için "Kaydet"e bas.' })
+  for (const u of dn?.uyarilar ?? []) issues.push({ ciddi: false, text: u })
+  if (dn?.cikarilan.length)
+    issues.push({
+      ciddi: false,
+      tur: 'bilgi',
+      text: `Denemeyle çakışan ${dn.cikarilan.length} etütten denemedeki öğrenciler bu Cumartesi çıkarıldı: ${dn.cikarilan
+        .slice(0, 8)
+        .map((c) => `${c.ders}. ders ${c.teacher_name}${c.silindi ? ' (kalktı)' : ` (${c.ogrenci} öğrenci)`}`)
+        .join(', ')}${dn.cikarilan.length > 8 ? '…' : ''}. Haftalık sabit ders listesi değişmez.`,
+    })
+  if (esDegisti && !dirty)
+    issues.push({
+      ciddi: false,
+      tur: 'bilgi',
+      text: `${denemeler.length ? 'Deneme ve etüt sınıfı' : 'Etüt sınıfı'} programın son haline göre güncellendi. Programa yazmak için "Kaydet"e bas.`,
+    })
   const esSalonlari = esAktif ? new Set([esAyar!.salon, esAyar!.salon2 ?? ''].map((x) => x.trim().toLocaleLowerCase('tr')).filter(Boolean)) : new Set<string>()
   const salonlar = salonlariOku(ayar.list('etut.salonlar')).filter((s) => !esSalonlari.has(s.ad.trim().toLocaleLowerCase('tr')))
   const duzeyOf = new Map((students.data ?? []).map((s) => [s.id, s.grade]))
@@ -498,6 +570,64 @@ function PlanView() {
           )}
         </div>
 
+        {dnOneriler.map((e) => (
+          <div key={e.id} className="dn-takvim" data-testid="deneme-takvim">
+            <Icon name="cal" size={20} />
+            <div>
+              <b>
+                Takvimde bu Cumartesi deneme var: {e.title} ({dnSinifAd({ class_ids: evSiniflar(e) })})
+              </b>
+              <span className="m">
+                Programa eklersen öğrenciler deneme saatlerinde meşgul sayılır, yoklama listesi 1. oturumun gözetmenine gider.
+                {(() => {
+                  const baska = (takvimBagQ.data ?? []).find((b) => b.takvim_id === e.id && b.tarih !== tarih)
+                  return baska ? ` Şu an ${trDW(baska.tarih)} programında ekli.` : ''
+                })()}
+              </span>
+            </div>
+            <button className="btn sm pri" onClick={() => setDnAc({ tarih, kademe, ad: e.title.slice(0, 80), takvim_id: e.id, class_ids: evSiniflar(e), oturumlar: sablon() })}>
+              Programa ekle
+            </button>
+          </div>
+        ))}
+        {dnTasinan.map(({ d, ev }) => (
+          <div key={d.id} className="dn-takvim uyar" data-testid="deneme-tasindi">
+            <Icon name="warn" size={20} />
+            <div>
+              <b>
+                Takvimde "{d.ad}" {ev ? `${trDW(ev.starts_on)} tarihine taşındı` : 'artık bu Cumartesi değil'}.
+              </b>
+              <span className="m">Bu Cumartesiden kaldırırsan öğrenciler yeniden etüde yazılabilir; gözetmenlik ve deneme yoklaması "Kaydet"te kalkar.</span>
+            </div>
+            <button
+              className="btn sm"
+              onClick={async () => {
+                try {
+                  await etutDenemeKaydet(profile!.school_id!, { ...d, takvim_id: null })
+                  await Promise.all([denemeQ.refetch(), takvimBagQ.refetch()])
+                } catch (x) {
+                  toast((x as Error).message, 'warn')
+                }
+              }}
+            >
+              Burada kalsın
+            </button>
+            <button
+              className="btn sm pri"
+              onClick={async () => {
+                try {
+                  await etutDenemeSil(d.id)
+                  await Promise.all([denemeQ.refetch(), takvimBagQ.refetch()])
+                  toast('Deneme bu Cumartesiden kaldırıldı. Kontrol edip "Kaydet"e bas.', 'spark')
+                } catch (x) {
+                  toast((x as Error).message, 'warn')
+                }
+              }}
+            >
+              Bu Cumartesiden kaldır
+            </button>
+          </div>
+        ))}
         <div className="tbl et-tbl">
           <table>
             <thead>
@@ -514,6 +644,42 @@ function PlanView() {
               </tr>
             </thead>
             <tbody>
+              {denemeler.map((dm) => {
+                const kapsanan = new Set(dm.oturumlar.flatMap((o) => DERSLER.filter((x) => x > o.bas && x <= o.bit)))
+                return (
+                  <tr key={dm.id} className="et-dn-satir" data-testid="deneme-satir">
+                    <td>
+                      <b>Deneme</b>
+                      <span className="m">
+                        {dm.ad} · {dnSinifAd(dm)}
+                      </span>
+                    </td>
+                    {DERSLER.map((x) => {
+                      if (kapsanan.has(x)) return null
+                      const o = dm.oturumlar.find((y) => y.bas === x)
+                      if (!o)
+                        return (
+                          <td key={x}>
+                            <span className="et-cell dn-ozet bos m">{denemeDersleri(dm).has(x) ? '' : 'Deneme yok'}</span>
+                          </td>
+                        )
+                      return (
+                        <td key={x} colSpan={o.bit - o.bas + 1}>
+                          <button className="et-cell dn-ozet" aria-label={`Deneme ${dm.ad} ${o.ad}`} onClick={() => setDnAc(dm)}>
+                            <b>
+                              {o.ad} · {draft.saatler[o.bas - 1]?.bas}–{draft.saatler[o.bit - 1]?.bit}
+                            </b>
+                            <span className="m">
+                              {dm.class_ids.map((c) => `${sinifAdi.get(c) ?? '?'} → ${teachers.find((t) => t.id === o.gozetmen[c])?.name ?? 'gözetmen seçilmedi'}`).join(' · ')}
+                              {o === dm.oturumlar[0] ? ' · yoklamayı bu oturum alır' : ''}
+                            </span>
+                          </button>
+                        </td>
+                      )
+                    })}
+                  </tr>
+                )
+              })}
               {esPlan && (
                 <tr className="et-es-satir" data-testid="es-satir">
                   <td>
@@ -546,20 +712,26 @@ function PlanView() {
                   {DERSLER.map((d) => {
                     const h = cellOf(r, d)
                     const es = !!h && esMi(h)
+                    const dh = !!h && denemeHucresiMi(h)
+                    // Deneme hücresi programın türettiği hücredir: tıklayınca denemenin penceresi açılır
+                    const dnSahibi = dh ? (denemeler.find((x) => denemeDersleri(x).has(d)) ?? null) : null
                     return (
                       <td key={d}>
                         <button
-                          className={`et-cell ${h ? (h.tur === 'mesgul' ? `busy ${mesgulRenk(h.aciklama) ?? ''}` : es ? 'etut es' : 'etut') : ''}`}
+                          className={`et-cell ${h ? (h.tur === 'mesgul' ? `busy ${mesgulRenk(h.aciklama) ?? ''}${dh ? ' dn' : ''}` : es ? 'etut es' : dh ? 'etut dn' : 'etut') : ''}`}
                           aria-label={`${r} ${d}. ders`}
-                          onClick={() => (es ? setEsSaat(d) : setEdit({ teacher: r, ders: d }))}
+                          onClick={() => (es ? setEsSaat(d) : dnSahibi ? setDnAc(dnSahibi) : setEdit({ teacher: r, ders: d }))}
                         >
                           {!h ? (
                             <span className="m">+</span>
                           ) : h.tur === 'mesgul' ? (
-                            <span>{h.aciklama || 'Meşgul'}</span>
+                            <span>
+                              {h.aciklama || 'Meşgul'}
+                              {dh && h.konu ? ` · ${h.konu.replace(/^Deneme gözetmeni · /, '')}` : ''}
+                            </span>
                           ) : (
                             <>
-                              <b>{es ? `Etüt sınıfı${h.salon ? ` · ${h.salon}` : ''}` : h.konu}</b>
+                              <b>{es ? `Etüt sınıfı${h.salon ? ` · ${h.salon}` : ''}` : denemeYoklamaMi(h) ? `Deneme yoklaması${h.salon ? ` · ${h.salon}` : ''}` : h.konu}</b>
                               <span className="m">
                                 {[h.salon, `${h.ogrenciler.length} öğrenci`].filter(Boolean).join(' · ')}
                               </span>
@@ -602,6 +774,11 @@ function PlanView() {
           <button className="btn sm" onClick={() => setSalonAc(true)}>
             <Icon name="spark" size={15} /> Sınıfları otomatik dağıt
           </button>
+          {dnHazir && (
+            <button className="btn sm" onClick={() => setDnAc('yeni')} data-testid="deneme-ekle">
+              <Icon name="plus" size={15} /> Deneme ekle
+            </button>
+          )}
           <button className="btn sm" onClick={() => setEsAyarAc(true)} data-testid="es-ayar">
             <Icon name="users" size={15} /> Etüt sınıfı{esAktif ? `: ${esAyar!.salon}` : ''}
           </button>
@@ -697,13 +874,55 @@ function PlanView() {
         tarih={tarih}
         kademe={kademe}
         saatler={draft.saatler}
-        hucreler={asilHucreler}
-        ogrenciler={kadOgr}
+        hucreler={gorunen.filter((h) => !esMi(h))}
+        ogrenciler={dn?.mesgulOgr.size ? kadOgr.filter((s) => !denemeler.some((d) => s.class_id && d.class_ids.includes(s.class_id))) : kadOgr}
         ogretmenler={teachers}
         sinifOgretmen={kademeOgr.data?.sinif}
         onChange={(hucreler) => change((x) => ({ ...x, hucreler: [...hucreler, ...x.hucreler.filter(esMi)] }))}
       />
 
+      {dnAc && (
+        <DenemeModal
+          kademe={kademe}
+          tarih={tarih}
+          tarihTR={trDW(tarih)}
+          saatler={draft.saatler}
+          deneme={dnAc === 'yeni' ? null : dnAc}
+          siniflar={kademeSiniflar}
+          teachers={teachers}
+          dolu={(aday) => {
+            // Adayın çakışan etütleri çıkmış hâliyle; bu denemenin kendi gözetmenlikleri ve etüt sınıfı engel değil
+            const digerleri = denemeler.filter((x) => x.id !== aday.id)
+            const r = dnUygula(draft.hucreler, [...digerleri, { ...aday, id: aday.id ?? 'yeni', oturumlar: aday.oturumlar.map((o) => ({ ...o, gozetmen: {} })) }])
+            return gozetmenDoluluk(r.hucreler, esDiger, draft.saatler, () => false)
+          }}
+          onClose={() => setDnAc(null)}
+          onSave={async (d) => {
+            try {
+              await etutDenemeKaydet(profile!.school_id!, d)
+              await Promise.all([denemeQ.refetch(), takvimBagQ.refetch()])
+              setDnAc(null)
+              toast(`${d.ad}: program güncellendi. Kontrol edip "Kaydet"e bas; yoklama yayındaki programda gözetmene görünür.`, 'spark')
+            } catch (e) {
+              toast((e as Error).message, 'warn')
+            }
+          }}
+          onSil={
+            dnAc !== 'yeni' && dnAc.id
+              ? async () => {
+                  try {
+                    await etutDenemeSil(dnAc.id!)
+                    await Promise.all([denemeQ.refetch(), takvimBagQ.refetch()])
+                    setDnAc(null)
+                    toast('Deneme kaldırıldı. "Kaydet"e basınca gözetmenlik ve deneme yoklaması programdan kalkar.', 'spark')
+                  } catch (e) {
+                    toast((e as Error).message, 'warn')
+                  }
+                }
+              : undefined
+          }
+        />
+      )}
       {esAyarAc && (
         <EsAyarModal
           kademe={kademe}
@@ -1112,11 +1331,11 @@ function Yoklama({ hucre, onDone }: { hucre: EtutHucreRow; onDone: () => Promise
 
 function EtutBaslik({ h }: { h: EtutHucreRow & { etut_gunler: EtutGun | null } }) {
   const g = h.etut_gunler!
-  const sa = g.saatler[h.ders - 1]
+  const sa = hucreSaati(g.saatler, h)
   return (
     <>
       <b>
-        {trDW(g.tarih)} · {h.ders}. ders {sa ? `${sa.bas}–${sa.bit}` : ''}
+        {trDW(g.tarih)} · {dersEtiketi(h)} {sa ? `${sa.bas}–${sa.bit}` : ''}
       </b>
       <span className="m">{[h.konu, h.salon, KADEME_TR[g.kademe]].filter(Boolean).join(' · ')}</span>
     </>
@@ -1197,7 +1416,7 @@ function OgretmenView() {
                     eylemHep
                     bitti="Bugünkü etütlerin bitti. Emeğine sağlık!"
                     ogeler={l.flatMap((h): AkisOgesi[] => {
-                      const sa = h.etut_gunler!.saatler[h.ders - 1]
+                      const sa = hucreSaati(h.etut_gunler!.saatler, h)
                       if (!sa) return []
                       const duzey = cogunDuzey(h.etut_ogrenciler.map((o) => sinifDuzeyi(o.class_name)))
                       return [
@@ -1208,8 +1427,8 @@ function OgretmenView() {
                           bit: sa.bit,
                           etiket: duzey ? `${duzey}. sınıf` : KADEME_TR[h.etut_gunler!.kademe],
                           baslik: h.konu || 'Etüt',
-                          ozet: `${h.ders}. ders · ${duzey ? `${duzey}. sınıf etüdü` : 'Etüt'}`,
-                          alt: [`${h.ders}. ders`, h.salon ? `Salon ${h.salon}` : null, `${h.etut_ogrenciler.length} öğrenci`].filter(Boolean).join(' · '),
+                          ozet: `${dersEtiketi(h)} · ${denemeYoklamaMi(h) ? 'Deneme yoklaması' : duzey ? `${duzey}. sınıf etüdü` : 'Etüt'}`,
+                          alt: [dersEtiketi(h), h.salon ? `Salon ${h.salon}` : null, `${h.etut_ogrenciler.length} öğrenci`].filter(Boolean).join(' · '),
                           eylem:
                             t === today && yoklamaAcik ? (
                               <Yoklama hucre={h} onDone={async () => void (await refresh())} />
@@ -1455,11 +1674,11 @@ function AileView() {
   const first = s.full_name.split(' ')[0]
   const gunler = [...new Set(gelecek.map((x) => x.etut_gunler!.tarih))]
   const Row = ({ x }: { x: (typeof all)[number] }) => {
-    const sa = x.etut_gunler!.saatler[x.ders - 1]
+    const sa = hucreSaati(x.etut_gunler!.saatler, { ders: x.ders, aciklama: x.etut_hucreler?.aciklama })
     return (
       <li className="et-item">
         <b>
-          {trDW(x.etut_gunler!.tarih)} · {x.ders}. ders {sa ? `${sa.bas}–${sa.bit}` : ''}
+          {trDW(x.etut_gunler!.tarih)} · {dersEtiketi({ ders: x.ders, aciklama: x.etut_hucreler?.aciklama })} {sa ? `${sa.bas}–${sa.bit}` : ''}
         </b>
         <span className="m">{[x.etut_hucreler?.konu, x.etut_hucreler?.teacher_name, x.etut_hucreler?.salon].filter(Boolean).join(' · ')}</span>
         {x.yoklama && <span className={`chip ${x.yoklama === 'geldi' ? 'up' : 'down'}`}>{x.yoklama === 'geldi' ? 'Katıldı' : 'Katılmadı'}</span>}

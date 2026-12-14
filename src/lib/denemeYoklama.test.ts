@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest'
+import type { Hucre } from './etut'
+import { denemeAraligi, denemeHucresiMi, denemeUygula, gozetmenDoluluk, hucreImza, type EtutDeneme, hucreSaati, dersEtiketi } from './denemeYoklama'
+import { etutTuru } from './etutRapor'
+import { ES_OTOMATIK, ES_VARSAYILAN, etutSinifiPlani } from './etutSinifi'
+
+const saatler = [
+  { bas: '09:00', bit: '09:40' },
+  { bas: '09:50', bit: '10:30' },
+  { bas: '10:40', bit: '11:20' },
+  { bas: '11:30', bit: '12:10' },
+  { bas: '12:20', bit: '13:00' },
+]
+const h = (ders: number, teacher_name: string, ogrenciler: string[], extra: Partial<Hucre> = {}): Hucre => ({
+  ders,
+  teacher_id: teacher_name.toLowerCase(),
+  teacher_name,
+  tur: 'etut',
+  konu: 'Konu',
+  salon: null,
+  aciklama: null,
+  talep_id: null,
+  ogrenciler,
+  ...extra,
+})
+const SINIF: Record<string, { ad: string; ogrenciler: string[] }> = { c8a: { ad: '8/A', ogrenciler: ['a1', 'a2'] }, c8b: { ad: '8/B', ogrenciler: ['b1'] } }
+const OGR: Record<string, string> = { oz: 'Öğretmen A', go: 'Öğretmen B', do: 'Öğretmen C', se: 'Öğretmen D', ze: 'Öğretmen E' }
+const lgs = (gozetmen: [Record<string, string>, Record<string, string>]): EtutDeneme => ({
+  id: 'd1',
+  tarih: '2026-12-19',
+  kademe: 'ortaokul',
+  ad: 'TÖDER 1 - LGS',
+  takvim_id: null,
+  class_ids: ['c8a', 'c8b'],
+  oturumlar: [
+    { ad: 'Sözel', bas: 1, bit: 2, gozetmen: gozetmen[0] },
+    { ad: 'Sayısal', bas: 3, bit: 4, gozetmen: gozetmen[1] },
+  ],
+})
+const uygula = (hucreler: Hucre[], d: EtutDeneme[]) =>
+  denemeUygula({ hucreler, denemeler: d, sinif: (id) => SINIF[id] ?? null, ogretmen: (id) => (OGR[id] ? { id, name: OGR[id]! } : null) })
+
+describe('Cumartesi programında deneme', () => {
+  it('1. oturumun gözetmenine yoklama hücresi, diğer saatlere GÖZETMEN meşguliyeti', () => {
+    const r = uygula([], [lgs([{ c8a: 'oz', c8b: 'go' }, { c8a: 'do', c8b: 'se' }])])
+    const yk = r.hucreler.filter((x) => x.tur === 'etut')
+    expect(yk.map((x) => [x.ders, x.teacher_name, x.salon, x.ogrenciler.join(), x.aciklama, x.konu])).toEqual([
+      [1, 'Öğretmen A', '8/A', 'a1,a2', 'Deneme yoklaması (1–4. ders)', 'Deneme · TÖDER 1 - LGS · Sözel'],
+      [1, 'Öğretmen B', '8/B', 'b1', 'Deneme yoklaması (1–4. ders)', 'Deneme · TÖDER 1 - LGS · Sözel'],
+    ])
+    const ms = r.hucreler.filter((x) => x.tur === 'mesgul').map((x) => `${x.ders}|${x.teacher_name}|${x.aciklama}|${x.konu}`)
+    expect(ms).toEqual([
+      '2|Öğretmen A|GÖZETMEN · Sözel|Deneme gözetmeni · 8/A',
+      '2|Öğretmen B|GÖZETMEN · Sözel|Deneme gözetmeni · 8/B',
+      '3|Öğretmen C|GÖZETMEN · Sayısal|Deneme gözetmeni · 8/A',
+      '4|Öğretmen C|GÖZETMEN · Sayısal|Deneme gözetmeni · 8/A',
+      '3|Öğretmen D|GÖZETMEN · Sayısal|Deneme gözetmeni · 8/B',
+      '4|Öğretmen D|GÖZETMEN · Sayısal|Deneme gözetmeni · 8/B',
+    ])
+    expect(r.hucreler.every(denemeHucresiMi)).toBe(true)
+    expect(r.uyarilar).toEqual([])
+    expect([...r.mesgulOgr].filter((k) => k.endsWith('|a1')).sort()).toEqual(['1|a1', '2|a1', '3|a1', '4|a1'])
+  })
+
+  it('çakışan etütler: deneme öğrencisi çıkar, boş kalan hücre kalkar; 5. ders yerinde', () => {
+    const r = uygula(
+      [h(1, 'Öğretmen E', ['b1'], { konu: '8 - 2. Grup · İnkılap', aciklama: 'Sabit ders' }), h(2, 'Öğretmen C', ['a1', 'x7']), h(5, 'Öğretmen E', ['a1', 'a2'])],
+      [lgs([{ c8a: 'oz' }, {}])],
+    )
+    expect(r.cikarilan).toEqual([
+      { ders: 1, teacher_name: 'Öğretmen E', konu: '8 - 2. Grup · İnkılap', ogrenci: 1, silindi: true },
+      { ders: 2, teacher_name: 'Öğretmen C', konu: 'Konu', ogrenci: 1, silindi: false },
+    ])
+    expect(r.hucreler.find((x) => x.teacher_name === 'Öğretmen C' && x.ders === 2)?.ogrenciler).toEqual(['x7'])
+    expect(r.hucreler.some((x) => x.teacher_name === 'Öğretmen E' && x.ders === 1)).toBe(false)
+    expect(r.hucreler.find((x) => x.teacher_name === 'Öğretmen E' && x.ders === 5)?.ogrenciler).toEqual(['a1', 'a2'])
+    // 8/B'nin Sözel gözetmeni yok: yoklama uyarısı; Sayısal'ın hiç gözetmeni yok
+    expect(r.uyarilar[0]).toContain('8/B: gözetmen seçilmedi, yoklama listesi kimseye gitmez')
+    expect(r.uyarilar).toHaveLength(3)
+  })
+
+  it('gözetmen o saatte başka işteyse yazılmaz, uyarı çıkar; önceki deneme hücreleri yeniden kurulur', () => {
+    const once = uygula([h(2, 'Öğretmen A', ['x1'])], [lgs([{ c8a: 'oz' }, {}])])
+    expect(once.uyarilar.some((u) => u.includes('Öğretmen A 2. derste başka bir işte'))).toBe(true)
+    expect(once.hucreler.filter((x) => x.teacher_name === 'Öğretmen A').map((x) => `${x.ders}${x.tur}`)).toEqual(['2etut', '1etut'])
+    // Gözetmen değişti: eski deneme hücreleri kalkar
+    const sonra = uygula(once.hucreler, [lgs([{ c8a: 'ze' }, {}])])
+    expect(sonra.hucreler.filter(denemeHucresiMi).map((x) => `${x.ders}|${x.teacher_name}`)).toEqual(['1|Öğretmen E', '2|Öğretmen E'])
+    expect(sonra.hucreler.find((x) => x.teacher_name === 'Öğretmen A' && x.ders === 2)?.ogrenciler).toEqual(['x1'])
+    // Deneme kaldırıldı: hücreler de kalkar
+    expect(uygula(sonra.hucreler, []).hucreler.filter(denemeHucresiMi)).toEqual([])
+  })
+
+  it('etüt sınıfı: denemedeki öğrenci deneme saatinde boş sayılmaz', () => {
+    const d = lgs([{ c8a: 'oz', c8b: 'go' }, { c8a: 'do', c8b: 'se' }])
+    const r = uygula([h(5, 'Öğretmen E', ['a1']), h(3, 'Ebru', ['x1'])], [d])
+    const es = etutSinifiPlani({
+      hucreler: r.hucreler,
+      saatler,
+      diger: [],
+      ayar: { ...ES_VARSAYILAN, aktif: true, salon: '11-A', ogretmenler: ['ar'] },
+      havuz: [{ id: 'ar', name: 'Arzu' }],
+      haric: new Set(),
+      sira: (x) => x,
+      mesgulOgr: r.mesgulOgr,
+    })
+    const s = es.saatler.map((x) => x.ogrenciler.map((o) => o.id).join())
+    // a1: 1–4 deneme, 5 ders → boşluk yok. x1: yalnız 3. ders → 1, 2 önce
+    expect(s).toEqual(['x1', 'x1', '', '', ''])
+    expect(es.hucreler.filter((x) => x.aciklama === ES_OTOMATIK).every((x) => !x.ogrenciler.includes('a1'))).toBe(true)
+  })
+
+  it('ders aralığı açıklamadan okunur; doluluk ve imza', () => {
+    expect(denemeAraligi('Deneme yoklaması (1–4. ders)')).toEqual({ bas: 1, bit: 4 })
+    expect(denemeAraligi('Deneme yoklaması (2. ders)')).toEqual({ bas: 2, bit: 2 })
+    expect(denemeAraligi('Etüt sınıfı (otomatik)')).toBeNull()
+    const r = uygula([h(3, 'Öğretmen D', ['x'])], [lgs([{ c8a: 'oz' }, {}])])
+    const dolu = gozetmenDoluluk(r.hucreler, [{ saat: { bas: '09:30', bit: '10:10' }, teacher_id: null, teacher_name: 'Öğretmen B', tur: 'etut', konu: 'K', aciklama: null, ogrenciSayisi: 3 }], saatler, denemeHucresiMi)
+    expect(dolu.get('öğretmen a')).toBeUndefined()
+    expect(dolu.get('öğretmen d')?.get(3)).toBe('3. derste etüdü var')
+    expect([...(dolu.get('öğretmen b')?.keys() ?? [])]).toEqual([1, 2])
+    expect(hucreImza([h(1, 'A', ['b', 'a'])])).toBe(hucreImza([h(1, 'a ', ['a', 'b'])]))
+  })
+})
+
+describe('deneme görünümü', () => {
+  const saatler = [
+    { bas: '09:00', bit: '09:40' },
+    { bas: '09:50', bit: '10:30' },
+    { bas: '10:40', bit: '11:20' },
+    { bas: '11:30', bit: '12:10' },
+    { bas: '12:20', bit: '13:00' },
+  ]
+  it('deneme yoklaması bütün aralığı gösterir, normal etüt tek ders', () => {
+    expect(hucreSaati(saatler, { ders: 1, aciklama: 'Deneme yoklaması (1–4. ders)' })).toEqual({ bas: '09:00', bit: '12:10' })
+    expect(dersEtiketi({ ders: 1, aciklama: 'Deneme yoklaması (1–4. ders)' })).toBe('1–4. ders')
+    expect(hucreSaati(saatler, { ders: 3, aciklama: null })).toEqual({ bas: '10:40', bit: '11:20' })
+    expect(dersEtiketi({ ders: 3 })).toBe('3. ders')
+    expect(hucreSaati(saatler, { ders: 6 })).toBeNull()
+  })
+  it('raporda deneme ayrı tür', () => {
+    expect(etutTuru({ konu: 'Deneme · TÖDER 1 · Sözel', aciklama: 'Deneme yoklaması (1–4. ders)', talep_id: null }, 11)).toBe('deneme')
+    expect(etutTuru({ konu: 'Etüt sınıfı', aciklama: 'Etüt sınıfı (11-A)', talep_id: null }, 11)).toBe('sinif')
+  })
+})
