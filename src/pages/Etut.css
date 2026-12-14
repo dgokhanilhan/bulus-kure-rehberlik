@@ -189,3 +189,10 @@
 .dn-gz{display:grid;grid-template-columns:90px 1fr;gap:6px 10px;align-items:center;margin-top:10px}
 .dn-gz-sec{display:flex;flex-direction:column;gap:3px}.dn-gz-sec select{width:100%;min-height:44px}
 .dn-not{font-size:12.5px;margin-top:10px}
+.et .dn-oturumlar{display:flex;gap:8px;flex-wrap:wrap}
+.et .dn-oturumlar .dn-ozet{flex:1;min-width:200px}
+.dn-saat{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.dn-saat input{min-height:40px}
+.dn-sure{width:72px}
+.dn-bitis{font-size:13px;color:var(--ink-muted)}.dn-bitis b{color:var(--ink)}
+.dn-ot small.m{display:block;margin-top:6px;font-size:12.5px}
