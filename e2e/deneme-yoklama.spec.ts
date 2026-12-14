@@ -68,6 +68,19 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
   await expect(page.getByLabel('Deneme adı')).toHaveValue(BASLIK)
   await expect(page.getByLabel('1. oturum adı')).toHaveValue('Sözel')
   await expect(page.getByLabel('2. oturum adı')).toHaveValue('Sayısal')
+  // Okulun LGS düzeni: Sözel 09:30 · 75 dk, 30 dk ara, Sayısal 11:15 · 80 dk; bitiş süreden
+  await expect(page.getByLabel('1. oturum başlangıç')).toHaveValue('09:30')
+  await expect(page.getByLabel('1. oturum süresi (dakika)')).toHaveValue('75')
+  await expect(page.getByLabel('2. oturum başlangıç')).toHaveValue('11:15')
+  await expect(page.getByLabel('2. oturum süresi (dakika)')).toHaveValue('80')
+  await expect(page.getByTestId('deneme-bitis-1')).toContainText('10:45')
+  await expect(page.getByTestId('deneme-bitis-2')).toContainText('12:35')
+  // Başlangıç 09:00: 2. oturum da 30 dk kayar (10:45–12:05) → Sözel 1–2, Sayısal 3–4. ders; 5. ders boş
+  await page.getByLabel('1. oturum başlangıç').fill('09:00')
+  await expect(page.getByLabel('2. oturum başlangıç')).toHaveValue('10:45')
+  await expect(page.getByTestId('deneme-bitis-1')).toContainText('10:15')
+  await expect(page.getByTestId('deneme-bitis-2')).toContainText('12:05')
+  await expect(page.getByTestId('deneme-oturum-2')).toContainText('3–4. ders ile çakışır')
   // Esra'nın 3. ders etüdü denemeyle kalkacağı için gözetmen olabilir; Murat'ın 2. ders etüdü de kısmen kalkar ama hâlâ 8/B öğrencisi var → dolu
   const gz1 = page.getByLabel('1. oturum 8/A gözetmeni')
   await expect(gz1.locator('option', { hasText: murat.full_name })).toContainText('dolu')
@@ -80,7 +93,7 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
   await expect(satir).toContainText(`8/A → ${hakan.full_name}`)
   await expect(page.getByTestId('deneme-takvim')).toHaveCount(0)
   await expect(page.getByRole('button', { name: `${hakan.full_name} 1. ders` })).toContainText('Deneme yoklaması · 8/A')
-  await expect(page.getByRole('button', { name: `${esra.full_name} 3. ders` })).toContainText('GÖZETMEN · Sayısal · 8/A')
+  await expect(page.getByRole('button', { name: `${esra.full_name} 3. ders` })).toContainText('GÖZETMEN · Sayısal (10:45–12:05) · 8/A')
   await expect(page.getByRole('button', { name: `${murat.full_name} 2. ders` })).toContainText('1 öğrenci')
   await expect(page.getByText(/Denemeyle çakışan 2 etütten/)).toBeVisible()
   await page.screenshot({ path: 'test-results/deneme-yoklama.png', fullPage: true })
@@ -92,11 +105,11 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
   await expect
     .poll(async () => (await hucreler()).map((h) => `${h.ders}|${h.tur}|${h.teacher_name}|${h.aciklama ?? h.konu}|${h.etut_ogrenciler.length}`).sort())
     .toEqual([
-      `1|etut|${hakan.full_name}|Deneme yoklaması (1–4. ders)|${ogr.length}`,
+      `1|etut|${hakan.full_name}|Deneme yoklaması (09:00–12:05)|${ogr.length}`,
       `2|etut|${murat.full_name}|Karma etüt|1`,
-      `2|mesgul|${hakan.full_name}|GÖZETMEN · Sözel|0`,
-      `3|mesgul|${esra.full_name}|GÖZETMEN · Sayısal|0`,
-      `4|mesgul|${esra.full_name}|GÖZETMEN · Sayısal|0`,
+      `2|mesgul|${hakan.full_name}|GÖZETMEN · Sözel (09:00–10:15)|0`,
+      `3|mesgul|${esra.full_name}|GÖZETMEN · Sayısal (10:45–12:05)|0`,
+      `4|mesgul|${esra.full_name}|GÖZETMEN · Sayısal (10:45–12:05)|0`,
       `5|etut|${esra.full_name}|Öğleden sonra|1`,
     ])
   await expect(page.getByRole('button', { name: 'Kaydet' })).toBeDisabled()

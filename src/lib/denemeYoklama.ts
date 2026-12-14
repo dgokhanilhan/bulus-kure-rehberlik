@@ -1,18 +1,22 @@
-// Cumartesi programında deneme (0121). Rehber bir Cumartesiye deneme ekler: giren sınıflar, oturumlar (ör. Sözel 1–2. ders,
-// Sayısal 3–4. ders) ve her oturumda salon (sınıf) başına gözetmen. Saf mantık; Program ekranı her çizimde çalıştırır:
+// Cumartesi programında deneme (0121, 0122). Rehber bir Cumartesiye deneme ekler: giren sınıflar, oturumlar (başlangıç saati
+// + süre; ör. Sözel 09:30 · 75 dk, Sayısal 11:15 · 80 dk) ve her oturumda salon (sınıf) başına gözetmen. Oturumun örtüştüğü
+// program dersleri meşgul sayılır. Saf mantık; Program ekranı her çizimde çalıştırır:
 //   * Denemedeki öğrenciler deneme saatlerinde meşgul: başka etütten çıkarılır (öğrencisi kalmayan hücre kalkar), etüt
 //     sınıfına yazılmaz.
-//   * 1. oturumun gözetmenine, oturumun ilk dersinde o sınıfın listesiyle sıradan bir etüt hücresi yazılır
+//   * 1. oturumun gözetmenine, oturumun örtüştüğü ilk derste o sınıfın listesiyle sıradan bir etüt hücresi yazılır
 //     ("Deneme yoklaması (…)"): yoklamayı o alır; Etütlerim, veli programı, PDF ve rapor olduğu gibi çalışır.
 //   * Gözetmenin diğer deneme saatleri "GÖZETMEN · <oturum>" meşgul hücresidir.
 import { DERSLER, type Hucre, type Saat } from './etut'
 import type { DigerHucre } from './etutSinifi'
 import { esMi } from './etutSinifi'
+import { PRESETS, addMin, toMin } from './gozetmen'
 
 export interface DenemeOturum {
   ad: string
-  bas: number
-  bit: number
+  /** Başlangıç "SS:DD" */
+  bas: string
+  /** Süre (dakika); bitiş = bas + sure */
+  sure: number
   /** class_id → gözetmen profil kimliği */
   gozetmen: Record<string, string>
 }
@@ -33,27 +37,39 @@ export const denemeHucresiMi = (h: { tur: string; konu?: string | null; aciklama
   (h.tur === 'etut' && (h.aciklama ?? '').startsWith(DN_YOKLAMA)) || (h.tur === 'mesgul' && (h.konu ?? '').startsWith(DN_GOZETMEN))
 export const denemeYoklamaMi = (h: { tur: string; aciklama?: string | null }) => h.tur === 'etut' && (h.aciklama ?? '').startsWith(DN_YOKLAMA)
 
-const aralik = (bas: number, bit: number) => (bas === bit ? `${bas}. ders` : `${bas}–${bit}. ders`)
-/** Deneme yoklaması hücresindeki ders aralığı ("Deneme yoklaması (1–4. ders)") */
-export function denemeAraligi(aciklama: string | null | undefined): { bas: number; bit: number } | null {
-  const m = /^Deneme yoklaması \((\d)(?:–(\d))?\. ders\)/.exec(aciklama ?? '')
-  if (!m) return null
-  const bas = Number(m[1])
-  return { bas, bit: m[2] ? Number(m[2]) : bas }
+export const oturumBitis = (o: Pick<DenemeOturum, 'bas' | 'sure'>) => addMin(o.bas, o.sure)
+export const oturumSaati = (o: Pick<DenemeOturum, 'bas' | 'sure'>) => `${o.bas}–${oturumBitis(o)}`
+/** Denemenin bütün saati: ilk oturumun başı – son oturumun sonu */
+export function denemeSaati(d: Pick<EtutDeneme, 'oturumlar'>): { bas: string; bit: string } | null {
+  if (!d.oturumlar.length) return null
+  const bas = Math.min(...d.oturumlar.map((o) => toMin(o.bas)))
+  const bit = Math.max(...d.oturumlar.map((o) => toMin(o.bas) + o.sure))
+  return { bas: addMin('00:00', bas), bit: addMin('00:00', bit) }
 }
-export const denemeDersleri = (d: Pick<EtutDeneme, 'oturumlar'>) => {
-  const s = new Set<number>()
-  for (const o of d.oturumlar) for (let i = o.bas; i <= o.bit; i++) s.add(i)
-  return s
+/** Deneme yoklaması hücresindeki saat aralığı ("Deneme yoklaması (09:30–12:35)") */
+export function denemeAraligi(aciklama: string | null | undefined): { bas: string; bit: string } | null {
+  const m = /^Deneme yoklaması \((\d{2}:\d{2})–(\d{2}:\d{2})\)/.exec(aciklama ?? '')
+  return m ? { bas: m[1]!, bit: m[2]! } : null
 }
+/** Oturumun örtüştüğü program dersleri (bir dakika bile örtüşse öğrenci o derse giremez) */
+export function oturumDersleri(o: Pick<DenemeOturum, 'bas' | 'sure'>, saatler: Saat[]): number[] {
+  const a = toMin(o.bas)
+  const b = a + o.sure
+  return DERSLER.filter((d) => {
+    const s = saatler[d - 1]
+    return !!s && toMin(s.bas) < b && a < toMin(s.bit)
+  })
+}
+export const denemeDersleri = (d: Pick<EtutDeneme, 'oturumlar'>, saatler: Saat[]) => new Set(d.oturumlar.flatMap((o) => oturumDersleri(o, saatler)))
 
-/** Hazır oturum düzenleri */
-export const DN_SABLON: Record<'lgs' | 'tek', Omit<DenemeOturum, 'gozetmen'>[]> = {
-  lgs: [
-    { ad: 'Sözel', bas: 1, bit: 2 },
-    { ad: 'Sayısal', bas: 3, bit: 4 },
-  ],
-  tek: [{ ad: 'Deneme', bas: 1, bit: 4 }],
+/** Hazır oturum düzenleri: Gözetmen Bul'daki okul düzeni (LGS: Sözel 75 dk + 30 dk ara + Sayısal 80 dk; TYT 165; AYT 180) */
+export type DnSablonAd = 'lgs' | 'tyt' | 'ayt'
+export const DN_SABLON_AD: Record<DnSablonAd, string> = { lgs: 'LGS · Sözel 75 + Sayısal 80 dk', tyt: 'TYT · 165 dk', ayt: 'AYT · 180 dk' }
+export function dnSablon(ad: DnSablonAd, bas?: string): Omit<DenemeOturum, 'gozetmen'>[] {
+  const p = PRESETS[ad === 'lgs' ? 'ortaokul' : ad]
+  const ilk = bas ?? p.oturumlar[0]!.starts
+  const fark = toMin(ilk) - toMin(p.oturumlar[0]!.starts)
+  return p.oturumlar.map((o) => ({ ad: o.name.replace(/^\d+\. Oturum · /, ''), bas: addMin(o.starts, fark), sure: o.minutes }))
 }
 
 const ad = (s: string) => s.trim().toLocaleLowerCase('tr')
@@ -66,6 +82,8 @@ export interface DnSinif {
 export interface DnGirdi {
   hucreler: Hucre[]
   denemeler: EtutDeneme[]
+  /** Programın ders saatleri: oturumun hangi derslerle çakıştığı buradan */
+  saatler: Saat[]
   sinif: (classId: string) => DnSinif | null
   ogretmen: (id: string) => { id: string; name: string } | null
 }
@@ -81,7 +99,7 @@ export interface DnSonuc {
 export function denemeUygula(g: DnGirdi): DnSonuc {
   const mesgulOgr = new Set<string>()
   for (const d of g.denemeler) {
-    const ds = denemeDersleri(d)
+    const ds = denemeDersleri(d, g.saatler)
     for (const cid of d.class_ids) for (const sid of g.sinif(cid)?.ogrenciler ?? []) for (const x of ds) mesgulOgr.add(`${x}|${sid}`)
   }
 
@@ -114,12 +132,17 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
   const es = temel.filter(esMi)
   const uyarilar: string[] = []
   const yeni: Hucre[] = []
+  // Deneme gözetmenliğinin kendi işaretleri: art arda iki oturuma giren öğretmen ortak derste bir kez yazılır (uyarı yok)
+  const dnIsaret = new Set<string>()
 
   for (const d of g.denemeler) {
-    const ds = [...denemeDersleri(d)]
-    const minD = Math.min(...ds)
-    const maxD = Math.max(...ds)
+    const ds = denemeSaati(d)
     d.oturumlar.forEach((o, oi) => {
+      const dersler = oturumDersleri(o, g.saatler)
+      if (!dersler.length) {
+        uyarilar.push(`${d.ad} · ${o.ad} (${oturumSaati(o)}) programın ders saatleriyle örtüşmüyor; ${oi === 0 ? 'yoklama listesi yazılamadı' : 'gözetmenlik yazılamadı'}.`)
+        return
+      }
       for (const cid of d.class_ids) {
         const s = g.sinif(cid)
         if (!s) continue
@@ -133,13 +156,14 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
           )
           continue
         }
-        for (let x = o.bas; x <= o.bit; x++) {
-          const yoklama = oi === 0 && x === o.bas
+        for (const x of dersler) {
+          const yoklama = oi === 0 && x === dersler[0]
+          if (dnIsaret.has(`${ad(t.name)}|${x}`)) continue
           if (dolu.get(ad(t.name))?.has(x)) {
             uyarilar.push(`${t.name} ${x}. derste başka bir işte; ${d.ad} · ${s.ad} gözetmenliği${yoklama ? ' ve yoklaması' : ''} yazılamadı.`)
             continue
           }
-          isaret(t.name, x)
+          dnIsaret.add(`${ad(t.name)}|${x}`)
           yeni.push(
             yoklama
               ? {
@@ -149,7 +173,7 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
                   tur: 'etut',
                   konu: kes(`Deneme · ${d.ad} · ${o.ad}`, 120),
                   salon: kes(s.ad, 40),
-                  aciklama: `${DN_YOKLAMA} (${aralik(minD, maxD)})`,
+                  aciklama: `${DN_YOKLAMA} (${ds!.bas}–${ds!.bit})`,
                   talep_id: null,
                   ogrenciler: s.ogrenciler,
                 }
@@ -160,7 +184,7 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
                   tur: 'mesgul',
                   konu: kes(`${DN_GOZETMEN} · ${s.ad}`, 120),
                   salon: null,
-                  aciklama: kes(`GÖZETMEN · ${o.ad}`, 200),
+                  aciklama: kes(`GÖZETMEN · ${o.ad} (${oturumSaati(o)})`, 200),
                   talep_id: null,
                   ogrenciler: [],
                 },
@@ -175,10 +199,6 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
 
 /** Gözetmen seçimi: öğretmenin bu derslerde dolu olduğu saatler ve nedeni (bu deneme ve etüt sınıfı hariç) */
 export function gozetmenDoluluk(hucreler: Hucre[], diger: DigerHucre[], saatler: Saat[], haricDeneme: (h: Hucre) => boolean) {
-  const toMin = (t: string) => {
-    const [a, b] = t.split(':').map(Number)
-    return (a ?? 0) * 60 + (b ?? 0)
-  }
   const dolu = new Map<string, Map<number, string>>()
   const isaret = (n: string, d: number, neden: string) => {
     if (!dolu.has(ad(n))) dolu.set(ad(n), new Map())
@@ -207,16 +227,11 @@ export function hucreImza(hucreler: Hucre[]): string {
     .join(';')
 }
 
-/** Görünen saat: deneme yoklaması hücresi tek derste durur ama denemenin bütün saatlerini kapsar ("09:00–12:10"). */
+/** Görünen saat: deneme yoklaması hücresi bir derste durur ama denemenin gerçek saatini gösterir ("09:30–12:35"). */
 export function hucreSaati(saatler: { bas: string; bit: string }[], h: { ders: number; aciklama?: string | null }): { bas: string; bit: string } | null {
-  const sa = saatler[h.ders - 1]
-  if (!sa) return null
-  const r = denemeAraligi(h.aciklama)
-  const son = r ? saatler[r.bit - 1] : null
-  return son ? { bas: sa.bas, bit: son.bit } : sa
+  return denemeAraligi(h.aciklama) ?? saatler[h.ders - 1] ?? null
 }
-/** "3. ders" ya da deneme için "1–4. ders" */
+/** "3. ders" ya da deneme için "Deneme" */
 export function dersEtiketi(h: { ders: number; aciklama?: string | null }) {
-  const r = denemeAraligi(h.aciklama)
-  return r && r.bit > r.bas ? `${r.bas}–${r.bit}. ders` : `${h.ders}. ders`
+  return denemeAraligi(h.aciklama) ? 'Deneme' : `${h.ders}. ders`
 }

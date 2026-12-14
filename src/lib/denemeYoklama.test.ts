@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Hucre } from './etut'
-import { denemeAraligi, denemeHucresiMi, denemeUygula, gozetmenDoluluk, hucreImza, type EtutDeneme, hucreSaati, dersEtiketi } from './denemeYoklama'
+import { denemeAraligi, denemeHucresiMi, denemeUygula, dnSablon, gozetmenDoluluk, hucreImza, oturumDersleri, type EtutDeneme, hucreSaati, dersEtiketi } from './denemeYoklama'
 import { etutTuru } from './etutRapor'
 import { ES_OTOMATIK, ES_VARSAYILAN, etutSinifiPlani } from './etutSinifi'
 
@@ -25,7 +25,8 @@ const h = (ders: number, teacher_name: string, ogrenciler: string[], extra: Part
 })
 const SINIF: Record<string, { ad: string; ogrenciler: string[] }> = { c8a: { ad: '8/A', ogrenciler: ['a1', 'a2'] }, c8b: { ad: '8/B', ogrenciler: ['b1'] } }
 const OGR: Record<string, string> = { oz: 'Öğretmen A', go: 'Öğretmen B', do: 'Öğretmen C', se: 'Öğretmen D', ze: 'Öğretmen E' }
-const lgs = (gozetmen: [Record<string, string>, Record<string, string>]): EtutDeneme => ({
+// 09:00 başlayan LGS: Sözel 09:00–10:15 (1–2. ders), 30 dk ara, Sayısal 10:45–12:05 (3–4. ders); 5. ders boş
+const lgs = (gozetmen: [Record<string, string>, Record<string, string>], bas = '09:00'): EtutDeneme => ({
   id: 'd1',
   tarih: '2026-12-19',
   kademe: 'ortaokul',
@@ -33,29 +34,29 @@ const lgs = (gozetmen: [Record<string, string>, Record<string, string>]): EtutDe
   takvim_id: null,
   class_ids: ['c8a', 'c8b'],
   oturumlar: [
-    { ad: 'Sözel', bas: 1, bit: 2, gozetmen: gozetmen[0] },
-    { ad: 'Sayısal', bas: 3, bit: 4, gozetmen: gozetmen[1] },
+    { ...dnSablon('lgs', bas)[0]!, gozetmen: gozetmen[0] },
+    { ...dnSablon('lgs', bas)[1]!, gozetmen: gozetmen[1] },
   ],
 })
 const uygula = (hucreler: Hucre[], d: EtutDeneme[]) =>
-  denemeUygula({ hucreler, denemeler: d, sinif: (id) => SINIF[id] ?? null, ogretmen: (id) => (OGR[id] ? { id, name: OGR[id]! } : null) })
+  denemeUygula({ hucreler, denemeler: d, saatler, sinif: (id) => SINIF[id] ?? null, ogretmen: (id) => (OGR[id] ? { id, name: OGR[id]! } : null) })
 
 describe('Cumartesi programında deneme', () => {
   it('1. oturumun gözetmenine yoklama hücresi, diğer saatlere GÖZETMEN meşguliyeti', () => {
     const r = uygula([], [lgs([{ c8a: 'oz', c8b: 'go' }, { c8a: 'do', c8b: 'se' }])])
     const yk = r.hucreler.filter((x) => x.tur === 'etut')
     expect(yk.map((x) => [x.ders, x.teacher_name, x.salon, x.ogrenciler.join(), x.aciklama, x.konu])).toEqual([
-      [1, 'Öğretmen A', '8/A', 'a1,a2', 'Deneme yoklaması (1–4. ders)', 'Deneme · TÖDER 1 - LGS · Sözel'],
-      [1, 'Öğretmen B', '8/B', 'b1', 'Deneme yoklaması (1–4. ders)', 'Deneme · TÖDER 1 - LGS · Sözel'],
+      [1, 'Öğretmen A', '8/A', 'a1,a2', 'Deneme yoklaması (09:00–12:05)', 'Deneme · TÖDER 1 - LGS · Sözel'],
+      [1, 'Öğretmen B', '8/B', 'b1', 'Deneme yoklaması (09:00–12:05)', 'Deneme · TÖDER 1 - LGS · Sözel'],
     ])
     const ms = r.hucreler.filter((x) => x.tur === 'mesgul').map((x) => `${x.ders}|${x.teacher_name}|${x.aciklama}|${x.konu}`)
     expect(ms).toEqual([
-      '2|Öğretmen A|GÖZETMEN · Sözel|Deneme gözetmeni · 8/A',
-      '2|Öğretmen B|GÖZETMEN · Sözel|Deneme gözetmeni · 8/B',
-      '3|Öğretmen C|GÖZETMEN · Sayısal|Deneme gözetmeni · 8/A',
-      '4|Öğretmen C|GÖZETMEN · Sayısal|Deneme gözetmeni · 8/A',
-      '3|Öğretmen D|GÖZETMEN · Sayısal|Deneme gözetmeni · 8/B',
-      '4|Öğretmen D|GÖZETMEN · Sayısal|Deneme gözetmeni · 8/B',
+      '2|Öğretmen A|GÖZETMEN · Sözel (09:00–10:15)|Deneme gözetmeni · 8/A',
+      '2|Öğretmen B|GÖZETMEN · Sözel (09:00–10:15)|Deneme gözetmeni · 8/B',
+      '3|Öğretmen C|GÖZETMEN · Sayısal (10:45–12:05)|Deneme gözetmeni · 8/A',
+      '4|Öğretmen C|GÖZETMEN · Sayısal (10:45–12:05)|Deneme gözetmeni · 8/A',
+      '3|Öğretmen D|GÖZETMEN · Sayısal (10:45–12:05)|Deneme gözetmeni · 8/B',
+      '4|Öğretmen D|GÖZETMEN · Sayısal (10:45–12:05)|Deneme gözetmeni · 8/B',
     ])
     expect(r.hucreler.every(denemeHucresiMi)).toBe(true)
     expect(r.uyarilar).toEqual([])
@@ -110,9 +111,29 @@ describe('Cumartesi programında deneme', () => {
     expect(es.hucreler.filter((x) => x.aciklama === ES_OTOMATIK).every((x) => !x.ogrenciler.includes('a1'))).toBe(true)
   })
 
-  it('ders aralığı açıklamadan okunur; doluluk ve imza', () => {
-    expect(denemeAraligi('Deneme yoklaması (1–4. ders)')).toEqual({ bas: 1, bit: 4 })
-    expect(denemeAraligi('Deneme yoklaması (2. ders)')).toEqual({ bas: 2, bit: 2 })
+  it('okulun LGS düzeni (09:30): Sözel 75 dk, Sayısal 80 dk; ortak derste aynı gözetmen bir kez, uyarısız', () => {
+    const o = dnSablon('lgs')
+    expect(o.map((x) => `${x.ad} ${x.bas} ${x.sure}`)).toEqual(['Sözel 09:30 75', 'Sayısal 11:15 80'])
+    expect(oturumDersleri(o[0]!, saatler)).toEqual([1, 2, 3])
+    expect(oturumDersleri(o[1]!, saatler)).toEqual([3, 4, 5])
+    expect(dnSablon('tyt', '10:00').map((x) => `${x.ad} ${x.bas} ${x.sure}`)).toEqual(['TYT 10:00 165'])
+    expect(dnSablon('ayt').map((x) => `${x.ad} ${x.bas} ${x.sure}`)).toEqual(['AYT 10:00 180'])
+    const r = uygula([], [lgs([{ c8a: 'oz' }, { c8a: 'oz' }], '09:30')])
+    expect(r.uyarilar.filter((u) => u.includes('Öğretmen A'))).toEqual([])
+    expect(r.hucreler.filter((x) => x.teacher_name === 'Öğretmen A').map((x) => `${x.ders}|${x.aciklama}`)).toEqual([
+      '1|Deneme yoklaması (09:30–12:35)',
+      '2|GÖZETMEN · Sözel (09:30–10:45)',
+      '3|GÖZETMEN · Sözel (09:30–10:45)',
+      '4|GÖZETMEN · Sayısal (11:15–12:35)',
+      '5|GÖZETMEN · Sayısal (11:15–12:35)',
+    ])
+    // Programın saatleriyle örtüşmeyen oturum uyarı verir
+    const gec = uygula([], [{ ...lgs([{ c8a: 'oz' }, {}]), oturumlar: [{ ad: 'Akşam', bas: '17:00', sure: 60, gozetmen: { c8a: 'oz' } }] }])
+    expect(gec.uyarilar[0]).toContain('ders saatleriyle örtüşmüyor')
+  })
+
+  it('saat aralığı açıklamadan okunur; doluluk ve imza', () => {
+    expect(denemeAraligi('Deneme yoklaması (09:30–12:35)')).toEqual({ bas: '09:30', bit: '12:35' })
     expect(denemeAraligi('Etüt sınıfı (otomatik)')).toBeNull()
     const r = uygula([h(3, 'Öğretmen D', ['x'])], [lgs([{ c8a: 'oz' }, {}])])
     const dolu = gozetmenDoluluk(r.hucreler, [{ saat: { bas: '09:30', bit: '10:10' }, teacher_id: null, teacher_name: 'Öğretmen B', tur: 'etut', konu: 'K', aciklama: null, ogrenciSayisi: 3 }], saatler, denemeHucresiMi)
@@ -132,14 +153,14 @@ describe('deneme görünümü', () => {
     { bas: '12:20', bit: '13:00' },
   ]
   it('deneme yoklaması bütün aralığı gösterir, normal etüt tek ders', () => {
-    expect(hucreSaati(saatler, { ders: 1, aciklama: 'Deneme yoklaması (1–4. ders)' })).toEqual({ bas: '09:00', bit: '12:10' })
-    expect(dersEtiketi({ ders: 1, aciklama: 'Deneme yoklaması (1–4. ders)' })).toBe('1–4. ders')
+    expect(hucreSaati(saatler, { ders: 1, aciklama: 'Deneme yoklaması (09:30–12:35)' })).toEqual({ bas: '09:30', bit: '12:35' })
+    expect(dersEtiketi({ ders: 1, aciklama: 'Deneme yoklaması (09:30–12:35)' })).toBe('Deneme')
     expect(hucreSaati(saatler, { ders: 3, aciklama: null })).toEqual({ bas: '10:40', bit: '11:20' })
     expect(dersEtiketi({ ders: 3 })).toBe('3. ders')
     expect(hucreSaati(saatler, { ders: 6 })).toBeNull()
   })
   it('raporda deneme ayrı tür', () => {
-    expect(etutTuru({ konu: 'Deneme · TÖDER 1 · Sözel', aciklama: 'Deneme yoklaması (1–4. ders)', talep_id: null }, 11)).toBe('deneme')
+    expect(etutTuru({ konu: 'Deneme · TÖDER 1 · Sözel', aciklama: 'Deneme yoklaması (09:30–12:35)', talep_id: null }, 11)).toBe('deneme')
     expect(etutTuru({ konu: 'Etüt sınıfı', aciklama: 'Etüt sınıfı (11-A)', talep_id: null }, 11)).toBe('sinif')
   })
 })

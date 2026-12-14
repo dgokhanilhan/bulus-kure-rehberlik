@@ -79,8 +79,8 @@ import { EsAyarModal, EsSaatModal } from './EtutSinifi'
 import { esAcik, esMi, esOgretmenSec, etutSinifiPlani, type DigerHucre } from '@/lib/etutSinifi'
 import { BosSaatOnerileri } from './EtutOneri'
 import { DenemeModal } from './EtutDeneme'
-import { DN_SABLON, dersEtiketi, hucreSaati, denemeDersleri, denemeHucresiMi, denemeUygula, denemeYoklamaMi, gozetmenDoluluk, hucreImza, type EtutDeneme } from '@/lib/denemeYoklama'
-import { etutDenemeKaydet, etutDenemeSil, useEtutDenemeleri, useEtutDenemeTakvimBaglari } from '@/lib/etutData'
+import { dnSablon, oturumDersleri, oturumSaati, dersEtiketi, hucreSaati, denemeDersleri, denemeHucresiMi, denemeUygula, denemeYoklamaMi, gozetmenDoluluk, hucreImza, type EtutDeneme } from '@/lib/denemeYoklama'
+import { etutDenemeKaydet, etutDenemeSil, useEtutDenemeleri, useEtutDenemeTakvimBaglari, useGozetmenBulOturumlari } from '@/lib/etutData'
 import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
 
@@ -194,6 +194,7 @@ function PlanView() {
   // Deneme (0121): bu Cumartesinin denemeleri, takvim (öneri ve tarih değişikliği), sınıflar
   const denemeQ = useEtutDenemeleri(tarih, kademe)
   const takvimBagQ = useEtutDenemeTakvimBaglari(kademe)
+  const gozetmenBulQ = useGozetmenBulOturumlari(tarih, kademe)
   const classesQ = useClasses()
   const takvimQ = useCalendar(addDays(tarih, -180), addDays(tarih, 180))
   const [dnAc, setDnAc] = useState<(Omit<EtutDeneme, 'id'> & { id?: string }) | 'yeni' | null>(null)
@@ -278,6 +279,7 @@ function PlanView() {
     denemeUygula({
       hucreler,
       denemeler: liste,
+      saatler: draft.saatler,
       sinif: (id) => (sinifAdi.has(id) ? { ad: sinifAdi.get(id)!, ogrenciler: sinifOgr.get(id) ?? [] } : null),
       ogretmen: (id) => teachers.find((t) => t.id === id) ?? null,
     })
@@ -321,7 +323,8 @@ function PlanView() {
         return !ev || ev.starts_on > tarih || ev.ends_on < tarih ? [{ d, ev: ev ?? null }] : []
       })
     : []
-  const sablon = () => (kademe === 'ortaokul' ? DN_SABLON.lgs : DN_SABLON.tek).map((o) => ({ ...o, gozetmen: {} }))
+  // Varsayılan oturumlar: Gözetmen Bul'da o gün sınav varsa onun saatleri, yoksa okulun düzeni (LGS / TYT)
+  const sablon = () => (gozetmenBulQ.data?.oturumlar ?? dnSablon(kademe === 'ortaokul' ? 'lgs' : 'tyt')).map((o) => ({ ...o, gozetmen: {} }))
   const dnSinifAd = (d: { class_ids: string[] }) => d.class_ids.map((id) => sinifAdi.get(id) ?? '?').join(', ')
   const kirli = dirty || esDegisti
   const kademeAdlari = teachers.filter((t) => kademeOgr.data?.[kademe].has(t.id)).map((t) => t.name)
@@ -645,7 +648,6 @@ function PlanView() {
             </thead>
             <tbody>
               {denemeler.map((dm) => {
-                const kapsanan = new Set(dm.oturumlar.flatMap((o) => DERSLER.filter((x) => x > o.bas && x <= o.bit)))
                 return (
                   <tr key={dm.id} className="et-dn-satir" data-testid="deneme-satir">
                     <td>
@@ -654,29 +656,27 @@ function PlanView() {
                         {dm.ad} · {dnSinifAd(dm)}
                       </span>
                     </td>
-                    {DERSLER.map((x) => {
-                      if (kapsanan.has(x)) return null
-                      const o = dm.oturumlar.find((y) => y.bas === x)
-                      if (!o)
-                        return (
-                          <td key={x}>
-                            <span className="et-cell dn-ozet bos m">{denemeDersleri(dm).has(x) ? '' : 'Deneme yok'}</span>
-                          </td>
-                        )
-                      return (
-                        <td key={x} colSpan={o.bit - o.bas + 1}>
-                          <button className="et-cell dn-ozet" aria-label={`Deneme ${dm.ad} ${o.ad}`} onClick={() => setDnAc(dm)}>
-                            <b>
-                              {o.ad} · {draft.saatler[o.bas - 1]?.bas}–{draft.saatler[o.bit - 1]?.bit}
-                            </b>
-                            <span className="m">
-                              {dm.class_ids.map((c) => `${sinifAdi.get(c) ?? '?'} → ${teachers.find((t) => t.id === o.gozetmen[c])?.name ?? 'gözetmen seçilmedi'}`).join(' · ')}
-                              {o === dm.oturumlar[0] ? ' · yoklamayı bu oturum alır' : ''}
-                            </span>
-                          </button>
-                        </td>
-                      )
-                    })}
+                    <td colSpan={DERSLER.length}>
+                      <div className="dn-oturumlar">
+                        {dm.oturumlar.map((o, oi) => {
+                          const ds = oturumDersleri(o, draft.saatler)
+                          return (
+                            <button key={oi} className="et-cell dn-ozet" aria-label={`Deneme ${dm.ad} ${o.ad}`} onClick={() => setDnAc(dm)}>
+                              <b>
+                                {o.ad} · {oturumSaati(o)} <span className="m">({o.sure} dk)</span>
+                              </b>
+                              <span className="m">
+                                {dm.class_ids.map((c) => `${sinifAdi.get(c) ?? '?'} → ${teachers.find((t) => t.id === o.gozetmen[c])?.name ?? 'gözetmen seçilmedi'}`).join(' · ')}
+                              </span>
+                              <span className="m">
+                                {ds.length ? `${ds[0]}${ds.length > 1 ? `–${ds.at(-1)}` : ''}. ders meşgul` : 'Ders saatleri dışında'}
+                                {oi === 0 ? ' · yoklamayı bu oturum alır' : ''}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </td>
                   </tr>
                 )
               })}
@@ -714,7 +714,7 @@ function PlanView() {
                     const es = !!h && esMi(h)
                     const dh = !!h && denemeHucresiMi(h)
                     // Deneme hücresi programın türettiği hücredir: tıklayınca denemenin penceresi açılır
-                    const dnSahibi = dh ? (denemeler.find((x) => denemeDersleri(x).has(d)) ?? null) : null
+                    const dnSahibi = dh ? (denemeler.find((x) => denemeDersleri(x, draft.saatler).has(d)) ?? null) : null
                     return (
                       <td key={d}>
                         <button
@@ -888,6 +888,7 @@ function PlanView() {
           tarihTR={trDW(tarih)}
           saatler={draft.saatler}
           deneme={dnAc === 'yeni' ? null : dnAc}
+          gozetmenBul={gozetmenBulQ.data ?? null}
           siniflar={kademeSiniflar}
           teachers={teachers}
           dolu={(aday) => {

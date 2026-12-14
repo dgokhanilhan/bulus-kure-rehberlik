@@ -415,3 +415,27 @@ export async function etutDenemeSil(id: string) {
   const { error } = await supabase.from('etut_denemeler').delete().eq('id', id)
   if (error) throw new Error(error.message)
 }
+/** Gözetmen Bul'da (0048) o gün kademenin sınavı varsa oturum saatleri: deneme penceresinin varsayılanı. Modül kapalıysa null. */
+export function useGozetmenBulOturumlari(tarih: string, kademe: Kademe) {
+  return useQuery({
+    queryKey: ['etut', 'gozetmen-bul', tarih, kademe],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('gozetmen_sinavlar')
+        .select('title, exam_type, gozetmen_oturumlar(name, starts, ends, sort)')
+        .eq('exam_date', tarih)
+        .in('exam_type', kademe === 'ortaokul' ? ['ortaokul'] : ['tyt', 'ayt'])
+        .limit(1)
+      if (error || !data?.length) return null
+      const s = data[0] as { title: string; gozetmen_oturumlar: { name: string; starts: string; ends: string; sort: number }[] }
+      const dk = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+      const oturumlar = [...s.gozetmen_oturumlar]
+        .sort((a, b) => a.sort - b.sort || a.starts.localeCompare(b.starts))
+        .slice(0, 4)
+        .map((o) => ({ ad: (o.name.replace(/^\d+\.\s*Oturum\s*·\s*/i, '').trim() || o.name).slice(0, 30), bas: o.starts.slice(0, 5), sure: dk(o.ends) - dk(o.starts) }))
+        .filter((o) => o.sure >= 10 && o.sure <= 300)
+      return oturumlar.length ? { ad: s.title, oturumlar } : null
+    },
+  })
+}

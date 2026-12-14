@@ -1,10 +1,13 @@
-// Cumartesi programında deneme (0121): ekle / düzenle penceresi. Giren sınıflar, oturumlar (ders aralığı) ve her oturumda
+// Cumartesi programında deneme (0121, 0122): ekle / düzenle penceresi. Giren sınıflar, oturumlar (başlangıç saati + süre) ve her oturumda
 // salon (sınıf) başına gözetmen. 1. oturumun gözetmeni yoklamayı alır. Hesap: src/lib/denemeYoklama.ts.
 import { useState } from 'react'
 import { Modal } from '@/components/Modal'
 import { Icon } from '@/components/Icon'
-import { DERSLER, KADEME_TR, type Kademe, type Saat } from '@/lib/etut'
-import { DN_SABLON, type DenemeOturum, type EtutDeneme } from '@/lib/denemeYoklama'
+import { KADEME_TR, type Kademe, type Saat } from '@/lib/etut'
+import { DN_SABLON_AD, dnSablon, oturumBitis, oturumDersleri, type DenemeOturum, type DnSablonAd, type EtutDeneme } from '@/lib/denemeYoklama'
+import { addMin, toMin } from '@/lib/gozetmen'
+
+const dersYaz = (l: number[]) => (!l.length ? 'programın ders saatleri dışında' : l.length === 1 ? `${l[0]}. ders` : `${l[0]}–${l.at(-1)}. ders`)
 
 const kucuk = (s: string) => s.trim().toLocaleLowerCase('tr')
 
@@ -20,6 +23,8 @@ export function DenemeModal(p: {
   tarihTR: string
   saatler: Saat[]
   deneme: (Omit<EtutDeneme, 'id'> & { id?: string }) | null
+  /** Gözetmen Bul'da aynı gün sınav varsa onun oturum saatleri */
+  gozetmenBul?: { ad: string; oturumlar: Omit<DenemeOturum, 'gozetmen'>[] } | null
   siniflar: DnSinifSecenek[]
   teachers: { id: string; name: string }[]
   /** Aday denemeye göre: öğretmen adı (küçük) → ders → dolu nedeni (bu denemenin gözetmenliği ve etüt sınıfı hariç) */
@@ -36,27 +41,36 @@ export function DenemeModal(p: {
         ad: '',
         takvim_id: null,
         class_ids: [],
-        oturumlar: (p.kademe === 'ortaokul' ? DN_SABLON.lgs : DN_SABLON.tek).map((o) => ({ ...o, gozetmen: {} })),
+        oturumlar: (p.gozetmenBul?.oturumlar ?? dnSablon(p.kademe === 'ortaokul' ? 'lgs' : 'tyt')).map((o) => ({ ...o, gozetmen: {} })),
       },
   )
   const [busy, setBusy] = useState(false)
   const [silOnay, setSilOnay] = useState(false)
   const setOt = (i: number, f: (o: DenemeOturum) => DenemeOturum) => setD((x) => ({ ...x, oturumlar: x.oturumlar.map((o, j) => (j === i ? f(o) : o)) }))
+  // Başlangıç değişince sonraki oturumlar da aynı kadar kayar (aradaki mola korunur)
+  const basDegis = (i: number, bas: string) =>
+    setD((x) => {
+      const fark = toMin(bas) - toMin(x.oturumlar[i]!.bas)
+      return { ...x, oturumlar: x.oturumlar.map((o, j) => (j === i ? { ...o, bas } : j > i ? { ...o, bas: addMin(o.bas, fark) } : o)) }
+    })
+  const sablon = (ad: DnSablonAd) =>
+    setD((x) => ({ ...x, oturumlar: dnSablon(ad, x.oturumlar[0]?.bas).map((o, i) => ({ ...o, gozetmen: x.oturumlar[i]?.gozetmen ?? x.oturumlar[0]?.gozetmen ?? {} })) }))
   const dolu = p.dolu(d)
   const sinifAd = new Map(p.siniflar.map((s) => [s.id, s.ad]))
   const secili = d.class_ids.filter((id) => sinifAd.has(id))
-  const saat = (a: number, b: number) => `${p.saatler[a - 1]?.bas ?? ''}–${p.saatler[b - 1]?.bit ?? ''}`
-  // Oturumlar üst üste binmesin; sırayla
-  const cakisan = d.oturumlar.some((o, i) => d.oturumlar.some((x, j) => j !== i && o.bas <= x.bit && x.bas <= o.bit))
+  // Oturumlar üst üste binmesin
+  const cakisan = d.oturumlar.some((o, i) => d.oturumlar.some((x, j) => j !== i && toMin(o.bas) < toMin(x.bas) + x.sure && toMin(x.bas) < toMin(o.bas) + o.sure))
   const hata = !d.ad.trim()
     ? 'Denemenin adını yaz.'
     : !secili.length
       ? 'En az bir sınıf seç.'
       : d.oturumlar.some((o) => !o.ad.trim())
         ? 'Her oturumun adı olmalı.'
-        : cakisan
-          ? 'Oturumların ders saatleri üst üste binmesin.'
-          : null
+        : d.oturumlar.some((o) => !/^\d{2}:\d{2}$/.test(o.bas) || !(o.sure >= 10 && o.sure <= 300))
+          ? 'Her oturumun başlangıç saati ve süresi (10–300 dk) olmalı.'
+          : cakisan
+            ? 'Oturumların saatleri üst üste binmesin.'
+            : null
   // Aynı oturumda bir öğretmen iki salona yazılmasın
   const ikiSalon = (i: number, tid: string) => Object.values(d.oturumlar[i]!.gozetmen).filter((x) => x === tid).length > 1
 
@@ -140,42 +154,48 @@ export function DenemeModal(p: {
         </div>
 
         <div className="dn-bas">
-          <p className="es-bas">Oturumlar ve ders saatleri</p>
+          <p className="es-bas">Oturumlar</p>
           <span className="m">Hazır:</span>
-          <button type="button" className="btn sm" onClick={() => setD((x) => ({ ...x, oturumlar: DN_SABLON.lgs.map((o, i) => ({ ...o, gozetmen: x.oturumlar[i]?.gozetmen ?? {} })) }))}>
-            LGS (Sözel + Sayısal)
-          </button>
-          <button type="button" className="btn sm" onClick={() => setD((x) => ({ ...x, oturumlar: DN_SABLON.tek.map((o) => ({ ...o, gozetmen: x.oturumlar[0]?.gozetmen ?? {} })) }))}>
-            Tek oturum
-          </button>
+          {(p.kademe === 'ortaokul' ? (['lgs'] as DnSablonAd[]) : (['tyt', 'ayt'] as DnSablonAd[])).map((k) => (
+            <button key={k} type="button" className="btn sm" onClick={() => sablon(k)}>
+              {DN_SABLON_AD[k]}
+            </button>
+          ))}
         </div>
+        {p.gozetmenBul && <p className="m dn-not">Saatler Gözetmen Bul'daki "{p.gozetmenBul.ad}" sınavından geldi.</p>}
         {d.oturumlar.map((o, i) => (
           <div key={i} className="dn-ot" data-testid={`deneme-oturum-${i + 1}`}>
             <div className="dn-ot-bas">
               <b>{i + 1}. oturum</b>
               <input value={o.ad} maxLength={30} aria-label={`${i + 1}. oturum adı`} onChange={(e) => setOt(i, (x) => ({ ...x, ad: e.target.value }))} />
-              <select aria-label={`${i + 1}. oturum ilk ders`} value={o.bas} onChange={(e) => setOt(i, (x) => ({ ...x, bas: +e.target.value, bit: Math.max(x.bit, +e.target.value) }))}>
-                {DERSLER.map((x) => (
-                  <option key={x} value={x}>
-                    {x}. ders
-                  </option>
-                ))}
-              </select>
-              <span className="m">–</span>
-              <select aria-label={`${i + 1}. oturum son ders`} value={o.bit} onChange={(e) => setOt(i, (x) => ({ ...x, bit: +e.target.value, bas: Math.min(x.bas, +e.target.value) }))}>
-                {DERSLER.map((x) => (
-                  <option key={x} value={x}>
-                    {x}. ders
-                  </option>
-                ))}
-              </select>
-              <span className="m">{saat(o.bas, o.bit)}</span>
+              <label className="dn-saat">
+                Başlangıç
+                <input type="time" aria-label={`${i + 1}. oturum başlangıç`} value={o.bas} onChange={(e) => e.target.value && basDegis(i, e.target.value)} />
+              </label>
+              <label className="dn-saat">
+                Süre
+                <input
+                  type="number"
+                  min={10}
+                  max={300}
+                  step={5}
+                  className="dn-sure"
+                  aria-label={`${i + 1}. oturum süresi (dakika)`}
+                  value={o.sure}
+                  onChange={(e) => setOt(i, (x) => ({ ...x, sure: Math.round(+e.target.value || 0) }))}
+                />
+                dk
+              </label>
+              <span className="dn-bitis" data-testid={`deneme-bitis-${i + 1}`}>
+                Bitiş <b>{oturumBitis(o)}</b>
+              </span>
               {d.oturumlar.length > 1 && (
                 <button type="button" className="btn sm" aria-label={`${i + 1}. oturumu kaldır`} onClick={() => setD((x) => ({ ...x, oturumlar: x.oturumlar.filter((_, j) => j !== i) }))}>
                   <Icon name="x" size={13} />
                 </button>
               )}
             </div>
+            <small className="m">Programda {dersYaz(oturumDersleri(o, p.saatler))} ile çakışır; denemedeki öğrenciler bu derslerde etüde yazılmaz.</small>
             {secili.length > 0 && (
               <div className="dn-gz">
                 <span className="m">Salon</span>
@@ -186,7 +206,7 @@ export function DenemeModal(p: {
                     <GozetmenSec
                       key={cid}
                       sinif={sinifAd.get(cid) ?? ''}
-                      oturum={o}
+                      dersler={oturumDersleri(o, p.saatler)}
                       oturumNo={i + 1}
                       value={tid}
                       teachers={p.teachers}
@@ -206,8 +226,9 @@ export function DenemeModal(p: {
             className="btn sm"
             onClick={() =>
               setD((x) => {
-                const son = Math.min(5, (x.oturumlar.at(-1)?.bit ?? 0) + 1)
-                return { ...x, oturumlar: [...x.oturumlar, { ad: `${x.oturumlar.length + 1}. oturum`, bas: son, bit: son, gozetmen: {} }] }
+                const son = x.oturumlar.at(-1)
+                const bas = son ? addMin(oturumBitis(son), 30) : '09:30'
+                return { ...x, oturumlar: [...x.oturumlar, { ad: `${x.oturumlar.length + 1}. oturum`, bas, sure: 60, gozetmen: {} }] }
               })
             }
           >
@@ -226,7 +247,7 @@ export function DenemeModal(p: {
 
 function GozetmenSec(p: {
   sinif: string
-  oturum: DenemeOturum
+  dersler: number[]
   oturumNo: number
   value: string
   teachers: { id: string; name: string }[]
@@ -236,7 +257,7 @@ function GozetmenSec(p: {
 }) {
   const neden = (name: string) => {
     const m = p.dolu.get(kucuk(name))
-    for (let x = p.oturum.bas; x <= p.oturum.bit; x++) if (m?.has(x)) return `${x}. ders: ${m.get(x)}`
+    for (const x of p.dersler) if (m?.has(x)) return `${x}. ders: ${m.get(x)}`
     return null
   }
   const liste = p.teachers.map((t) => ({ ...t, neden: neden(t.name) })).sort((a, b) => Number(!!a.neden) - Number(!!b.neden) || a.name.localeCompare(b.name, 'tr'))
