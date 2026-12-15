@@ -23,7 +23,7 @@ export const TUR_ACIKLAMA: Record<EtutTuru, string> = {
   talep: 'Veli, öğrenci ya da öğretmen talebi',
   konu: 'Öğretmenin konu tekrarı ve soru çözümü',
   sinif: 'Boş saati olan öğrenciler, gözetimli ders çalışma',
-  deneme: 'Cumartesi denemesi; yoklamayı 1. oturumun gözetmeni alır',
+  deneme: 'Cumartesi denemesi; yoklamayı gözetmenler alır',
 }
 export const TUR_SIRA: EtutTuru[] = ['akilli', 'grup', 'eksik', 'birebir', 'talep', 'konu', 'sinif', 'deneme']
 

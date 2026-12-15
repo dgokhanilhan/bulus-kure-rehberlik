@@ -581,7 +581,7 @@ function PlanView() {
                 Takvimde bu Cumartesi deneme var: {e.title} ({dnSinifAd({ class_ids: evSiniflar(e) })})
               </b>
               <span className="m">
-                Programa eklersen öğrenciler deneme saatlerinde meşgul sayılır, yoklama listesi 1. oturumun gözetmenine gider.
+                Programa eklersen öğrenciler deneme saatlerinde meşgul sayılır, yoklamayı her oturumun gözetmeni alabilir.
                 {(() => {
                   const baska = (takvimBagQ.data ?? []).find((b) => b.takvim_id === e.id && b.tarih !== tarih)
                   return baska ? ` Şu an ${trDW(baska.tarih)} programında ekli.` : ''
@@ -670,7 +670,7 @@ function PlanView() {
                               </span>
                               <span className="m">
                                 {ds.length ? `${ds[0]}${ds.length > 1 ? `–${ds.at(-1)}` : ''}. ders meşgul` : 'Ders saatleri dışında'}
-                                {oi === 0 ? ' · yoklamayı bu oturum alır' : ''}
+                                {' · yoklamayı gözetmen alır'}
                               </span>
                             </button>
                           )
@@ -715,15 +715,26 @@ function PlanView() {
                     const dh = !!h && denemeHucresiMi(h)
                     // Deneme hücresi programın türettiği hücredir: tıklayınca denemenin penceresi açılır
                     const dnSahibi = dh ? (denemeler.find((x) => denemeDersleri(x, draft.saatler).has(d)) ?? null) : null
+                    // Deneme yoklaması tek gözetmen kutusu gibi görünür: oturum + sınıf + yoklama listesi (yoklamayı sınıfın bütün gözetmenleri alır)
+                    const yk = !!h && denemeYoklamaMi(h)
+                    const ykOturum = yk ? (dnSahibi?.oturumlar.find((o) => oturumDersleri(o, draft.saatler).includes(d)) ?? null) : null
                     return (
                       <td key={d}>
                         <button
-                          className={`et-cell ${h ? (h.tur === 'mesgul' ? `busy ${mesgulRenk(h.aciklama) ?? ''}${dh ? ' dn' : ''}` : es ? 'etut es' : dh ? 'etut dn' : 'etut') : ''}`}
+                          className={`et-cell ${h ? (h.tur === 'mesgul' ? `busy ${mesgulRenk(h.aciklama) ?? ''}${dh ? ' dn' : ''}` : es ? 'etut es' : yk ? 'busy gozetmen dn yk' : dh ? 'etut dn' : 'etut') : ''}`}
                           aria-label={`${r} ${d}. ders`}
                           onClick={() => (es ? setEsSaat(d) : dnSahibi ? setDnAc(dnSahibi) : setEdit({ teacher: r, ders: d }))}
                         >
                           {!h ? (
                             <span className="m">+</span>
+                          ) : yk ? (
+                            <>
+                              <span>
+                                GÖZETMEN{ykOturum ? ` · ${ykOturum.ad} (${oturumSaati(ykOturum)})` : ''}
+                                {h.salon ? ` · ${h.salon}` : ''}
+                              </span>
+                              <span className="m">Yoklama · {h.ogrenciler.length} öğrenci</span>
+                            </>
                           ) : h.tur === 'mesgul' ? (
                             <span>
                               {h.aciklama || 'Meşgul'}
@@ -731,7 +742,7 @@ function PlanView() {
                             </span>
                           ) : (
                             <>
-                              <b>{es ? `Etüt sınıfı${h.salon ? ` · ${h.salon}` : ''}` : denemeYoklamaMi(h) ? `Deneme yoklaması${h.salon ? ` · ${h.salon}` : ''}` : h.konu}</b>
+                              <b>{es ? `Etüt sınıfı${h.salon ? ` · ${h.salon}` : ''}` : h.konu}</b>
                               <span className="m">
                                 {[h.salon, `${h.ogrenciler.length} öğrenci`].filter(Boolean).join(' · ')}
                               </span>

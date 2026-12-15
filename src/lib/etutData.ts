@@ -144,21 +144,25 @@ export function useEtutKatilimi(ids: string[], from: string, enabled = true) {
       ),
   })
 }
-/** Öğretmenin yayınlanmış kendi etütleri (yoklama için). */
+/** Öğretmenin yayınlanmış kendi etütleri (yoklama için) + gözetmeni olduğu deneme yoklaması listeleri (0123). */
 export function useEtutBenim(teacherId: string | null | undefined) {
   return useQuery({
     queryKey: ['etut', 'benim', teacherId ?? ''],
     enabled: !!teacherId,
-    queryFn: async () =>
-      ok<(EtutHucreRow & { etut_gunler: EtutGun | null })[]>(
-        await supabase
-          .from('etut_hucreler')
-          .select(
-            'id, ders, teacher_id, teacher_name, tur, konu, salon, aciklama, talep_id, etut_ogrenciler(student_id, student_name, class_name, yoklama), etut_gunler(id, tarih, kademe, saatler, durum, yayin_at)',
-          )
-          .eq('teacher_id', teacherId!)
-          .eq('tur', 'etut'),
-      ).filter((h) => h.etut_gunler?.durum === 'yayinda'),
+    queryFn: async () => {
+      // Gözetmeni olduğum deneme yoklamaları; okunamazsa (eski sunucu) yalnız kendi etütlerim
+      const gz = await supabase.rpc('etut_deneme_gozetmen_hucreleri')
+      const ids = (gz.error ? [] : ((gz.data as string[] | null) ?? [])).filter((x) => /^[0-9a-f-]{36}$/i.test(x))
+      const q = supabase
+        .from('etut_hucreler')
+        .select(
+          'id, ders, teacher_id, teacher_name, tur, konu, salon, aciklama, talep_id, etut_ogrenciler(student_id, student_name, class_name, yoklama), etut_gunler(id, tarih, kademe, saatler, durum, yayin_at)',
+        )
+        .eq('tur', 'etut')
+      return ok<(EtutHucreRow & { etut_gunler: EtutGun | null })[]>(
+        await (ids.length ? q.or(`teacher_id.eq.${teacherId!},id.in.(${ids.join(',')})`) : q.eq('teacher_id', teacherId!)),
+      ).filter((h) => h.etut_gunler?.durum === 'yayinda')
+    },
   })
 }
 

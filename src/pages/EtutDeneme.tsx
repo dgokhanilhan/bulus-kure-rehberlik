@@ -1,5 +1,5 @@
 // Cumartesi programında deneme (0121, 0122): ekle / düzenle penceresi. Giren sınıflar, oturumlar (başlangıç saati + süre) ve her oturumda
-// salon (sınıf) başına gözetmen. 1. oturumun gözetmeni yoklamayı alır. Hesap: src/lib/denemeYoklama.ts.
+// salon (sınıf) başına gözetmen. Yoklamayı sınıfın bütün gözetmenleri alır (0123). Hesap: src/lib/denemeYoklama.ts.
 import { useState } from 'react'
 import { Modal } from '@/components/Modal'
 import { Icon } from '@/components/Icon'
@@ -199,7 +199,7 @@ export function DenemeModal(p: {
             {secili.length > 0 && (
               <div className="dn-gz">
                 <span className="m">Salon</span>
-                <span className="m">{i === 0 ? 'Gözetmen (yoklamayı alır)' : 'Gözetmen'}</span>
+                <span className="m">Gözetmen (yoklamayı alır)</span>
                 {secili.map((cid) => {
                   const tid = o.gozetmen[cid] ?? ''
                   return (

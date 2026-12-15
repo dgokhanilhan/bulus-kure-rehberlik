@@ -196,3 +196,4 @@
 .dn-sure{width:72px}
 .dn-bitis{font-size:13px;color:var(--ink-muted)}.dn-bitis b{color:var(--ink)}
 .dn-ot small.m{display:block;margin-top:6px;font-size:12.5px}
+.et .et-cell.busy.dn.yk{border-style:solid;border-width:2px;display:flex;flex-direction:column;align-items:flex-start}.et .et-cell.busy.dn.yk .m{font-weight:500;color:inherit;opacity:.85}
