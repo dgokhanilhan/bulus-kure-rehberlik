@@ -7,8 +7,10 @@
 //  - Etüt aç: o gün okulda etüdü olan, öğrencinin sınıfının dersine giren (ders programı), o saatte boş öğretmen.
 //  - Sıra: Akıllı Etüt'e göre zorlandığı dersin etüdü önce; sonra var olan etüt (sınıf arkadaşı çok olan önce); sonra yeni etüt.
 //  - Her boş saate en çok bir öneri; aynı ders iki saate önerilmez.
+//  - Deneme yoklaması hücresi (denemedeki sınıfın listesi) ve birebir etüt öneriye girmez; öğrenci eklenmez.
 import { DERSLER, type Hucre } from './etut'
 import { bransUyar } from './etutGrup'
+import { DN_YOKLAMA } from './denemeYoklama'
 
 export interface OneriOgrenci {
   id: string
@@ -51,6 +53,10 @@ export interface OneriSatir {
 const norm = (s: string | null | undefined) => (s ?? '').trim().toLocaleLowerCase('tr')
 const ayniAd = (a: string, b: string) => norm(a) === norm(b)
 export const akademikBrans = (b: string | null | undefined) => !!b && !!b.trim() && !norm(b).startsWith('rehber')
+
+/** Öğrenci eklenemeyen etüt: deneme yoklaması (yalnız denemedeki sınıf) ve birebir (konu ya da not "Birebir" ile başlar). */
+export const oneriyeKapali = (h: Pick<Hucre, 'konu' | 'aciklama'>) =>
+  (h.aciklama ?? '').startsWith(DN_YOKLAMA) || norm(h.konu).startsWith('birebir') || norm(h.aciklama).startsWith('birebir')
 
 /** Şeritte gösterilen kısa ders adı ("Matematik" → "Mat", "Türk Dili ve Edebiyatı" → "TDE"). */
 export function kisaDers(brans: string | null | undefined): string {
@@ -120,7 +126,7 @@ export function bosSaatOnerileri(g: OneriGirdi): OneriSatir[] {
     for (const d of DERSLER) {
       if (saatler.has(d)) continue
       for (const h of etutler) {
-        if (h.ders !== d || h.ogrenciler.length >= grupMax) continue
+        if (h.ders !== d || h.ogrenciler.length >= grupMax || oneriyeKapali(h)) continue
         const brans = bransOf(h)
         if (!akademikBrans(brans) || aldigi.has(norm(brans))) continue
         const duzey = hucreDuzey.get(h)
@@ -189,13 +195,13 @@ export function enIyiOneri(s: OneriSatir): Oneri | null {
 export function oneriUygula(hucreler: Hucre[], o: Oneri, studentId: string): Hucre[] {
   if (o.tur === 'var') {
     return hucreler.map((h) =>
-      h.ders === o.ders && h.tur === 'etut' && ayniAd(h.teacher_name, o.teacher_name) && !h.ogrenciler.includes(studentId)
+      h.ders === o.ders && h.tur === 'etut' && !oneriyeKapali(h) && ayniAd(h.teacher_name, o.teacher_name) && !h.ogrenciler.includes(studentId)
         ? { ...h, ogrenciler: [...h.ogrenciler, studentId] }
         : h,
     )
   }
   const varolan = hucreler.find((h) => h.ders === o.ders && ayniAd(h.teacher_name, o.teacher_name))
-  if (varolan) return varolan.tur === 'etut' ? oneriUygula(hucreler, { ...o, tur: 'var' }, studentId) : hucreler
+  if (varolan) return varolan.tur === 'etut' && !oneriyeKapali(varolan) ? oneriUygula(hucreler, { ...o, tur: 'var' }, studentId) : hucreler
   return [
     ...hucreler,
     { ders: o.ders, teacher_id: o.teacher_id, teacher_name: o.teacher_name, tur: 'etut', konu: o.konu, salon: null, aciklama: null, talep_id: null, ogrenciler: [studentId] },

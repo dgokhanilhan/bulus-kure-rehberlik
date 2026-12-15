@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Hucre } from './etut'
-import { bosSaatOnerileri, enIyileriUygula, kisaDers, oneriUygula, type OneriGirdi } from './etutOneri'
+import { bosSaatOnerileri, enIyileriUygula, kisaDers, oneriUygula, oneriyeKapali, type OneriGirdi } from './etutOneri'
 
 const T = [
   { id: 'tm', name: 'Ayşe Kaya', branch: 'Matematik' },
@@ -88,5 +88,21 @@ describe('etüt önerileri', () => {
     const sonuc = enIyileriUygula(g, ['a', 'b', 'c'])
     expect(sonuc.eklenen).toBe(3)
     for (const x of sonuc.hucreler) expect(x.ogrenciler.length).toBeLessThanOrEqual(2)
+  })
+
+  it('deneme yoklaması ve birebir etüt önerilmez; toplu eklemede de öğrenci eklenmez', () => {
+    const yoklama: Hucre = { ...H(2, 'ti', ['a']), konu: '8/A', aciklama: 'Deneme yoklaması (10:00–12:50)' }
+    const birebir = H(3, 'tf', ['b'], 'Birebir · Fen Bilimleri: Kuvvet')
+    const birebirNot: Hucre = { ...H(4, 'tt', ['b']), aciklama: 'Birebir · Akıllı Etüt' }
+    expect([yoklama, birebir, birebirNot].map(oneriyeKapali)).toEqual([true, true, true])
+    expect(oneriyeKapali(H(1, 'tm', ['a'], '7. sınıflar · Pekiştirme · Rasyonel sayılar'))).toBe(false)
+    const g = temel([yoklama, birebir, birebirNot])
+    const c = bosSaatOnerileri(g).find((x) => x.ogrenci.id === 'c')!
+    expect(c.oneriler.some((o) => o.tur === 'var')).toBe(false)
+    // Aynı öğretmene "yeni etüt" önerisi gelse de kapalı hücreye öğrenci yazılmaz
+    const ac = { ders: 3, tur: 'ac' as const, teacher_id: 'tf', teacher_name: 'Murat Demir', brans: 'Fen Bilimleri', konu: 'Fen', kisi: 0, sinifArkadasi: 0, neden: null, puan: 0 }
+    expect(oneriUygula([birebir], ac, 'c')[0]!.ogrenciler).toEqual(['b'])
+    const sonuc = enIyileriUygula(g, ['c', 'd'])
+    for (const x of sonuc.hucreler.filter(oneriyeKapali)) expect(x.ogrenciler.length).toBe(1)
   })
 })
