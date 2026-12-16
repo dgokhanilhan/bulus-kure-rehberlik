@@ -23,6 +23,7 @@ export const BILDIRIM_BASLIK: Record<string, string> = {
   bursluluk: 'Bursluluk',
   galeri: 'Galeri',
   oda: 'Öğretmenler Odası',
+  servis: 'Servis',
   sistem: 'Sistem',
   diger: 'Genel',
 }

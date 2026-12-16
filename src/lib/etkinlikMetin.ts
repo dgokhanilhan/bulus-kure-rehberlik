@@ -31,6 +31,7 @@ const SAYFA_TR: Record<string, string> = {
   '/denemeler': 'Denemeler',
   '/siniflar': 'Sınıflar',
   '/etut': 'Etüt',
+  '/servis': 'Servis',
   '/duyurular': 'Duyurular',
   '/iletisim': 'İletişim',
   '/yonetim': 'Yönetim',

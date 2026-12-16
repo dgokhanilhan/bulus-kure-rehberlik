@@ -45,12 +45,12 @@ export const isFullAccess = (r: Role) => r === 'admin' || r === 'rehber'
 export type PageId =
   | 'bugun' | 'ogrenciler' | 'odevler' | 'takvim' | 'bildirimler' | 'denemeler' | 'siniflar' | 'onaylar' | 'yonetim'
   | 'nobet-takip' | 'panel' | 'ozet' | 'okul' | 'duyurular' | 'iletisim' | 'gorevler' | 'raporlar' | 'gorusmeler' | 'galeri'
-  | 'gozetmen' | 'etut' | 'ogretmenler-odasi' | 'hedefim' | 'bbts'
+  | 'gozetmen' | 'etut' | 'ogretmenler-odasi' | 'hedefim' | 'bbts' | 'servis'
 
 export interface NavItem {
   id: PageId
   label: string
-  icon: 'sun' | 'users' | 'doc' | 'grid' | 'shield' | 'home' | 'task' | 'cal' | 'pen' | 'chat' | 'book' | 'spark' | 'mega' | 'image' | 'search' | 'flag' | 'cup' | 'target' | 'rapor'
+  icon: 'sun' | 'users' | 'doc' | 'grid' | 'shield' | 'home' | 'task' | 'cal' | 'pen' | 'chat' | 'book' | 'spark' | 'mega' | 'image' | 'search' | 'flag' | 'cup' | 'target' | 'rapor' | 'bus'
 }
 
 const STAFF: NavItem[] = [
@@ -65,6 +65,8 @@ const STAFF: NavItem[] = [
 const RAPORLAR: NavItem = { id: 'raporlar', label: 'Raporlar', icon: 'rapor' }
 /** Cumartesi etütleri (0051): rehber/yönetici planlar, öğretmen talep eder ve yoklama alır, veli/öğrenci kendi etüdünü görür. */
 const ETUT: NavItem = { id: 'etut', label: 'Etüt', icon: 'flag' }
+/** Servis yoklaması (0124): bütün öğretmenler (servis rehberi değilse uyarı görür), rehber öğretmen / yönetici pano; veli çocuğunun servisini görür. */
+const SERVIS: NavItem = { id: 'servis', label: 'Servis', icon: 'bus' }
 // Duyurular ve iletişim (mesajlaşma) ayrı sayfalar; eski /iletisim?sekme=duyurular bağlantıları /duyurular'a yönlenir.
 const DUYURULAR: NavItem = { id: 'duyurular', label: 'Duyurular', icon: 'mega' }
 const ILETISIM: NavItem = { id: 'iletisim', label: 'İletişim', icon: 'chat' }
@@ -94,19 +96,19 @@ const BBTS: NavItem = { id: 'bbts', label: 'BBTS', icon: 'spark' }
 /** Rol bazlı menü — prototipteki navItems() ile aynı. Yetki ayrıca veritabanında (RLS) zorlanır. */
 function navFor(r: Role): NavItem[] {
   const staff = [...STAFF.slice(0, 2), ODA, ...STAFF.slice(2, 5), RAPORLAR, ...STAFF.slice(5)]
-  if (r === 'admin') return [...staff.slice(0, 6), BBTS, ...staff.slice(6), ETUT, DUYURULAR, ILETISIM, { id: 'yonetim', label: 'Yönetim', icon: 'pen' }, GOZETMEN, { id: 'onaylar', label: 'Onaylar', icon: 'shield' }]
-  if (r === 'rehber') return [...staff, ETUT, DUYURULAR, ILETISIM]
+  if (r === 'admin') return [...staff.slice(0, 6), BBTS, ...staff.slice(6), ETUT, SERVIS, DUYURULAR, ILETISIM, { id: 'yonetim', label: 'Yönetim', icon: 'pen' }, GOZETMEN, { id: 'onaylar', label: 'Onaylar', icon: 'shield' }]
+  if (r === 'rehber') return [...staff, ETUT, SERVIS, DUYURULAR, ILETISIM]
   // Branş öğretmeni Sınıflar'da yalnız derse girdiği şubeleri ve kendi dersini görür (SiniflarPage; öğrenci verisi RLS 0023)
-  if (r === 'brans') return [PANEL, STAFF[1]!, ODA, STAFF[2]!, STAFF[3]!, RAPORLAR, STAFF[5]!, ETUT, DUYURULAR, ILETISIM]
-  const fam = [...FAMILY.slice(0, 5), ETUT, ...FAMILY.slice(5)] // Ödevler ve Hedefim'den sonra
+  if (r === 'brans') return [PANEL, STAFF[1]!, ODA, STAFF[2]!, STAFF[3]!, RAPORLAR, STAFF[5]!, ETUT, SERVIS, DUYURULAR, ILETISIM]
+  const fam = [...FAMILY.slice(0, 5), ETUT, SERVIS, ...FAMILY.slice(5)] // Ödevler ve Hedefim'den sonra; Servis menüde Okul'un alt sekmesi
   if (r === 'ogrenci') return fam.filter((n) => n.id !== 'iletisim') // öğrenci mesajlaşmaz; duyuruları görür
   return fam
 }
 
 /** Modüller (Yönetim → Modüller). Kapalı modülün sayfası menüden kalkar; veri erişimi veritabanında da kapanır (0011). */
-export type ModuleId = 'lgs' | 'yoklama' | 'ders_programi' | 'yemek' | 'duyuru' | 'mesaj' | 'odev' | 'takvim' | 'bursluluk' | 'galeri' | 'etut' | 'oda'
+export type ModuleId = 'lgs' | 'yoklama' | 'ders_programi' | 'yemek' | 'duyuru' | 'mesaj' | 'odev' | 'takvim' | 'bursluluk' | 'galeri' | 'etut' | 'oda' | 'servis'
 export type Modules = Record<ModuleId, boolean>
-export const MODULE_DEFAULTS: Modules = { lgs: true, yoklama: true, ders_programi: true, yemek: true, duyuru: true, mesaj: true, odev: true, takvim: true, bursluluk: false, galeri: false, etut: true, oda: true }
+export const MODULE_DEFAULTS: Modules = { lgs: true, yoklama: true, ders_programi: true, yemek: true, duyuru: true, mesaj: true, odev: true, takvim: true, bursluluk: false, galeri: false, etut: true, oda: true, servis: false }
 
 /** Sayfanın bağlı olduğu modüller: hepsi kapalıysa sayfa menüden kalkar. */
 const PAGE_MODULES: Partial<Record<PageId, ModuleId[]>> = {
@@ -122,6 +124,7 @@ const PAGE_MODULES: Partial<Record<PageId, ModuleId[]>> = {
   iletisim: ['mesaj'],
   etut: ['etut'],
   'ogretmenler-odasi': ['oda'],
+  servis: ['servis'],
   hedefim: ['lgs'],
 }
 
@@ -151,7 +154,7 @@ export function navItems(r: Role, mods: Modules = MODULE_DEFAULTS, fam: { lgs: b
  * Raporlar, Takvim ve Etüt kendi başına menüde (doğrudan erişim). Telefonda alt çubuktaki ilk dört sayfa (Ana sayfa, Özet,
  * Ödevler, Okul) değişmesin diye Okul'dan sonra gelir. Erişim değişmez: navItems hâlâ bütün sayfaları verir.
  */
-const AILE_GRUPLARI: PageId[][] = [['panel'], ['ozet', 'hedefim'], ['odevler', 'gorevler'], ['okul', 'galeri'], ['raporlar'], ['takvim'], ['etut'], ['duyurular'], ['iletisim', 'gorusmeler']]
+const AILE_GRUPLARI: PageId[][] = [['panel'], ['ozet', 'hedefim'], ['odevler', 'gorevler'], ['okul', 'galeri', 'servis'], ['raporlar'], ['takvim'], ['etut'], ['duyurular'], ['iletisim', 'gorusmeler']]
 export interface MenuGrubu {
   bas: NavItem
   uyeler: NavItem[]
