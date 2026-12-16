@@ -14,7 +14,7 @@ const dd = (d: string) => d.split('-').reverse().join('.')
 const AD_A = 'Test Servis A', AD_B = 'Test Servis B'
 
 let rehber: SupabaseClient, mat: SupabaseClient, fen: SupabaseClient, veli: SupabaseClient
-let MAT_ID = '', FEN_ID = '', A = '', B = ''
+let MAT_ID = '', FEN_ID = '', A = ''
 
 async function temizle() {
   await svc.from('servisler').delete().eq('school_id', SCHOOL).in('ad', [AD_A, AD_B])
@@ -49,7 +49,6 @@ describe('Servis listeleri', () => {
     const s = (await svc.from('servisler').select('id, ad').eq('school_id', SCHOOL).in('ad', [AD_A, AD_B])).data!
     expect(s).toHaveLength(2)
     A = s.find((x) => x.ad === AD_A)!.id
-    B = s.find((x) => x.ad === AD_B)!.id
     expect((await svc.from('servis_ogrencileri').select('student_id').eq('servis_id', A)).data).toHaveLength(2)
   })
 
