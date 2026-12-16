@@ -30,6 +30,7 @@ export const NTYPES: Record<string, { label: string; icon: IconName }> = {
   bursluluk: { label: 'Bursluluk', icon: 'users' },
   galeri: { label: 'Galeri', icon: 'image' },
   oda: { label: 'Öğretmenler Odası', icon: 'cup' },
+  servis: { label: 'Servis', icon: 'bell' },
   sistem: { label: 'Sistem', icon: 'warn' },
   diger: { label: 'Genel', icon: 'bell' },
 }
