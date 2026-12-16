@@ -4,7 +4,9 @@
 //   * Denemedeki öğrenciler deneme saatlerinde meşgul: başka etütten çıkarılır (öğrencisi kalmayan hücre kalkar), etüt
 //     sınıfına yazılmaz.
 //   * 1. oturumun gözetmenine, oturumun örtüştüğü ilk derste o sınıfın listesiyle sıradan bir etüt hücresi yazılır
-//     ("Deneme yoklaması (…)"): yoklamayı o alır; Etütlerim, veli programı, PDF ve rapor olduğu gibi çalışır.
+//     ("Deneme yoklaması (…)"); Etütlerim, veli programı, PDF ve rapor olduğu gibi çalışır. Yoklamayı o sınıfın bütün
+//     oturum gözetmenleri alır (0123: etut_deneme_gozetmeni); liste tek hücrede, yoklama tek kayıt. Program'da gözetmen kutusu
+//     gibi görünür.
 //   * Gözetmenin diğer deneme saatleri "GÖZETMEN · <oturum>" meşgul hücresidir.
 import { DERSLER, type Hucre, type Saat } from './etut'
 import type { DigerHucre } from './etutSinifi'

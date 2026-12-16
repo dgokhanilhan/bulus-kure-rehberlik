@@ -1,6 +1,8 @@
 // Cumartesi programında deneme (0121): takvimdeki deneme önerilir, programa eklenir; denemedeki öğrenciler çakışan etütlerden
 // çıkar, 1. oturumun gözetmenine yoklama listesi yazılır; gözetmen değişince alınan yoklama korunur; takvimde tarih değişince uyarı.
+// 0123: yoklamayı sınıfın bütün gözetmenleri alır (2. oturumun gözetmeni de listeyi görür), gözetmen olmayan öğretmen alamaz.
 import { test, expect } from '@playwright/test'
+import { createClient } from '@supabase/supabase-js'
 import { DEMO, login, menu, service } from './helpers'
 
 const SCHOOL = '00000000-0000-4000-8000-000000000001'
@@ -92,7 +94,10 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
   await expect(satir).toContainText(BASLIK)
   await expect(satir).toContainText(`8/A → ${hakan.full_name}`)
   await expect(page.getByTestId('deneme-takvim')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: `${hakan.full_name} 1. ders` })).toContainText('Deneme yoklaması · 8/A')
+  const ykKutu = page.getByRole('button', { name: `${hakan.full_name} 1. ders` })
+  await expect(ykKutu).toContainText('GÖZETMEN · Sözel (09:00–10:15) · 8/A')
+  await expect(ykKutu).toContainText(`Yoklama · ${ogr.length} öğrenci`)
+  await expect(ykKutu).not.toContainText('Deneme yoklaması')
   await expect(page.getByRole('button', { name: `${esra.full_name} 3. ders` })).toContainText('GÖZETMEN · Sayısal (10:45–12:05) · 8/A')
   await expect(page.getByRole('button', { name: `${murat.full_name} 2. ders` })).toContainText('1 öğrenci')
   await expect(page.getByText(/Denemeyle çakışan 2 etütten/)).toBeVisible()
@@ -117,15 +122,36 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
   expect(dn.takvim_id).toBe(ev.id)
   expect(dn.class_ids).toEqual([sinif.id])
 
-  // Yoklama alındı (gözetmen) → gözetmen değişir → yoklama korunur
+  // 0123: yoklamayı bütün gözetmenler alır. Program yayında: 2. oturumun gözetmeni (Esra) listeyi okur ve yetkisi var
+  // (gün gelmediği için tarih kuralına takılır); gözetmen olmayan Murat yetki hatası alır ve öğrencileri göremez.
   const yk = (await hucreler()).find((h) => h.ders === 1)!
+  await svc.from('etut_gunler').update({ durum: 'yayinda' }).eq('id', gun.id)
+  const oturum = async (email: string, sifre: string) => {
+    const c = createClient(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_ANON_KEY!, { auth: { persistSession: false, autoRefreshToken: false } })
+    const r = await c.auth.signInWithPassword({ email, password: sifre })
+    if (r.error) throw r.error
+    return c
+  }
+  const esraC = await oturum('fen@buluskure.k12.tr', 'Fen12345!')
+  const muratC = await oturum(...DEMO.matematik)
+  const ids = async (c: typeof esraC) => ((await c.rpc('etut_deneme_gozetmen_hucreleri')).data as string[]) ?? []
+  expect(await ids(esraC)).toContain(yk.id)
+  expect(await ids(muratC)).not.toContain(yk.id)
+  const ogrSayisi = async (c: typeof esraC) => (await c.from('etut_ogrenciler').select('student_id').eq('hucre_id', yk.id)).data?.length ?? 0
+  expect(await ogrSayisi(esraC)).toBe(ogr.length)
+  const yoklaHata = async (c: typeof esraC) => (await c.rpc('etut_yoklama', { p_hucre: yk.id, p_ogrenci: ogr[0]!.id, p_durum: 'geldi' })).error?.message ?? ''
+  expect(await yoklaHata(esraC)).toContain('etüt günü')
+  expect(await yoklaHata(muratC)).toContain('denemenin gözetmeni')
+  await svc.from('etut_gunler').update({ durum: 'taslak' }).eq('id', gun.id)
+
+  // Yoklama alındı (gözetmen) → gözetmen değişir → yoklama korunur
   await svc.from('etut_ogrenciler').update({ yoklama: 'gelmedi' }).eq('hucre_id', yk.id).eq('student_id', ogr[0]!.id)
   await satir.getByRole('button', { name: `Deneme ${BASLIK} Sözel` }).click()
   await sec(page.getByLabel('1. oturum 8/A gözetmeni'), murat.full_name)
   await expect(page.getByText(/Gözetmenlik yazılamaz/)).toBeVisible()
   await sec(page.getByLabel('1. oturum 8/A gözetmeni'), esra.full_name)
   await page.getByTestId('deneme-kaydet').click()
-  await expect(page.getByRole('button', { name: `${esra.full_name} 1. ders` })).toContainText('Deneme yoklaması · 8/A')
+  await expect(page.getByRole('button', { name: `${esra.full_name} 1. ders` })).toContainText('GÖZETMEN · Sözel (09:00–10:15) · 8/A')
   await page.getByRole('button', { name: 'Kaydet' }).click()
   await expect
     .poll(async () => {
