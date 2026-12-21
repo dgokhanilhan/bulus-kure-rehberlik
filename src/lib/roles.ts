@@ -50,6 +50,8 @@ export type PageId =
 export interface NavItem {
   id: PageId
   label: string
+  /** Telefondaki alt çubukta sığmayan adın kısası */
+  kisa?: string
   icon: 'sun' | 'users' | 'doc' | 'grid' | 'shield' | 'home' | 'task' | 'cal' | 'pen' | 'chat' | 'book' | 'spark' | 'mega' | 'image' | 'search' | 'flag' | 'cup' | 'target' | 'rapor' | 'bus'
 }
 
@@ -89,7 +91,7 @@ const FAMILY: NavItem[] = [
 /** Gözetmen Bul (bağımsız modül, 0048): yalnız yönetici. Kaldırmak için bu satırı ve aşağıdaki kullanımını sil. */
 const GOZETMEN: NavItem = { id: 'gozetmen', label: 'Gözetmen Bul', icon: 'search' }
 /** Öğretmenler Odası (0068): yönetici ve bütün öğretmenler; Öğrenciler'in hemen altında. Veli/öğrenci görmez (RLS de kapalı). */
-const ODA: NavItem = { id: 'ogretmenler-odasi', label: 'Öğretmenler Odası', icon: 'cup' }
+const ODA: NavItem = { id: 'ogretmenler-odasi', label: 'Öğretmenler Odası', kisa: 'Oda', icon: 'cup' }
 /** Branş Başarı Takip Sistemi (0110): yalnız yönetici; Denemeler'in hemen altında. Veri RLS ile de yalnız yöneticiye açık. */
 const BBTS: NavItem = { id: 'bbts', label: 'BBTS', icon: 'spark' }
 

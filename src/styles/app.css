@@ -440,6 +440,8 @@ h2.sec{font-size:17px;font-weight:600}
     min-height:54px;padding:4px 2px;color:var(--ink-muted);font-size:11px;font-weight:500;
   }
   .nav .navbtn .lbl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nav .navbtn .lbl[data-kisa]{font-size:0}
+  .nav .navbtn .lbl[data-kisa]::after{content:attr(data-kisa);content:attr(data-kisa) / "";font-size:11px}
   .nav .navbtn:hover{color:var(--ink)}
   .nav .navbtn[aria-current="page"]{background:transparent;color:var(--on-primary);font-weight:600}
   .nav .navbtn[aria-current="page"] svg{color:var(--on-primary);transform:translateY(-1px) scale(1.1)}
@@ -1748,6 +1750,7 @@ button.etk-satir[aria-pressed="true"]{background:var(--primary-soft)}
 /* ───────── Raporlar (rapor merkezi, öğretmen tarafı) ───────── */
 .rm-serit{display:flex;flex-wrap:wrap;gap:10px}
 .rm-sayi{flex:1 1 160px;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);min-width:0}
+@media (max-width:560px){.rm-serit{gap:8px}.rm-sayi{flex:1 1 90px;padding:10px 12px}}
 .rm-sayi b{font-family:var(--font-display);font-size:26px;font-weight:600;line-height:1.05;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rm-sayi b.yazi{font-size:21px;padding:5px 0 4px}
 .rm-sayi span{font-size:12.5px;line-height:1.3;color:var(--ink-muted)}
@@ -2018,3 +2021,5 @@ p a[href^="mailto:"]{display:inline-block;padding-block:12px;margin-block:-12px}
 .og .oz-net b,.og-kart b{text-align:left}
 .og-lejant{gap:4px 12px}
 .og-lejant span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+/* Yan menü ve Yönetim menüsü: ince kaydırma çubuğu (koyu temada kalın gri şerit görünmesin) */
+@media (min-width:861px){.side,.ymenu{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 28%,transparent) transparent}}

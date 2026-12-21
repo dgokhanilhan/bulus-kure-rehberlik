@@ -596,7 +596,7 @@ function Thread({ c, title, onBack }: { c: Conversation; title: string; onBack: 
               <PickedFiles files={files} onRemove={(i) => setFiles((x) => x.filter((_, j) => j !== i))} />
             </div>
           )}
-          <label className="field" style={{ flex: 1 }}>
+          <label className="field" style={{ flex: '1 1 220px' }}>
             <textarea
               aria-label="Mesajın"
               rows={2}

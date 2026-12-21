@@ -432,7 +432,9 @@ export function AppShell() {
               )}
               <Link to={`/${it.id}`} className={`navbtn${overflow && i >= 4 ? ' over' : ''}${it.id === active ? ' active' : ''}`} aria-current={it.id === active ? 'page' : undefined}>
                 <Icon name={it.icon} />
-                <span className="lbl">{it.label}</span>
+                <span className="lbl" data-kisa={it.kisa}>
+                  {it.label}
+                </span>
                 {it.id === 'iletisim' && unread > 0 && (
                   <span className="badge" aria-label={`${unread} okunmamış mesaj`}>
                     {unread}

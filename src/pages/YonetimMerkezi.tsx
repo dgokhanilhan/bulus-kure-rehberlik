@@ -162,7 +162,7 @@ export function Moduller() {
         ))}
       </section>
       <p className="m" style={{ fontSize: 12 }}>
-        Varsayılanlar: bursluluk dışında hepsi açık. Ödeme takibi, kulüpler ve anketler ileride bu listeye eklenecek. Her açma/kapama işlem geçmişine yazılır.
+        Varsayılanlar: Bursluluk, Galeri ve Servis yoklaması kapalı, diğerleri açık. Ödeme takibi, kulüpler ve anketler ileride bu listeye eklenecek. Her açma/kapama işlem geçmişine yazılır.
       </p>
       {ask && (
         <Confirm title={`${ask[1]} modülünü kapat`} action="Modülü kapat" warn onClose={() => setAsk(null)} onConfirm={() => toggle(ask[0], ask[1])}>

@@ -18,8 +18,8 @@
 .et .et-busytd{background:var(--surface-sunken);color:var(--ink-2)}
 .et .et-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .et .et-tools select{min-height:44px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface);padding:0 10px}
-.et .et-check{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;flex-wrap:wrap}
-.et .et-check input{width:20px;height:20px}
+.et .et-check{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
+.et .et-check input{width:20px;height:20px;flex-shrink:0}
 .et .et-issues p{display:flex;gap:6px;margin:0;font-size:14px;color:var(--ink-2)}
 .et .et-issues p.bad{color:var(--signal-ink,var(--signal));font-weight:500}
 .et .et-issues p.info{color:var(--primary)}
