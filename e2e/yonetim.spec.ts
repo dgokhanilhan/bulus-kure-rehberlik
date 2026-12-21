@@ -134,7 +134,12 @@ test.describe.serial('Yönetim paneli', () => {
     const card = page.getByTestId('parent-row').filter({ hasText: 'Ayşe Yıldız' })
     await expect(card).toContainText('Elif Yıldız')
     await axe(page, 'yönetim veliler')
-    const sel = card.getByLabel('Öğrenci bağla')
+    // Arama veliyi ve bağlı öğrenciyi bulur
+    await page.getByLabel('Veli ara').fill('elif yıldız')
+    await expect(card).toBeVisible()
+    await page.getByLabel('Veli ara').fill('')
+    await card.getByRole('button', { name: /öğrenci bağla$/ }).click()
+    const sel = card.getByRole('combobox', { name: 'Öğrenci bağla' })
     const kerem = await sel.locator('option', { hasText: 'Kerem' }).first().getAttribute('value')
     await sel.selectOption(kerem!)
     await card.getByRole('button', { name: 'Bağla', exact: true }).click()

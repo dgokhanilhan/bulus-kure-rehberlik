@@ -97,7 +97,7 @@ test('rehber: akış, yapılacaklar, gruplar ve bu hafta; satırlar ilgili ekran
   await satir.getByRole('button', { name: 'Yükle' }).click()
   await expect(page).toHaveURL(/\/denemeler$/)
   await page.goBack()
-  await akis.getByRole('button', { name: /Veli görüşmesi/ }).click()
+  await akis.getByRole('button', { name: /23:30[\s\S]*Veli görüşmesi/ }).click() // örnek verinin salı 14:10 görüşmesiyle karışmasın
   await expect(page).toHaveURL(new RegExp(`/ogrenciler/${ELIF}`))
 })
 

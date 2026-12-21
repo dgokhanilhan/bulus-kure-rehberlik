@@ -6,7 +6,7 @@ import { VeriSagligi } from './YonetimVeriSagligi'
 import { ayniAdliOgrenci } from '@/lib/veriSagligi'
 import { KullanimPanosu, KvkkBasvurulari } from '@/components/Kvkk'
 import { KurulumSihirbazi } from './YonetimKurulum'
-import { lazy, Suspense, useState } from 'react'
+import { useMemo, lazy, Suspense, useState } from 'react'
 const ListeOlustur = lazy(() => import('./ListeOlustur').then(m => ({ default: m.ListeOlustur })))
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -1174,8 +1174,19 @@ function Veliler({ profiles, students, links }: { profiles: Profile[]; students:
   const [close, setClose] = useState<Profile | null>(null)
   const [add, setAdd] = useState<Record<string, string>>({})
   const [invite, setInvite] = useState(false)
-  const veliler = profiles.filter((p) => isParentP(p) && p.status === 'approved')
-  const stu = (id: string) => students.find((s) => s.id === id)
+  const [ara, setAra] = useState('')
+  // Öğrenci seçimi yalnız istenen velide açılır: her satıra bütün öğrencileri yazmak sayfayı kişi × öğrenci kadar büyütüyordu.
+  const [baglaAcik, setBaglaAcik] = useState<string | null>(null)
+  const tumVeliler = profiles.filter((p) => isParentP(p) && p.status === 'approved')
+  const stuMap = useMemo(() => new Map(students.map((s) => [s.id, s])), [students])
+  const stu = (id: string) => stuMap.get(id)
+  const kucuk = (x: string) => x.toLocaleLowerCase('tr')
+  const aranan = kucuk(ara.trim())
+  const veliler = !aranan
+    ? tumVeliler
+    : tumVeliler.filter((p) =>
+        [p.full_name, p.email ?? '', ...links.filter((l) => l.parent_id === p.id).map((l) => `${stu(l.student_id)?.full_name ?? ''} ${stu(l.student_id)?.class_name ?? ''}`)].some((x) => kucuk(x).includes(aranan)),
+      )
 
   async function link(p: Profile) {
     const sid = add[p.id]
@@ -1184,6 +1195,7 @@ function Veliler({ profiles, students, links }: { profiles: Profile[]; students:
     if (error) return toast(msg(error, 'Bu öğrenci zaten bu veliye bağlı.')!, 'warn')
     toast(`${stu(sid)?.full_name} bağlandı`)
     setAdd((x) => ({ ...x, [p.id]: '' }))
+    setBaglaAcik(null)
     reload()
   }
   // Bağlantı kaldırma onaylı (veli o öğrencinin bilgilerine erişimini kaybeder); işlem kaydı veritabanında (0023)
@@ -1206,6 +1218,12 @@ function Veliler({ profiles, students, links }: { profiles: Profile[]; students:
           <Icon name="plus" size={18} stroke={2} /> Veli ekle
         </button>
       </div>
+      {tumVeliler.length > 0 && (
+        <label className="field a" style={{ maxWidth: 420 }}>
+          Veli ara
+          <input type="search" value={ara} onChange={(e) => setAra(e.target.value)} placeholder="Veli, öğrenci ya da sınıf" />
+        </label>
+      )}
       {invite && <InviteParentModal students={students} onClose={() => setInvite(false)} />}
       {unlinkReq && (
         <Modal
@@ -1292,30 +1310,41 @@ function Veliler({ profiles, students, links }: { profiles: Profile[]; students:
                   ))}
                   {!kids.length && <span className="chip down">Bağlı öğrenci yok</span>}
                 </div>
-                <div className="btns" style={{ alignItems: 'flex-end' }}>
-                  <label className="field" style={{ minWidth: 240 }} htmlFor={`add-${p.id}`}>
-                    Öğrenci bağla
-                    <select id={`add-${p.id}`} value={add[p.id] ?? ''} onChange={(e) => setAdd((x) => ({ ...x, [p.id]: e.target.value }))}>
-                      <option value="">Seç</option>
-                      {students
-                        .filter((s) => !kids.some((k) => k.student_id === s.id))
-                        .map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.full_name} · {s.class_name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  <button className="btn sm" disabled={!add[p.id]} onClick={() => link(p)}>
-                    <Icon name="plus" size={15} /> Bağla
-                  </button>
-                </div>
+                {baglaAcik === p.id ? (
+                  <div className="btns" style={{ alignItems: 'flex-end' }}>
+                    <label className="field" style={{ minWidth: 240 }} htmlFor={`add-${p.id}`}>
+                      Öğrenci bağla
+                      <select id={`add-${p.id}`} autoFocus value={add[p.id] ?? ''} onChange={(e) => setAdd((x) => ({ ...x, [p.id]: e.target.value }))}>
+                        <option value="">Seç</option>
+                        {students
+                          .filter((s) => !kids.some((k) => k.student_id === s.id))
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.full_name} · {s.class_name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <button className="btn sm" disabled={!add[p.id]} onClick={() => link(p)}>
+                      <Icon name="plus" size={15} /> Bağla
+                    </button>
+                    <button className="btn sm" onClick={() => setBaglaAcik(null)}>
+                      Vazgeç
+                    </button>
+                  </div>
+                ) : (
+                  <div className="btns">
+                    <button className="btn sm" onClick={() => setBaglaAcik(p.id)} aria-label={`${p.full_name}: öğrenci bağla`}>
+                      <Icon name="plus" size={15} /> Öğrenci bağla
+                    </button>
+                  </div>
+                )}
               </article>
             )
           })}
         </div>
       ) : (
-        <div className="empty">Onaylı veli yok. Veliler kayıt olup Onaylar sayfasında onaylanınca burada görünür.</div>
+        <div className="empty">{aranan ? 'Bu aramaya uyan veli yok.' : 'Onaylı veli yok. Veliler kayıt olup Onaylar sayfasında onaylanınca burada görünür.'}</div>
       )}
       {edit && <ProfileModal p={edit} onClose={() => setEdit(null)} />}
       {close && <CloseAccount p={close} onClose={() => setClose(null)} />}
