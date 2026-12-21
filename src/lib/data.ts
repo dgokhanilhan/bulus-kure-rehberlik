@@ -12,6 +12,7 @@ import { calendarInScope } from './calendarScope'
 import { gizliKonuSil } from './pdfTopics'
 import { tazele } from './tazele'
 import { katalogKazanimlari } from './baslik'
+import { VERI_SETI_STALE } from './onbellek'
 
 async function all<T>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
   const { data, error } = await q
@@ -137,6 +138,33 @@ export function useCalendar(from: string, to: string) {
           .select(
             'id, title, description, type, starts_on, ends_on, starts_at, ends_at, location, target, level, class_id, class_ids, student_id, teacher_id, course_id, audience, created_by, taslak',
           )
+          .lte('starts_on', to)
+          .gte('ends_on', from)
+          .order('starts_on')
+          .order('starts_at', { nullsFirst: true }),
+      ),
+  })
+}
+
+/**
+ * Ana sayfadaki "LGS'ye kaç gün" sayacı için yalnız başlığında LGS geçen etkinlikler.
+ * Önceden 400 günlük takvimin tamamı indiriliyordu; artık yalnız aday satırlar gelir. Saatte bir tazelenir.
+ */
+export function useLgsTakvim(from: string, to: string) {
+  const { profile } = useAuth()
+  const students = useStudents(profile?.role === 'veli' || profile?.role === 'ogrenci')
+  return useQuery({
+    queryKey: ['calendar', 'lgs', from, to, profile?.id, profile?.role],
+    staleTime: 60 * 60_000,
+    select: (l: CalEvent[]) => l.filter((e) => calendarInScope(e, profile?.role, profile?.id, students.data ?? [])),
+    queryFn: () =>
+      all<CalEvent>(
+        supabase
+          .from('calendar_events')
+          .select(
+            'id, title, description, type, starts_on, ends_on, starts_at, ends_at, location, target, level, class_id, class_ids, student_id, teacher_id, course_id, audience, created_by, taslak',
+          )
+          .ilike('title', '%LGS%')
           .lte('starts_on', to)
           .gte('ends_on', from)
           .order('starts_on')
@@ -533,7 +561,9 @@ export function useDataset(enabled = true) {
   const q = useQuery({
     queryKey: ['dataset'],
     enabled,
-    staleTime: STALE,
+    // Deneme verisi yalnız deneme yüklenince/düzenlenince değişir; o ekranlar 'dataset'i kendisi tazeler.
+    // Sayfa geçişlerinde her dakika yeniden indirilmesin (veri çıkışı tasarrufu).
+    staleTime: VERI_SETI_STALE,
     queryFn: async () => {
       const [exams, questions, outcomes, results, items] = await Promise.all([
         // Yalnız yayındaki LGS denemeleri: 5–7 / 9–12 genel denemeleri ve arşiv LGS Atlas'a karışmaz (genel denemeler: useGenelDataset)

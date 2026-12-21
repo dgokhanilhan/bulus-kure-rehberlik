@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from './supabase'
 import { pages } from './sayfali'
+import { VERI_SETI_STALE } from './onbellek'
 import { outcomeTitle } from './outcomeTitle'
 import { gizliKonuSil } from './pdfTopics'
 import type { ExamTemplate, ExamType, Profile, SectionResults, Subtest, TemplateSection, YksPart } from './denemeGenel'
@@ -262,7 +263,7 @@ export function useGenelDataset(enabled = true) {
   return useQuery({
     queryKey: ['genel-dataset'],
     enabled,
-    staleTime: 60_000,
+    staleTime: VERI_SETI_STALE,
     queryFn: async () => {
       const [e, r] = await Promise.all([
         supabase

@@ -10,6 +10,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import {
   useAnnouncements,
   useCalendar,
+  useLgsTakvim,
   useClasses,
   useConversations,
   useDataset,
@@ -145,7 +146,7 @@ function useSonDeneme(s: Student, acik: boolean) {
 /** Takvimde LGS sınavı girilmişse kalan gün (yoksa null; tarih uydurulmaz). */
 function useLgsGunu() {
   const today = todayISO()
-  const cal = useCalendar(today, addDays(today, 400))
+  const cal = useLgsTakvim(today, addDays(today, 400))
   const e = (cal.data ?? []).find((x) => /\bLGS\b/i.test(x.title) && !/deneme/i.test(x.title.toLocaleLowerCase('tr')) && x.type !== 'deneme')
   return e ? Math.round((Date.parse(e.starts_on) - Date.parse(today)) / 86400_000) : null
 }
