@@ -340,7 +340,7 @@ export default function OgrenciPage() {
               </span>
             </div>
             {ex.length ? (
-              <LineChart values={nets} labels={ex.map((x) => denemeKisaAd(x.exam))} avg onSelect={(i) => setModal({ t: 'exam', eid: ex[i]!.exam.id })} />
+              <LineChart values={nets} labels={ex.map((x) => denemeKisaAd(x.exam))} adlar={ex.map((x) => x.exam.name)} avg onSelect={(i) => setModal({ t: 'exam', eid: ex[i]!.exam.id })} />
             ) : (
               <div className="empty">{none}</div>
             )}

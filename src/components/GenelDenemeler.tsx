@@ -109,6 +109,7 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
                 <LineChart
                   values={mine.exams.map((e) => mine.res.get(e.id)!.total_net ?? 0)}
                   labels={mine.exams.map(denemeKisaAd)}
+                  adlar={mine.exams.map((e) => e.name)}
                   onSelect={(i) => setPencere(mine.exams[i]!.id)}
                 />
               </div>

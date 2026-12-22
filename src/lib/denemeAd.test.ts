@@ -12,13 +12,13 @@ describe('deneme kısa adı', () => {
     ['KAFA DENGİ 8 SINIF STARTER DES 01', 'Kafa Dengi Yayınları', 'Kafa Dengi Starter DES 1'],
     ['KAPALI DEVRE DENEME-1', null, 'Kapalı Devre 1'],
     ['11.SINIF HK DENEME-2', null, 'HK-2'],
-    ['TYT HK DENEME-2', null, 'TYT HK-2'],
+    ['Çok uzun deneme adı: gelişim ve değerlendirme sınavı 3', 'Hız Yayınları', 'Hız Çok uzun adı 3'],
     ['Özdebir LGS Türkiye Geneli 3. Deneme', 'Özdebir', 'Özdebir LGS TG-3'],
   ])('%s → %s → %s', (name, publisher, kisa) => {
     expect(kisaAdOner({ name, publisher })).toBe(kisa)
     expect(kisa.length).toBeLessThanOrEqual(KISA_AD_EN_FAZLA)
   })
-  it.each(['TG-1', 'Kapalı Devre TG-1', 'Sinan Kuzucu TG 2', 'AUDIT Genel Deneme', '8. sınıf deneme', 'Deneme 3'])('ayırt edici kısalma yoksa aynen kalır: %s', (name) =>
+  it.each(['TG-1', 'Kapalı Devre TG-1', 'Sinan Kuzucu TG 2', 'AUDIT Genel Deneme', '8. sınıf deneme', 'Deneme 3', 'PRF 6 Deneme 2', 'TYT HK DENEME-2'])('ayırt edici kısalma yoksa aynen kalır: %s', (name) =>
     expect(kisaAdOner({ name, publisher: null })).toBe(name),
   )
   it('okulun yazdığı kısa ad önce gelir', () => {
