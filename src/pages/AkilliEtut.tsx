@@ -12,6 +12,7 @@ import { isTeacherP } from '@/lib/roles'
 import { todayISO, trD, trDW } from '@/lib/format'
 import { useToast } from '@/components/Toast'
 import { Icon } from '@/components/Icon'
+import { denemeKisaAd } from '@/lib/denemeAd'
 import { Modal } from '@/components/Modal'
 import { Confirm } from '@/components/Confirm'
 import { bransDersleri, dersSuz } from '@/lib/denemeSecimi'
@@ -216,7 +217,7 @@ export function AkilliEtut({ salt = false }: { salt?: boolean }) {
         {ayarAcik && <AyarPaneli ayar={ayar} setAyar={setAyar} />}
         {secili.length > 0 && (
           <p className="m ak-not">
-            Kapsam: {secili.map((e) => e.short_name || e.name).join(' · ')}
+            Kapsam: {secili.map(denemeKisaAd).join(' · ')}
             {tablo && tablo.disarida > 0 && ` · ${tablo.disarida} soru okunamadığı ya da konu eşleşmesi güvenilir olmadığı için hesaba katılmadı`}
             {tablo && tablo.veriYok.length > 0 && ` · ${tablo.veriYok.length} öğrenci bu denemelere girmedi`}
           </p>
@@ -561,7 +562,7 @@ function PlanBolumu(p: {
   tablo: IhtiyacTablosu
   ayar: AkilliAyar
   secili: string[]
-  sonDeneme: { id: string; exam_date: string; name: string; short_name?: string | null }
+  sonDeneme: { id: string; exam_date: string; name: string; publisher?: string | null; short_name?: string | null }
   dersAd: (c: Subject) => string
   ad: Map<string, Ogr>
   ogrIds: string[]
@@ -905,7 +906,7 @@ function PlanBolumu(p: {
         )}
         {yeniDeneme && (
           <p className="ak-uyari ak-yeni" role="status">
-            <Icon name="bell" size={16} /> {p.sonDeneme.short_name || p.sonDeneme.name} yayımlandı; bu sonuçlarla yeni bir öneri hazır.
+            <Icon name="bell" size={16} /> {denemeKisaAd(p.sonDeneme)} yayımlandı; bu sonuçlarla yeni bir öneri hazır.
           </p>
         )}
         {!gruplar ? (

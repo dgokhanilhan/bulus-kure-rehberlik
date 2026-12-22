@@ -11,6 +11,7 @@ import {
 export interface BbtsDeneme {
   id: string
   name: string
+  short_name?: string | null
   exam_date: string
   grade: number | null
   exam_type: string | null
@@ -44,7 +45,7 @@ export function useBbts() {
         hepsi<BbtsDeneme>(
           supabase
             .from('exams')
-            .select('id, name, exam_date, grade, exam_type, publisher, exam_template_id')
+            .select('id, name, short_name, exam_date, grade, exam_type, publisher, exam_template_id')
             .eq('status', 'yayinda')
             .is('archived_at', null)
             .order('exam_date'),

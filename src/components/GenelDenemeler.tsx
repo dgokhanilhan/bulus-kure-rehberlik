@@ -20,6 +20,7 @@ import {
   type TemplateSection,
   type YksPart,
 } from '@/lib/denemeGenel'
+import { denemeKisaAd } from '@/lib/denemeAd'
 import { trD } from '@/lib/format'
 import { Seg } from './Indicator'
 import { LineChart } from './LineChart'
@@ -107,7 +108,8 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
               <div>
                 <LineChart
                   values={mine.exams.map((e) => mine.res.get(e.id)!.total_net ?? 0)}
-                  labels={mine.exams.map((e) => e.name)}
+                  labels={mine.exams.map(denemeKisaAd)}
+                  adlar={mine.exams.map((e) => e.name)}
                   onSelect={(i) => setPencere(mine.exams[i]!.id)}
                 />
               </div>

@@ -10,6 +10,7 @@ export function Modal({
   avatar,
   simge,
   width = 560,
+  odakPencere = false,
   onClose,
   children,
   footer,
@@ -20,6 +21,8 @@ export function Modal({
   /** Başlıktaki kişi simgesi (seçilmiş avatar); verilirse `avatar`ın yerine geçer */
   simge?: ReactNode
   width?: number
+  /** Açılışta ilk alan yerine pencerenin gövdesi odaklanır (telefonda klavye açılıp listeyi kapatmasın) */
+  odakPencere?: boolean
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
@@ -54,7 +57,7 @@ export function Modal({
       }
     }
     document.addEventListener('keydown', onKey)
-    const first = ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not(.xbtn)')
+    const first = ref.current?.querySelector<HTMLElement>(odakPencere ? '.modal-b' : 'input, select, textarea, button:not(.xbtn)')
     first?.focus()
     document.body.style.overflow = 'hidden'
     return () => {

@@ -7,6 +7,7 @@ import { fmt, outcomeCode, signed, type Subject } from '@/lib/analiz'
 import { useClassAttendance, useMeetings, useSchoolSettings, useStudents, useTasks } from '@/lib/data'
 import { useExamContext } from '@/lib/sinavBaglami'
 import { ISARET_TR, sinifAnalizi, type Isaret, type OgrenciSatiri } from '@/lib/sinifAnalizi'
+import { denemeKisaAd } from '@/lib/denemeAd'
 import { todayISO, trD } from '@/lib/format'
 import { useSchoolInfo } from '@/lib/files'
 import { useAyar } from '@/lib/ayarlar'
@@ -398,8 +399,8 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
                   <tr>
                     <th>Öğrenci</th>
                     {A.denemeler.map((e) => (
-                      <th key={e.id} className="num" title={trD(e.exam_date)}>
-                        {e.name}
+                      <th key={e.id} className="num" title={`${e.name} · ${trD(e.exam_date)}`}>
+                        {denemeKisaAd(e)}
                       </th>
                     ))}
                   </tr>

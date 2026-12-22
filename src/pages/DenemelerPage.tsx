@@ -9,6 +9,8 @@ import { GenelSihirbaz, type GenelSource } from './DenemeGenel'
 import { ADAPTER_PUBLISHER, buildPayload, buildReview, pendingCount, titleCase, type Review } from '@/lib/deneme'
 import { SUBJECT } from '@/lib/analiz'
 import { useClasses, useRefresh, useStudents } from '@/lib/data'
+import { denemeKisaAd } from '@/lib/denemeAd'
+import { KisaAdPenceresi } from '@/components/KisaAdPenceresi'
 import { todayISO, trD } from '@/lib/format'
 import { DENEME_GRADE } from '@/lib/roles'
 import type { Student } from '@/lib/types'
@@ -28,6 +30,7 @@ type Step = 'drop' | 'read' | 'review' | 'done' | 'genel'
 interface ExamRow {
   id: string
   name: string
+  short_name: string | null
   publisher: string | null
   exam_date: string
   published_at: string | null
@@ -51,7 +54,7 @@ export default function DenemelerPage() {
     queryKey: ['exams-list'],
     queryFn: async () => {
       const [e, r] = await Promise.all([
-        supabase.from('exams').select('id, name, publisher, exam_date, published_at, grade, exam_type, yks_part, status, topics_hidden').order('exam_date', { ascending: false }),
+        supabase.from('exams').select('id, name, short_name, publisher, exam_date, published_at, grade, exam_type, yks_part, status, topics_hidden').order('exam_date', { ascending: false }),
         supabase.from('exam_results').select('exam_id'),
       ])
       if (e.error) throw e.error
@@ -180,6 +183,7 @@ export default function DenemelerPage() {
   }
 
   const [del, setDel] = useState<ExamRow | null>(null)
+  const [kisa, setKisa] = useState<ExamRow | null>(null)
   // Toplu rapor merkezi: seçilen denemenin bütün veli raporları (PDF / WhatsApp)
   const [toplu, setToplu] = useState<ExamRow | null>(null)
   async function removeExam(e: ExamRow): Promise<string | null> {
@@ -334,6 +338,7 @@ export default function DenemelerPage() {
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
           />
+          {kisa && <KisaAdPenceresi key={kisa.id} exam={kisa} onClose={() => setKisa(null)} />}
           {toplu && (
             <Suspense fallback={null}>
               <TopluRapor key={toplu.id} exam={toplu} onClose={() => setToplu(null)} />
@@ -351,6 +356,9 @@ export default function DenemelerPage() {
                           <div className="m" style={{ fontSize: 12 }}>
                             {e.grade ? `${e.grade}. sınıf` : ''} {e.exam_type ? `· ${e.exam_type}${e.yks_part ? ` / ${e.yks_part}` : ''}` : ''}
                           </div>
+                          <button className="kisa-ad" onClick={() => setKisa(e)} aria-label={`${e.name} kısa adını değiştir`} data-testid="kisa-ad">
+                            Tabloda: <b>{denemeKisaAd(e)}</b> <Icon name="pen" size={12} />
+                          </button>
                         </td>
                         <td>
                           <span className={`chip ${e.status === 'yayinda' ? 'up' : e.status === 'taslak' ? 'gold' : 'n'}`} data-testid="exam-status">

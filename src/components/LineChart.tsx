@@ -10,6 +10,7 @@ import { chartLabel } from '@/lib/chartLabel'
 export function LineChart({
   values,
   labels,
+  adlar = labels,
   onSelect,
   avg,
   width = 640,
@@ -17,6 +18,8 @@ export function LineChart({
 }: {
   values: number[]
   labels: string[]
+  /** Etiket kısa adsa tam adlar: ipucunda ve ekran okuyucuda görünür */
+  adlar?: string[]
   onSelect?: (i: number) => void
   avg?: boolean
   width?: number
@@ -82,7 +85,7 @@ export function LineChart({
           className={onSelect ? 'xl' : undefined}
           role={onSelect ? 'button' : undefined}
           tabIndex={onSelect ? 0 : undefined}
-          aria-label={onSelect ? `${labels[i]} detayı` : undefined}
+          aria-label={onSelect ? `${adlar[i]} detayı` : undefined}
           onClick={onSelect ? () => onSelect(i) : undefined}
           onKeyDown={onSelect ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(i)) : undefined}
         >
@@ -92,7 +95,7 @@ export function LineChart({
             {fmt(v)}
           </text>
           <text className="lbl" x={X(i)} y={H - 10} textAnchor="middle" fill="var(--ink-muted)" fontSize="12.5" textDecoration={onSelect ? 'underline' : undefined}>
-            <title>{labels[i]}</title>
+            <title>{adlar[i]}</title>
             {chartLabel(labels[i] ?? '', Math.max(3, Math.min(28, Math.floor((W - 80) / Math.max(1, values.length) / 8))))}
           </text>
         </g>

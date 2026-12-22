@@ -264,6 +264,7 @@ export default function YonetimPage() {
   const item = TABS.find(([k]) => k === tab)!
   const off = item[2] && !mods[item[2]]
   const [q, setQ] = useState('')
+  const [menuAcik, setMenuAcik] = useState(false)
   const needle = fold(q.trim())
   const match = ([k, l]: [Tab, string, ModuleId?]) => !needle || fold(`${l} ${KEYWORDS[k] ?? ''}`).includes(needle)
   const [kapaliGruplar, setKapaliGruplar] = useState<string[]>(kapaliGruplariOku)
@@ -278,6 +279,70 @@ export default function YonetimPage() {
       return yeni
     })
 
+  // Bölüm listesi iki yerde: geniş ekranda soldaki menü, telefonda "Bölüm değiştir" penceresi (her grup açık)
+  const bolumler = (tel: boolean) => {
+    const onek = tel ? 'tel-' : ''
+    const sec = (k: Tab) => {
+      setTab(k)
+      if (tel) {
+        setMenuAcik(false)
+        setQ('')
+      }
+    }
+    return (
+      <>
+        <label className="field" htmlFor={`${onek}ySearch`} style={{ marginBottom: 6 }}>
+          <span className="sr-only">Yönetimde ara</span>
+          <input id={`${onek}ySearch`} type="search" placeholder="Ayar ya da bölüm ara…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        {needle && !TABS.some(match) && (
+          <span className="m" style={{ fontSize: 13 }}>
+            Eşleşen bölüm yok.
+          </span>
+        )}
+        {GROUPS.filter((g) => g.items.some(match)).map((g) => {
+          // Kapalı modülün bölümü grubun sonuna iner ve soluk görünür; sıra yalnız görünüşte değişir.
+          const ogeler = g.items.filter(match).sort((a, b) => Number(!!a[2] && !mods[a[2]]) - Number(!!b[2] && !mods[b[2]]))
+          const aktifBurada = g.items.some(([k]) => k === tab)
+          const acik = tel || !!needle || aktifBurada || !kapaliGruplar.includes(g.title)
+          const gid = `${onek}ygrp-${g.title.replace(/\W+/g, '-')}`
+          return (
+            <div key={g.title} className="ygrp">
+              {tel || needle ? (
+                <span className="label">{g.title}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="ygrp-bas label"
+                  aria-expanded={acik}
+                  aria-controls={gid}
+                  disabled={aktifBurada}
+                  title={aktifBurada ? 'Açık bölüm bu grupta' : undefined}
+                  onClick={() => grupDegistir(g.title)}
+                >
+                  <span>{g.title}</span>
+                  <span aria-hidden="true" className="ygrp-ok">
+                    {acik ? '▾' : '▸'}
+                  </span>
+                </button>
+              )}
+              {acik && (
+                <div id={gid} className="ygrp-ogeler">
+                  {ogeler.map(([k, l, m]) => (
+                    <button key={k} type="button" aria-pressed={tab === k} onClick={() => sec(k)} className={m && !mods[m] ? 'ykapali' : undefined}>
+                      {l}
+                      {m && !mods[m] && <span className="chip n">kapalı</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </>
+    )
+  }
+
   return (
     <>
       <div className="head a">
@@ -290,55 +355,20 @@ export default function YonetimPage() {
         </div>
       </div>
       <div className="ymc">
-        <div className="ymenu a" role="group" aria-label="Yönetim bölümü">
-          <label className="field" htmlFor="ySearch" style={{ marginBottom: 6 }}>
-            <span className="sr-only">Yönetimde ara</span>
-            <input id="ySearch" type="search" placeholder="Ayar ya da bölüm ara…" value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
-          {needle && !TABS.some(match) && (
-            <span className="m" style={{ fontSize: 13 }}>
-              Eşleşen bölüm yok.
-            </span>
-          )}
-          {GROUPS.filter((g) => g.items.some(match)).map((g) => {
-            // Kapalı modülün bölümü grubun sonuna iner ve soluk görünür; sıra yalnız görünüşte değişir.
-            const ogeler = g.items.filter(match).sort((a, b) => Number(!!a[2] && !mods[a[2]]) - Number(!!b[2] && !mods[b[2]]))
-            const aktifBurada = g.items.some(([k]) => k === tab)
-            const acik = !!needle || aktifBurada || !kapaliGruplar.includes(g.title)
-            const gid = `ygrp-${g.title.replace(/\W+/g, '-')}`
-            return (
-              <div key={g.title} className="ygrp">
-                {needle ? (
-                  <span className="label">{g.title}</span>
-                ) : (
-                  <button
-                    type="button"
-                    className="ygrp-bas label"
-                    aria-expanded={acik}
-                    aria-controls={gid}
-                    disabled={aktifBurada}
-                    title={aktifBurada ? 'Açık bölüm bu grupta' : undefined}
-                    onClick={() => grupDegistir(g.title)}
-                  >
-                    <span>{g.title}</span>
-                    <span aria-hidden="true" className="ygrp-ok">
-                      {acik ? '▾' : '▸'}
-                    </span>
-                  </button>
-                )}
-                {acik && (
-                  <div id={gid} className="ygrp-ogeler">
-                    {ogeler.map(([k, l, m]) => (
-                      <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={m && !mods[m] ? 'ykapali' : undefined}>
-                        {l}
-                        {m && !mods[m] && <span className="chip n">kapalı</span>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          })}
+        <button type="button" className="btn ymenu-ac" aria-haspopup="dialog" onClick={() => setMenuAcik(true)}>
+          <Icon name="grid" size={18} />
+          <span>{item[1]}</span>
+          <b>Bölüm değiştir</b>
+        </button>
+        {menuAcik && (
+          <Modal title="Bölüm seç" odakPencere onClose={() => (setMenuAcik(false), setQ(''))}>
+            <div className="ymenu ymenu-tel" role="group" aria-label="Yönetim bölümleri">
+              {bolumler(true)}
+            </div>
+          </Modal>
+        )}
+        <div className="ymenu ymenu-yan a" role="group" aria-label="Yönetim bölümü">
+          {bolumler(false)}
         </div>
         <div className="stack" style={{ minWidth: 0 }}>
           <h2 className="a" style={{ fontSize: 20 }}>

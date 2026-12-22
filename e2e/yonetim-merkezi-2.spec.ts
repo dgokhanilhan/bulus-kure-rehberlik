@@ -196,7 +196,7 @@ test.describe.serial('Yönetim Merkezi genişletme', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await loginAdmin(page, secret)
     await page.goto('/yonetim?sekme=ogrenciler')
-    await expect(page.getByLabel('Yönetimde ara')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Öğrenciler.*Bölüm değiştir/ })).toBeVisible()
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(over).toBeLessThanOrEqual(1)
   })

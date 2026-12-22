@@ -9,6 +9,7 @@ import { initials, todayISO, trD, trDW } from '@/lib/format'
 import { DENEME_GRADE } from '@/lib/roles'
 import { Icon } from '@/components/Icon'
 import { Dropdown, Seg } from '@/components/Indicator'
+import { denemeKisaAd } from '@/lib/denemeAd'
 import { Modal } from '@/components/Modal'
 import { Cip } from '@/components/ui'
 import { useExamContext } from '@/lib/sinavBaglami'
@@ -213,7 +214,7 @@ export default function SiniflarPage() {
                     title={`${e.name} · ${trD(e.exam_date)} · ${netler[i]?.giren ?? 0}/${inClass.length} öğrenci girdi`}
                     data-testid="heat-deneme"
                   >
-                    <span className="heat-ad">{e.name}</span>
+                    <span className="heat-ad">{denemeKisaAd(e)}</span>
                     <span className="mono" style={{ display: 'block', fontWeight: 500 }}>
                       {netler[i]?.ort == null ? 'net —' : `${fmt(netler[i]!.ort!)} net`}
                     </span>

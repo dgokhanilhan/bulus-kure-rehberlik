@@ -10,6 +10,7 @@ import { validPdfTopics, pdfTopicKey } from './pdfTopics'
 export interface GenelExam {
   id: string
   name: string
+  short_name?: string | null
   exam_date: string
   exam_type: ExamType | null
   yks_part: YksPart | null
@@ -217,7 +218,7 @@ export function genelDataset(input: {
     })
   return {
     subjects,
-    exams: exams.map((e) => ({ id: e.id, name: e.name, publisher: e.publisher, exam_date: e.exam_date })),
+    exams: exams.map((e) => ({ id: e.id, name: e.name, short_name: e.short_name, publisher: e.publisher, exam_date: e.exam_date })),
     questionsByExam,
     questionsByResult,
     outcomes: [...outcomes.values()],
