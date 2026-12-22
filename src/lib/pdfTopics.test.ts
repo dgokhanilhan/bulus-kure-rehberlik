@@ -49,3 +49,18 @@ it('konuları gizlenen denemede PDF konusu okunmaz; puan ve netler aynen kalır'
  expect(ds.outcomes.some(o=>o.isTopic)).toBe(false)
  expect(ds.results[0]!.topics ?? []).toEqual([])
 })
+it('çift işaretli sorunun konusu diğer öğrencilerden tek çıkarsa düzelir; belirsizse ders dışarıda kalır, sonuç değişmez',async()=>{
+ // @ts-expect-error motor JS
+ const {akbimCiftIsaretCoz}=await import('../../public/engine/genel.mjs')
+ const kayit=(isaret:(string|null)[],topics:object[])=>({items:isaret.map((mark,i)=>({section:'MAT',q:i+1,key:'ABC'[i],mark})),topics,sections:[{label:'MAT',n:3,d:0,y:1,b:2}]})
+ const konu=(title:string,n:number,d:number,y:number)=>({section:'MAT',title,n,d,y,b:n-d-y})
+ const elenen=()=>[[{label:'MAT',topics:[konu('A',1,0,1),konu('B',2,0,1)]}],[]]
+ const kesin=[kayit(['-',null,null],[]),kayit(['+',null,null],[konu('A',1,1,0),konu('B',2,0,0)])]
+ const once=structuredClone(kesin.map(({items,sections})=>({items,sections})))
+ akbimCiftIsaretCoz(kesin,elenen())
+ expect(kesin[0]!.topics).toEqual([konu('A',1,0,1),konu('B',2,0,0)])
+ expect(kesin.map(({items,sections})=>({items,sections}))).toEqual(once)
+ const belirsiz=[kayit(['-',null,null],[]),kayit([null,null,null],[konu('A',1,0,0),konu('B',2,0,0)])]
+ akbimCiftIsaretCoz(belirsiz,elenen())
+ expect(belirsiz[0]!.topics).toEqual([])
+})

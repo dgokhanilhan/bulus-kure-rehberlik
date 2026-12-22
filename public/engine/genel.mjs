@@ -5,7 +5,7 @@
 import mupdf from './mupdf/mupdf.js'
 import { sha256 } from './hashes/sha2.js'
 
-export const ENGINE = 'genel-1.3.3'
+export const ENGINE = 'genel-1.3.4'
 const num = (s) => {
   const t = String(s ?? '')
     .trim()
@@ -275,6 +275,7 @@ export const FAMILIES = {
     },
     parse(pages) {
       const recs = [],
+        elenen = [], // sayfa başına: çift işaretleme yüzünden konu tablosu tutmayan dersler
         failed = []
       for (const p of pages) {
         if (!akbimPage(p)) {
@@ -307,7 +308,9 @@ export const FAMILIES = {
           topics: akbimTopics(p, secs),
           warnings: [],
         })
+        elenen.push(akbimTekCiftIsaret(p, secs))
       }
+      akbimCiftIsaretCoz(recs, elenen)
       return { recs, failed }
     },
   },
@@ -722,7 +725,7 @@ function akbimSections(p, grade) {
   return { secs, english }
 }
 // Konu tablosu soru numarası içermez. Cevaplara yapay soru-konu eşlemesi yapılmaz.
-export function akbimTopics(p, secs) {
+function akbimHamTopics(p, secs) {
   const heads = p.lines.filter(l => l.t === 'KONU ADI').sort((a,b) => a.x-b.x)
   const topics = []
   let section = null
@@ -745,14 +748,98 @@ export function akbimTopics(p, secs) {
       topics.push({section, title:clean(line.t), n,d,y,b:n-d-y})
     }
   }
+  return topics
+}
+const konuTopla = (group, k) => group.reduce((sum, x) => sum + x[k], 0)
+export function akbimTopics(p, secs) {
+  const topics = akbimHamTopics(p, secs)
   // Eksik/yanlış sütun okuması o dersin tamamını dışarıda bırakır; netlere dokunmaz.
   return topics.filter(t => {
     const sec=secs.find(s=>s.label===t.section), group=topics.filter(x=>x.section===t.section)
     return new Set(group.map(x=>x.title)).size===group.length &&
-      ['n','d','y','b'].every(k=>group.reduce((sum,x)=>sum+x[k],0)===sec?.[k])
+      ['n','d','y','b'].every(k=>konuTopla(group,k)===sec?.[k])
   })
 }
+// Çift işaretlenen soru cevap satırında "*" basılır; karne onu ders sonucunda boş, konu tablosunda yanlış sayar. Bu yüzden
+// ders toplamı tam 1 yanlış fazla çıkar. Yalnız bu durum (tek "*", fark tam 1) aday olur; başka tutarsızlık dışarıda kalır.
+function akbimTekCiftIsaret(p, secs) {
+  const ham = akbimHamTopics(p, secs), out = []
+  for (const sec of secs) {
+    const g = ham.filter((t) => t.section === sec.label)
+    if (!g.length || new Set(g.map((t) => t.title)).size !== g.length) continue
+    if (konuTopla(g, 'n') !== sec.n || konuTopla(g, 'd') !== sec.d || konuTopla(g, 'y') !== sec.y + 1) continue
+    if (akbimYildiz(p, sec) === 1) out.push({ label: sec.label, topics: g })
+  }
+  return out
+}
+/** "*" sorusunun konusu, aynı cevap anahtarlı öğrencilerin konu sayılarıyla çelişmeyen TEK konuysa bulunur; değilse ders dışarıda
+ *  kalır (tahmin yok). Yalnız konu tablosu düzelir (o konuda 1 yanlış → 1 boş); D/Y/B/net ve cevaplara dokunulmaz. */
+export function akbimCiftIsaretCoz(recs, elenen) {
+  const soru = (r, label) => r.items.filter((q) => q.section === label).sort((a, b) => a.q - b.q)
+  const anahtar = (qs) => qs.map((q) => q.key ?? '?').join('')
+  elenen.forEach((dersler, i) => {
+    for (const { label, topics } of dersler) {
+      const qs = soru(recs[i], label)
+      if (qs.length !== konuTopla(topics, 'n')) continue
+      const adlar = topics.map((t) => t.title)
+      const satir = (r, ts) => ({ isaret: soru(r, label).map((q) => q.mark), d: ts.map((t) => t.d), y: ts.map((t) => t.y) })
+      const digerleri = recs
+        .filter((r, j) => j !== i && anahtar(soru(r, label)) === anahtar(qs))
+        .map((r) => ({ r, ts: topics.map((t) => r.topics.find((x) => x.section === label && x.title === t.title && x.n === t.n)) }))
+        .filter((x) => x.ts.every(Boolean) && x.r.topics.filter((t) => t.section === label).length === adlar.length)
+        .map((x) => satir(x.r, x.ts))
+      if (!digerleri.length) continue
+      const uyan = []
+      for (let k = 0; k < topics.length; k++) {
+        if (!topics[k].y) continue
+        const aday = topics.map((t, m) => (m === k ? { ...t, y: t.y - 1, b: t.b + 1 } : t))
+        const sonuc = konuDagilimiVar(topics.map((t) => t.n), [satir(recs[i], aday), ...digerleri])
+        if (sonuc !== false) uyan.push({ aday, kesin: sonuc === true })
+      }
+      if (uyan.length === 1 && uyan[0].kesin) recs[i].topics.push(...uyan[0].aday)
+    }
+  })
+}
+/** Soruların konulara, bütün satırların konu başına D/Y sayılarını sağlayan bir dağılımı var mı? null: sınır aşıldı, bilinmiyor. */
+function konuDagilimiVar(n, satirlar) {
+  const kalan = [...n], S = satirlar.map((s) => ({ isaret: s.isaret, d: [...s.d], y: [...s.y] }))
+  const dolu = (q) => S.filter((s) => s.isaret[q]).length
+  const sira = S[0].isaret.map((_, q) => q).sort((a, b) => dolu(b) - dolu(a))
+  let adim = 0
+  const git = (i) => {
+    if (i === sira.length) return S.every((s) => s.d.every((v) => !v) && s.y.every((v) => !v))
+    if (++adim > 200000) return null
+    const q = sira[i]
+    for (let k = 0; k < kalan.length; k++) {
+      if (!kalan[k]) continue
+      const al = (s, x) => { if (s.isaret[q] === '+') s.d[k] += x; else if (s.isaret[q] === '-') s.y[k] += x }
+      kalan[k]--
+      for (const s of S) al(s, -1)
+      const r = S.every((s) => s.d[k] >= 0 && s.y[k] >= 0 && s.d[k] + s.y[k] <= kalan[k]) ? git(i + 1) : false
+      kalan[k]++
+      for (const s of S) al(s, 1)
+      if (r !== false) return r
+    }
+    return false
+  }
+  return git(0)
+}
 
+/** Dersin öğrenci cevabı satırındaki "*" (çift işaretleme) sayısı */
+function akbimYildiz(p, sec) {
+  const satir = akbimCevapSatiri(p, sec)
+  if (!satir) return 0
+  return p.cs.filter((c) => c.c === '*' && Math.abs((c.y0 + c.y1) / 2 - (satir.st.y + 4)) < 7 && c.x0 >= satir.lab.x + 60 && c.x1 <= satir.lab.x + 280).length
+}
+function akbimCevapSatiri(p, sec) {
+  for (const lab of p.lines.filter((l) => /ANAH\.?$|CEV\.$/.test(l.t))) {
+    const raw = nl(lab.t.replace(/\s*CEV\.?(\s*ANAH\.?)?$/, ''))
+    if (!raw || !(nl(sec.raw).startsWith(raw) || raw.startsWith(nl(sec.raw)))) continue
+    const st = p.lines.filter((l) => l.t === 'ÖĞRENCİ CEVABI' && Math.abs(l.x - lab.x) < 6 && l.y > lab.y + 4).sort((a, b) => a.y - b.y)[0]
+    if (st) return { lab, st }
+  }
+  return null
+}
 function akbimItems(p, secs) {
   const items = []
   const ys = p.lines.filter((l) => /CEV\.?$|CEV\. ANAH\.$|ANAH\.$/.test(l.t) || /CEV\. ANAH\./.test(l.t))
