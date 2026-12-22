@@ -37,11 +37,10 @@ export interface Exam {
   name: string
   publisher: string | null
   exam_date: string
-  /** Grafik ve tablo başlığı için kısa ad (okul girer); yoksa tam ad kısaltılmadan gösterilir. */
+  /** Grafik ve tablo başlığı için okulun yazdığı kısa ad; yoksa addan önerilir (denemeAd.ts). */
   short_name?: string | null
 }
-/** Deneme kısa adı: girilmişse o, yoksa tam ad (kısaltma uydurulmaz). */
-export const denemeKisaAd = (e: Pick<Exam, 'name' | 'short_name'>) => e.short_name?.trim() || e.name
+export { denemeKisaAd } from './denemeAd'
 export interface SubjectResult {
   d: number
   y: number

@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Icon } from '@/components/Icon'
+import { denemeKisaAd } from '@/lib/denemeAd'
 import { Modal } from '@/components/Modal'
 import { useToast } from '@/components/Toast'
 import {
@@ -131,7 +132,7 @@ function DenemeKart({ d }: { d: BbtsSatir }) {
         <span className="m">{tarihUzun(d.exam_date)}</span>
         <SeriEtiket s={d.seri} />
       </div>
-      <b className="bbts-deneme-ad">{d.name}</b>
+      <b className="bbts-deneme-ad" title={d.name}>{denemeKisaAd(d)}</b>
       <dl className="bbts-kv">
         <div>
           <dt>Öğrenci</dt>
@@ -244,7 +245,7 @@ function DersKart({ kod, denemeler, ogretmenler }: { kod: string; denemeler: Bbt
               <th scope="row">
                 <span className="bbts-t-tarih">{tarihKisa(d.exam_date)}</span>
                 <span className="bbts-t-ad" title={d.name}>
-                  {d.name}
+                  {denemeKisaAd(d)}
                 </span>
               </th>
               <td>

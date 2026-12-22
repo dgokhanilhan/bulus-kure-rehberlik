@@ -240,6 +240,7 @@ export const useExamsAdmin = () =>
 export interface GenelExam {
   id: string
   name: string
+  short_name?: string | null
   exam_date: string
   grade: number
   exam_type: ExamType
@@ -268,7 +269,7 @@ export function useGenelDataset(enabled = true) {
       const [e, r] = await Promise.all([
         supabase
           .from('exams')
-          .select('id, name, exam_date, grade, exam_type, yks_part, exam_code, publisher, exam_template_id')
+          .select('id, name, short_name, exam_date, grade, exam_type, yks_part, exam_code, publisher, exam_template_id')
           .neq('exam_type', 'LGS')
           .eq('status', 'yayinda')
           .order('exam_date'),

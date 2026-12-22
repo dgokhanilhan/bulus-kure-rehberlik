@@ -174,7 +174,7 @@ export default function OgrenciPage() {
     <>
       <BackLink />
       <div className="head a" style={{ ['--d' as string]: 1, alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+        <div className="ogr-bas" style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
           <span className="av" style={{ width: 58, height: 58, fontFamily: 'var(--font-display)', fontSize: 21 }}>
             {initials(s.full_name)}
           </span>
@@ -192,15 +192,15 @@ export default function OgrenciPage() {
           <div className="btns ogr-eylem">
             <button className="btn" onClick={() => setModal({ t: 'meeting' })}>
               <Icon name="cal" size={18} />
-              Görüşme planla
+              <span data-kisa="Görüşme">Görüşme planla</span>
             </button>
             <button className="btn" disabled={!L} onClick={() => L && openReport({ type: 'veli', sid: s.id, eid: L.exam.id })}>
               <Icon name="doc" size={18} />
-              Veli raporu
+              <span data-kisa="Rapor">Veli raporu</span>
             </button>
             <button className="btn pri" onClick={() => setModal({ t: 'task' })}>
               <Icon name="task" size={18} />
-              Görev ata
+              <span data-kisa="Görev">Görev ata</span>
             </button>
             <EylemMenusu etiket="Öğrenci işlemleri" ogeler={[{ etiket: 'Öğrenciyi sil', ikon: 'trash', tehlikeli: true, onClick: () => setDelOpen(true) }]} />
           </div>
@@ -243,10 +243,10 @@ export default function OgrenciPage() {
           )}
         </div>
       )}
-      <div className={`stats${Object.keys(L?.result.scores ?? {}).length ? ' has-field-scores' : ''}`}>
+      <div className={`stats ogr-sayilar${Object.keys(L?.result.scores ?? {}).length ? ' has-field-scores' : ''}`}>
         <div className="card stat a lift" style={{ ['--d' as string]: 2 }}>
-          <span className="m" style={{ fontSize: 13 }}>
-            Puan{L ? ` · ${L.exam.name}` : ''}
+          <span className="m" style={{ fontSize: 13 }} data-kisa="Puan">
+            Puan{L ? ` · ${denemeKisaAd(L.exam)}` : ''}
           </span>
           <ScoreCards score={L?.result.score ?? null} scores={L?.result.scores} compact={!Object.keys(L?.result.scores ?? {}).length} />
           <span
@@ -260,7 +260,7 @@ export default function OgrenciPage() {
           </span>
         </div>
         <div className="card stat a lift" style={{ ['--d' as string]: 3 }}>
-          <span className="m" style={{ fontSize: 13 }}>
+          <span className="m" style={{ fontSize: 13 }} data-kisa="Net">
             Toplam net
           </span>
           <span className="big" style={{ fontSize: 27 }}>
@@ -272,28 +272,28 @@ export default function OgrenciPage() {
                 {netDelta >= 0 ? '↑' : '↓'} {fmt(Math.abs(netDelta))}
               </b>
             )}
-            Kendi ortalaması {nets.length ? fmt(nets.reduce((a, b) => a + b, 0) / nets.length) : '—'}
+            <span className="ogr-ort">Kendi ortalaması {nets.length ? fmt(nets.reduce((a, b) => a + b, 0) / nets.length) : '—'}</span>
           </span>
         </div>
         <div className="card stat a lift" style={{ ['--d' as string]: 4 }}>
-          <span className="m" style={{ fontSize: 13 }}>
+          <span className="m" style={{ fontSize: 13 }} data-kisa="Tekrar">
             Tekrar eden hata
           </span>
           <span className="big" style={{ fontSize: 27 }}>
             {rep.length}
           </span>
-          <span className="m" style={{ fontSize: 13 }}>
+          <span className="m" style={{ fontSize: 13 }} data-kisa="konu">
             konu · birden çok denemede yanlış
           </span>
         </div>
         <div className="card stat a lift" style={{ ['--d' as string]: 5 }}>
-          <span className="m" style={{ fontSize: 13 }}>
+          <span className="m" style={{ fontSize: 13 }} data-kisa="Görev">
             Açık görev
           </span>
           <span className="big" style={{ fontSize: 27 }}>
             {openT.length}
           </span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: lateAny ? 'var(--signal)' : 'var(--ink-muted)' }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: lateAny ? 'var(--signal)' : 'var(--ink-muted)' }} data-kisa={lateAny ? '↓ geciken' : 'zamanında'}>
             {lateAny ? '↓ Gecikmiş var' : 'Zamanında'}
           </span>
         </div>

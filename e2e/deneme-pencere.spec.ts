@@ -69,7 +69,7 @@ test('grafikteki deneme noktası pencere açar', async ({ page }) => {
   await page.goto('/ozet')
   const bolum = page.getByTestId('genel-denemeler')
   await expect(bolum).toBeVisible()
-  await bolum.getByRole('button', { name: /Pencere Denemesi 1 detayı/ }).click()
+  await bolum.getByRole('button', { name: /Pencere 1 detayı/ }).click()
   const pencere = page.getByRole('dialog', { name: /Pencere Denemesi 1/ })
   await expect(pencere).toBeVisible()
   await expect(pencere.getByTestId('bolum-satiri').filter({ hasText: 'Matematik' })).toContainText('8')

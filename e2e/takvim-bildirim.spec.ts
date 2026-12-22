@@ -72,6 +72,29 @@ test.describe.serial('Takvim ve bildirimler', () => {
     await expect(page.getByRole('dialog', { name: TITLE })).toBeVisible()
   })
 
+  test('bildirim merkezi: aynı gün aynı tür tek satırda; açılır ve topluca okundu yapılır', async ({ page }) => {
+    const { data: v } = await svc.from('profiles').select('id').eq('email', DEMO.veli[0]).single()
+    const M = ['E2E grup bir', 'E2E grup iki', 'E2E grup üç']
+    await svc.from('notifications').delete().like('text', 'E2E grup %')
+    // Eski tarih: başka bildirimlerle karışmasın
+    const { error } = await svc.from('notifications').insert(M.map((text) => ({ user_id: v!.id, text, link: {}, type: 'sistem', created_at: '2020-03-04T09:00:00+03:00' })))
+    expect(error).toBeNull()
+    await login(page, ...DEMO.veli)
+    await inApp(page)
+    await page.goto('/bildirimler')
+    const grup = page.getByRole('group', { name: '4 Mart 2020' }).getByTestId('bildirim-grubu')
+    await expect(grup).toContainText('Sistem · 3 bildirim')
+    await expect(page.getByTestId('notification').filter({ hasText: 'E2E grup' })).toHaveCount(0)
+    await grup.getByRole('button', { name: /3 bildirim/ }).click()
+    for (const m of M) await expect(grup.getByTestId('notification').filter({ hasText: m })).toBeVisible()
+    await axe(page, 'bildirim grubu')
+    await grup.getByRole('button', { name: 'Bu 3 bildirimi okundu yap' }).click()
+    await expect(grup).not.toContainText('okunmamış')
+    const { data } = await svc.from('notifications').select('read_at').like('text', 'E2E grup %')
+    expect(data!.every((x) => x.read_at)).toBe(true)
+    await svc.from('notifications').delete().like('text', 'E2E grup %')
+  })
+
   test('bildirim merkezi: tümünü okundu işaretle', async ({ page }) => {
     const { data: v } = await svc.from('profiles').select('id').eq('email', DEMO.veli[0]).single()
     await svc.from('notifications').insert({ user_id: v!.id, text: 'E2E okunmamış bildirim', link: {} })

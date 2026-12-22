@@ -93,7 +93,7 @@ describe('kısa adlar (okulun girdiği)', () => {
     expect(kisaKonu({ code: 'E8.1.R2', subject: 'ING', title: 'Uzun', short_name: 'Davet mektubu okuma' })).toBe('Davet mektubu okuma')
     expect(kisaKonu({ code: 'E8.1.R2', subject: 'ING', title: 'Uzun', short_name: '  ' })).toBe('Friendship ünitesi · okuma')
     expect(denemeKisaAd({ name: 'Özdebir LGS Türkiye Geneli 3. Deneme', short_name: 'Özdebir 3' })).toBe('Özdebir 3')
-    expect(denemeKisaAd({ name: 'Özdebir LGS Türkiye Geneli 3. Deneme', short_name: null })).toBe('Özdebir LGS Türkiye Geneli 3. Deneme')
+    expect(denemeKisaAd({ name: 'Özdebir LGS Türkiye Geneli 3. Deneme', short_name: null })).toBe('Özdebir LGS TG-3')
   })
 })
 
