@@ -1,6 +1,6 @@
 import { AnalysisDisclosure } from './AnalysisDisclosure'
 import { ScoreCards } from './ScoreCards'
-import { SUBJECTS, fmt, subjectOf, totalNet, wrongOutcomes, outcomeSourceLabel, type Dataset, type Exam, type Result } from '@/lib/analiz'
+import { SUBJECTS, fmt, questionsFor, subjectOf, totalNet, wrongOutcomes, outcomeSourceLabel, type Dataset, type Exam, type Result } from '@/lib/analiz'
 import { pdfTopicKey } from '@/lib/pdfTopics'
 import { trD } from '@/lib/format'
 import { Modal } from './Modal'
@@ -11,7 +11,8 @@ export function ExamModal({ ds, exam, result, prev, studentName, onClose, onRepo
   const blankTopics = new Set(result.topics?.filter(t=>t.b>0 && t.y===0).map(pdfTopicKey))
   const targets = [...wrong, ...ds.outcomes.filter(o=>blankTopics.has(o.code))]
   const missing = unreadable || (!result.outcomes_ok && !result.topics?.length && !result.kazanim)
-  const missingTopicSubjects = result.topics?.length ? ds.subjects.filter(s=>result.subjects[s.code] && !result.topics!.some(t=>t.section===s.code)) : []
+  const sorular = questionsFor(ds, result)
+  const missingTopicSubjects = result.topics?.length ? ds.subjects.filter(s=>result.subjects[s.code] && !result.topics!.some(t=>t.section===s.code) && !sorular.some(q=>q.subject===s.code && q.outcome_code)) : []
   const sub = [exam.publisher, trD(exam.exam_date), result.score != null ? `Puan ${fmt(result.score)}` : null, `Net ${fmt(totalNet(result), 2)}`].filter(Boolean).join(' · ')
   return (
     <Modal

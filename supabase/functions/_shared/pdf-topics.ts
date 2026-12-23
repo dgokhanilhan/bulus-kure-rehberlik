@@ -1,5 +1,9 @@
 /** PDF'nin konu başına verdiği sayılar; resmî kazanım veya soru eşlemesi değildir. */
-export interface PdfTopic { section: string; title: string; n: number; d: number; y: number; b: number }
+export interface PdfTopic {
+  section: string; title: string; n: number; d: number; y: number; b: number
+  /** Satırın soru düzeyinde kazanıma bağlanan kısmı (varsa): analizde bir kez sayılsın diye düşülür (kalanKonular). */
+  soru?: { n: number; d: number; y: number; b: number }
+}
 export const pdfTopicKey = (t: PdfTopic) => `pdf-topic:${t.section}:${t.title.trim().toLocaleUpperCase('tr')}`
 
 /** Kaynaktan gelen sayıları her okumada ders toplamlarıyla doğrula. */
