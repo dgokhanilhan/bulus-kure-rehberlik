@@ -25,12 +25,14 @@ import {
   type Homework,
   type Task,
 } from '@/lib/data'
+import { DERS_AD } from '@/lib/bbts'
 import { SUBJECTS, fmt, indexResults, repeats, studentExams, subjectOf, totalNet } from '@/lib/analiz'
 import { defterKur } from '@/lib/destek'
 import { useKonuCalisma, useKonuIsaretle, useSoruTalepler } from '@/lib/destekData'
 import { usePanoNotlar } from '@/lib/panoData'
 import { useAyar } from '@/lib/ayarlar'
-import { DURUM_TR, durum, referansPuan } from '@/lib/hedef'
+import { DURUM_TR, durum, referansPuan, dilimYaz, type PuanTuru } from '@/lib/hedef'
+import { yksReferans } from '@/lib/yksRef'
 import { lgsYuzdelikleri, useDenemePuanlari } from './HedefTab'
 import { ortYuzdelik, yuzdeYaz } from '@/lib/yuzdelik'
 import { addDays, isoDow, localDate, localHM, todayISO, trD, trDW } from '@/lib/format'
@@ -528,6 +530,7 @@ interface HedefSatir {
   sinav: 'LGS' | 'YKS'
   kurum: string
   program: string | null
+  puan_turu: PuanTuru | null
   taban_puan: number | null
   yuzdelik: number | null
 }
@@ -547,18 +550,21 @@ export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: bool
       }))
     },
   })
-  // Hedefler bölümüyle aynı referans: LGS denemelerinin son 3 puan ortalaması (YKS'de puan türü farklı olduğundan yalnız taban gösterilir)
+  // Hedefler bölümüyle aynı referans: LGS denemelerinin son 3 puan ortalaması ; YKS'de her bölüm kendi puan türünün referansıyla (yksRef)
   const puanlar = useDenemePuanlari(s.id)
-  const yzTr = sinav === 'LGS' ? ortYuzdelik(lgsYuzdelikleri(puanlar.data), 'tr').y : null
+  const lgsYz = sinav === 'LGS' ? ortYuzdelik(lgsYuzdelikleri(puanlar.data), 'tr').y : null
   if (![8, 11, 12].includes(s.grade ?? 0) || q.isLoading || q.isError) return null
   const list = (q.data ?? []).filter((h) => h.sinav === sinav).slice(0, 3)
-  const ref =
+  const lgsRef =
     sinav === 'LGS' ? referansPuan((puanlar.data ?? []).filter((r) => r.exams.exam_type === 'LGS' || r.exams.exam_type === null).map((r) => r.score)) : null
   return (
     <Card id="hedefler" title="Hedefim" to="/hedefim" toLabel="Hedefim" d={d}>
       {list.length ? (
         <>
           {list.map((h, i) => {
+            const yr = sinav === 'YKS' ? yksReferans(puanlar.data ?? [], h.puan_turu ?? 'SAY') : null
+            const ref = yr ? yr.puan : lgsRef
+            const yzTr = yr ? yr.tr.y : lgsYz
             const f = ref !== null && h.taban_puan !== null ? ref - h.taban_puan : null
             return (
               <div key={i} className="as-li">
@@ -566,8 +572,8 @@ export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: bool
                   <b>{h.sinav === 'YKS' ? `${h.program ?? ''} · ${h.kurum}` : h.kurum}</b>
                   <span className="m">
                     {h.taban_puan === null ? 'Taban puan yok' : `Taban ${fmt(h.taban_puan, 2)}`}
-                    {ref !== null && sinav === 'LGS' ? ` · tahmini puan ${fmt(ref, 1)}` : ''}
-                    {h.yuzdelik !== null && sinav === 'LGS' ? ` · ilk %${fmt(h.yuzdelik, 2)}${yzTr !== null ? ` (denemelerde ilk %${yuzdeYaz(yzTr)})` : ''}` : ''}
+                    {ref !== null ? ` · ${yr ? `${yr.kaynak} deneme` : 'tahmini puan'} ${fmt(ref, 1)}` : ''}
+                    {h.yuzdelik !== null ? ` · ilk %${dilimYaz(h.yuzdelik)}${yzTr !== null ? ` (denemelerde ilk %${yuzdeYaz(yzTr)})` : ''}` : ''}
                   </span>
                 </div>
                 {/* Hedefim sayfasıyla aynı durum etiketi (sınırda olan "Hedefe yakın"; tabana kalan puan ↓ ile) */}
@@ -581,7 +587,7 @@ export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: bool
             )
           })}
           <span className="m" style={{ fontSize: 12 }}>
-            {sinav === 'LGS' && ref === null && !puanlar.isLoading
+            {sinav === 'LGS' && lgsRef === null && !puanlar.isLoading
               ? 'Henüz LGS deneme puanı yok; ilk deneme sonucu girilince hedefe uzaklık burada görünür.'
               : 'Puanlar son denemelere göre tahminidir.'}
           </span>
@@ -589,8 +595,8 @@ export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: bool
       ) : (
         <Empty>
           {veli
-            ? 'Henüz hedef okul seçilmedi. Hedefim sayfasından okul ekleyebilirsiniz.'
-            : 'Henüz hedef okulun yok. Hedefim sayfasından okul ekleyebilirsin.'}
+            ? `Henüz hedef ${sinav === 'LGS' ? 'okul' : 'bölüm'} seçilmedi. Hedefim sayfasından ${sinav === 'LGS' ? 'okul' : 'bölüm'} ekleyebilirsiniz.`
+            : `Henüz hedef ${sinav === 'LGS' ? 'okulun' : 'bölümün'} yok. Hedefim sayfasından ${sinav === 'LGS' ? 'okul' : 'bölüm'} ekleyebilirsin.`}
         </Empty>
       )}
     </Card>
@@ -613,7 +619,7 @@ export function GorevlerKart({ s, d }: { s: Student; d: number }) {
               <div className="t">
                 <b>{t.topic}</b>
                 <span className="m">
-                  {SUBJECTS.find((x) => x.code === t.subject)?.ad ?? t.subject} · son gün {trD(t.due_date)}
+                  {SUBJECTS.find((x) => x.code === t.subject)?.ad ?? DERS_AD[t.subject] ?? t.subject} · son gün {trD(t.due_date)}
                 </span>
               </div>
               <span className={`chip ${t.completed_at ? 'up' : late ? 'down' : 'n'}`}>{t.completed_at ? '✓ Bitti' : late ? '↓ Gecikti' : 'Devam ediyor'}</span>

@@ -25,6 +25,7 @@ import { trD } from '@/lib/format'
 import { Seg } from './Indicator'
 import { LineChart } from './LineChart'
 import { Modal } from './Modal'
+import { varsayilanOturum } from '@/lib/genelVeriSeti'
 import { YuzdelikKart, yuzdeSatiri } from './Yuzdelik'
 
 const n2 = (x: number) => x.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
@@ -36,7 +37,11 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
   const tpls = useExamTemplates()
   const profiles = useExamProfiles()
   const tabs = yksTabs(grade)
-  const [part, setPart] = useState<YksPart>('TYT')
+  const [secim, setPart] = useState<YksPart | null>(null)
+  const part = useMemo(() => {
+    const benim = new Set((ds.data?.results ?? []).filter((r) => r.student_id === studentId).map((r) => r.exam_id))
+    return secim ?? varsayilanOturum((ds.data?.exams ?? []).filter((e) => benim.has(e.id)))
+  }, [secim, ds.data, studentId])
   const title = contextTitle(grade)
   const mine = useMemo(() => {
     const res = new Map((ds.data?.results ?? []).filter((r) => r.student_id === studentId).map((r) => [r.exam_id, r]))
@@ -123,7 +128,7 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
                 <div className="section-heading"><div><span className="label">Seçili deneme</span><h3>{shown.name}</h3></div>
                   <label className="field">Deneme seç<select value={shown.id} onChange={e => setSel(e.target.value)}>{mine.exams.map(e => <option key={e.id} value={e.id}>{e.name} · {trD(e.exam_date)}</option>)}</select></label>
                 </div>
-                <ScoreCards score={mine.res.get(shown.id)!.score} scores={examScores(mine.res.get(shown.id)?.source)} />
+                <ScoreCards score={mine.res.get(shown.id)!.score} scores={examScores(mine.res.get(shown.id)?.source, shown)} />
               </div>
               <Bolumler
                 exam={shown}
@@ -138,7 +143,7 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
       {acik && (
         <Modal title={acik.name} sub={`${trD(acik.exam_date)}${acik.publisher ? ` · ${acik.publisher}` : ''}`} width={640} onClose={() => setPencere(null)}>
           <div className="stack" style={{ gap: 14 }}>
-            <ScoreCards score={mine.res.get(acik.id)!.score} scores={examScores(mine.res.get(acik.id)?.source)} />
+            <ScoreCards score={mine.res.get(acik.id)!.score} scores={examScores(mine.res.get(acik.id)?.source, acik)} />
             {yuzdeSatiri(mine.res.get(acik.id)?.derece) && <p style={{ margin: 0 }}>Yüzdelik dilim: {yuzdeSatiri(mine.res.get(acik.id)?.derece)}</p>}
             <Bolumler
               exam={acik}
@@ -308,8 +313,12 @@ export function GenelSinifAnalizi({ studentIds, grade }: { studentIds: string[];
   const ds = useGenelDataset()
   const tpls = useExamTemplates()
   const tabs = yksTabs(grade)
-  const [part, setPart] = useState<YksPart>('TYT')
+  const [secim, setPart] = useState<YksPart | null>(null)
   const ids = useMemo(() => new Set(studentIds), [studentIds])
+  const part = useMemo(() => {
+    const bizim = new Set((ds.data?.results ?? []).filter((r) => ids.has(r.student_id)).map((r) => r.exam_id))
+    return secim ?? varsayilanOturum((ds.data?.exams ?? []).filter((e) => bizim.has(e.id)))
+  }, [secim, ds.data, ids])
   const rows = useMemo(() => {
     const out: { exam: GenelExam; n: number; avgNet: number; avgPct: number | null; sec: Record<string, number> }[] = []
     for (const e of ds.data?.exams ?? []) {

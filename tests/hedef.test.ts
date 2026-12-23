@@ -34,6 +34,20 @@ describe('hedef listeleri', () => {
     for (const c of [veliElif, elif, anon()]) expect((await c.from('hedef_programlar').select('id').limit(1)).data ?? []).toEqual([])
   })
 
+  it('2026 YKS (0128–0130): aile puan türüne göre tam liste alır; başarı sırası ve yüzdelik tutarlı; özel uyruk kontenjanı yok', async () => {
+    const sec = (c: SupabaseClient, p_tur: string | null, p_il: string, sid = ELIF) => c.rpc('aile_hedef_secenekleri', { p_student: sid, p_sinav: 'YKS', p_il, p_ara: '', p_tur }).range(0, 999)
+    const l = (await sec(veliElif, 'SAY', 'Bartın')).data as { yil: number; puan_turu: string; program: string; basari_sirasi: number | null; yuzdelik: number | null }[]
+    expect(l.length).toBeGreaterThan(5)
+    expect(l.every((x) => x.yil === 2026 && x.puan_turu === 'SAY')).toBe(true)
+    for (const x of l) if (x.basari_sirasi) expect(Number(x.yuzdelik)).toBeCloseTo((x.basari_sirasi / 1135718) * 100, 2)
+    expect(((await sec(elif, 'TYT', 'Bartın')).data as unknown[]).length).toBeGreaterThan(5)
+    expect((await sec(veliElif, 'SAY', 'Bartın', KEREM)).data ?? []).toEqual([])
+    expect((await sec(anon(), 'SAY', 'Bartın')).data ?? []).toEqual([])
+    const iller = (await veliElif.rpc('aile_hedef_iller', { p_student: ELIF, p_sinav: 'YKS', p_tur: 'SAY' })).data as { il: string; adet: number }[]
+    expect(iller.find((x) => x.il === 'Bartın')?.adet).toBe(l.length)
+    expect((await rehber.from('hedef_programlar').select('id').eq('yil', 2026).or('program.ilike.%KKTC Uyruklu%,program.ilike.%M.T.O.K.%').limit(1)).data).toEqual([])
+  })
+
   it('liste yalnız yönetici yükler; doğrudan yazma kapalı; ikinci yükleme öncekini değiştirir', async () => {
     for (const c of [rehber, mat, veliElif]) expect((await c.rpc('hedef_yukle', { p_sinav: 'LGS', p_yil: YIL, p_kaynak: 'test', p_satirlar: [satir('A Lisesi', 400)], p_bastan: true })).error).not.toBeNull()
     expect((await rehber.from('hedef_programlar').insert({ sinav: 'LGS', yil: YIL, kod: 'x', kurum: 'x', school_id: SCHOOL })).error).not.toBeNull()

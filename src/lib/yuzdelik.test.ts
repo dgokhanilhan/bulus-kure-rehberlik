@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error motor modülü tipsiz
-import { dereceKayitlari, dilim } from '../../public/engine/derece.mjs'
+import { dereceKayitlari, dilim, siraAlani } from '../../public/engine/derece.mjs'
 import { denemeBul, dereceEslestir, ilkYuzde, kaydaCevir, liseYuzdelikEsle, ortYuzdelik, siraMetni, yuzdelikCumlesi, yuzdelikListesi, yuzdelikNotu, type Derece, type OkunanDerece, type SonucKaydi } from './yuzdelik'
 import { aileGruplariYuzde, durumYuzde, onerilerYuzde, type HedefProgram } from './hedef'
 
@@ -17,6 +17,14 @@ describe('yüzdelik okuyucu (saf parçalar)', () => {
     expect(dilim(0, 10)).toBeNull()
     expect(dilim(11, 10)).toBeNull()
     expect(dilim(null, 10)).toBeNull()
+  })
+
+  it('birden çok alan puanı olan karnede sıra, tek bir alana uyuyorsa o alandır; değilse bilinmez', () => {
+    const r = (s: number, SAY: number, EA: number) => ({ tr: { s }, alanlar: { SAY, EA } })
+    expect(siraAlani([r(10, 400, 300), r(20, 390, 350), r(30, 380, 310), r(40, 370, 390)])).toBe('SAY')
+    expect(siraAlani([r(10, 400, 400), r(20, 390, 390), r(30, 380, 380), r(40, 370, 370)])).toBeNull()
+    expect(siraAlani([r(10, 370, 300), r(20, 390, 350), r(30, 380, 310), r(40, 400, 290)])).toBeNull()
+    expect(siraAlani([r(10, 400, 300), r(20, 390, 350)])).toBeNull()
   })
 
   // Hız karnesinin derece kutusu: başlıklar bir satırda, altında "Sıra" ve "Katılım"

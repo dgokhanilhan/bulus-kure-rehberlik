@@ -1,6 +1,7 @@
 import type { ExamScores } from '@/lib/examScores'
 
 const FIELDS = [
+  ['TYT', 'TYT', 'Temel Yeterlilik'],
   ['SAY', 'SAY', 'Sayısal'], ['EA', 'EA', 'Eşit ağırlık'],
   ['SOZ', 'SÖZ', 'Sözel'], ['DIL', 'DİL', 'Yabancı dil'],
 ] as const
