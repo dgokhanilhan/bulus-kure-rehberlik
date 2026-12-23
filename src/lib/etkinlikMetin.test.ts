@@ -15,6 +15,7 @@ describe('etkinlik günlüğü yardımcıları', () => {
     expect(kayitYolu('/')).toBe('/')
     expect(kayitYolu('/t/ABCD-EFGH-JKLM-NPQR')).toBe('/t')
     expect(kayitYolu('/v/R7TK-2QXA')).toBe('/v')
+    expect(kayitYolu('/o/R7TK2-QXA9M')).toBe('/o')
     expect(kayitYolu('/<script>')).toBeNull()
     expect(kayitYolu('/çğ')).toBeNull()
     expect(kayitYolu(`/${'a'.repeat(90)}`)).toBeNull()

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { davetAdresi, ilkAd, kodBicim, kodTemizle, whatsappBaglanti, whatsappMetni } from './veliDavetMetin'
+import { baglantiListesi, davetAdresi, ilkAd, kodBicim, kodTemizle, ogrenciDavetAdresi, whatsappBaglanti, whatsappMetni } from './veliDavetMetin'
 
 describe('veli davet yardımcıları', () => {
   it('kod biçimi ve temizleme', () => {
     expect(kodBicim('R7TK2QXA9M')).toBe('R7TK2-QXA9M')
     expect(kodTemizle(' r7tk2-qxa9m ')).toBe('R7TK2QXA9M')
     expect(kodTemizle('R7TK2QXA9MZZZ')).toBe('R7TK2QXA9M')
+  })
+  it('ad + bağlantı listesi', () => {
+    const adres = ogrenciDavetAdresi('https://buluskurementor.com/', 'R7TK2QXA9M')
+    expect(adres).toBe('https://buluskurementor.com/o/R7TK2-QXA9M')
+    expect(baglantiListesi('8/A öğrenci', [{ ad: 'Ali Örnek', adres }, { ad: 'Ece Örnek', adres }])).toBe(`*8/A öğrenci*\n\nAli Örnek\n${adres}\n\nEce Örnek\n${adres}`)
   })
   it('bağlantı', () => {
     expect(davetAdresi('https://buluskurementor.com/', 'R7TK2QXA9M')).toBe('https://buluskurementor.com/v/R7TK2-QXA9M')

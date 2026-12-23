@@ -12,6 +12,13 @@ export const kodTemizle = (girdi: string) =>
 
 export const davetAdresi = (kok: string, kod: string) => `${kok.replace(/\/$/, '')}/v/${kodBicim(kod)}`
 
+/** Öğrencinin kendi kayıt bağlantısı (0127) */
+export const ogrenciDavetAdresi = (kok: string, kod: string) => `${kok.replace(/\/$/, '')}/o/${kodBicim(kod)}`
+
+/** WhatsApp grubuna yapıştırılan liste: kalın başlık, sonra her öğrencinin adı ve altında bağlantısı. */
+export const baglantiListesi = (baslik: string, satirlar: { ad: string; adres: string }[]) =>
+  [`*${baslik}*`, ...satirlar.map((s) => `${s.ad}\n${s.adres}`)].join('\n\n')
+
 /** Mesajda yalnız ilk ad geçer (soyad, okul no gönderilmez). */
 export const ilkAd = (ad: string) => ad.trim().split(/\s+/)[0] ?? ''
 

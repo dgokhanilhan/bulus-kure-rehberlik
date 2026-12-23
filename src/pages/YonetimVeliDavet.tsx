@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { BaglantiListesi } from '@/components/BaglantiListesi'
 import { Confirm } from '@/components/Confirm'
 import { useToast } from '@/components/Toast'
 import { dosyaIndir, useOkulAdi } from '@/components/GorevTakip'
@@ -218,6 +219,8 @@ export function VeliDavet() {
           <span>onay bekliyor</span>
         </div>
       </div>
+
+      <BaglantiListesi siniflar={s} onHazir={yenile} />
 
       <section className="card stack" style={{ padding: 16 }} aria-label="Toplu kart bas">
         <h3 style={{ fontSize: 16 }}>Kart bas</h3>

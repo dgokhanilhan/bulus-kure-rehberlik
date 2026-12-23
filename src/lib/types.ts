@@ -11,6 +11,8 @@ export interface Declared {
   schoolNo?: string
   /** Veli davet koduyla gelen kaydın öğrencisi (0103) */
   davetStudent?: string
+  /** Öğrenci davet koduyla gelen kaydın öğrencisi (0127) */
+  davetOgrenci?: string
 }
 
 export interface Profile {
