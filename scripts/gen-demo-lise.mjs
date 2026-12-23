@@ -295,5 +295,7 @@ DIGER.forEach((d, i) => {
 for (const [sid, veli, liste] of [[S(1184), U(6), [['Bartın', 1], ['Ankara', 3]]], [S(1201), U(8), [['Bartın', 2]]]])
   for (const [il, sira] of liste)
     sql(`insert into ogrenci_hedefleri (school_id, student_id, program_id) select ${q(SCHOOL)}, s.id, p.id from students s, (select id from hedef_programlar where sinav = 'LGS' and il = ${q(il)} order by taban_puan desc offset ${sira - 1} limit 1) p where s.id = ${q(sid)} and not exists (select 1 from ogrenci_hedefleri h where h.student_id = s.id having count(*) >= ${liste.length}) on conflict do nothing;`)
+sql(`update calendar_events set title = 'Yılbaşı tatili', starts_on = date_trunc('year', current_date + interval '1 year')::date, ends_on = date_trunc('year', current_date + interval '1 year')::date
+where school_id = ${q(SCHOOL)} and type = 'tatil' and title = 'Cumhuriyet Bayramı' and to_char(starts_on, 'MM-DD') <> '10-29';`)
 sql('commit;')
 process.stdout.write(out.join('\n') + '\n')
