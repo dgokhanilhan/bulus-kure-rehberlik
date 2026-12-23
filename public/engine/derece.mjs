@@ -1,6 +1,6 @@
 // Yüzdelik dilim okuyucusu: yayınevinin öğrenci karnesinde yazan Türkiye (genel) ve il sırası / katılımı. Sonuç motorlarından
 // (parser.mjs, genel.mjs) ayrıdır; D/Y/B/net/puan okumaz ve değiştirmez. Okunamayan ya da tutarsız değer null kalır (tahmin yok).
-// Çıktı: { sha256, kayitlar: [{ sayfa, ad, no, sinif, puan, tr, il, tek, kurumKatilim }] } — tr/il: { s: sıra, k: katılım, y: yüzde } | null; tek: ilden yalnız okulumuz katılmış
+// Çıktı: { sha256, kayitlar: [{ sayfa, ad, no, sinif, puan, tr, il, tek, kurumKatilim }] } — tr/il: { s: sıra, k: katılım, y: yüzde } | null; tek: ilden yalnız okulumuz katılmış; pt: sıra tek bir alan puanına göreyse o alan
 import { readPages, hizOgrenci, hizPuan, namedScores, daPage, daHeader, daScore, akbimPage, akbimHeader } from './genel.mjs?v=derece-1'
 import { sha256 } from './hashes/sha2.js'
 
@@ -55,8 +55,22 @@ function hiz(p) {
     if (g && tr && Math.abs(tr.y - y) > 0.5) tr = null
     else if (!g) tr = { s: null, k: null, y: iki(y) }
   }
-  const adli = Object.values(namedScores(p))
-  return { ad: st.name, no: st.number, sinif: st.class, puan: hizPuan(p) ?? (adli.length === 1 ? adli[0] : null), tr, il: il && dilim(il.s, il.k), kurumKatilim: kurum?.k ?? null }
+  const alanlar = namedScores(p),
+    adli = Object.values(alanlar)
+  return { ad: st.name, no: st.number, sinif: st.class, puan: hizPuan(p) ?? (adli.length === 1 ? adli[0] : null), tr, il: il && dilim(il.s, il.k), kurumKatilim: kurum?.k ?? null, ...(adli.length > 1 ? { alanlar } : {}) }
+}
+
+/** Birden çok alan puanı yazan karnede (AYT) Türkiye sırası bunlardan yalnız birine göredir ve belgede hangisi olduğu yazmaz.
+ *  Dosyadaki öğrencilerin sırası tam olarak tek bir alan puanının sırasını izliyorsa o alandır; yoksa yüzdelik boş bırakılır. */
+export function siraAlani(kayitlar) {
+  const l = kayitlar.filter((r) => r.alanlar && r.tr?.s)
+  if (l.length < 4) return null
+  const uyan = ['SAY', 'EA', 'SOZ', 'DIL'].filter((k) => {
+    if (l.some((r) => typeof r.alanlar[k] !== 'number')) return false
+    const s = [...l].sort((a, b) => a.tr.s - b.tr.s)
+    return s.every((r, i) => i === 0 || r.alanlar[k] < s[i - 1].alanlar[k] || (r.alanlar[k] === s[i - 1].alanlar[k] && r.tr.s === s[i - 1].tr.s))
+  })
+  return uyan.length === 1 ? uyan[0] : null
 }
 
 // ---- "SONUÇ BELGESİ" (ATA, Mobese, Kafa Dengi): "Snf Kurum İlçe İl Genel" başlıkları, altında öğrencinin dereceleri, "Katılımlar:" satırı
@@ -119,6 +133,13 @@ export function dereceKayitlari(pages) {
       r.il = null
       r.tek = true
     }
+  const alan = siraAlani(out)
+  for (const r of out) {
+    if (!r.alanlar) continue
+    if (alan) r.pt = alan
+    else r.tr = r.il = null
+    delete r.alanlar
+  }
   return out
 }
 

@@ -643,7 +643,7 @@ export default function OgrenciPage() {
       {tab === 'notlar' && <NotesTab sid={s.id} F={F} />}
       {tab === 'devamsizlik' && <DevamsizlikTab s={s} />}
       {tab === 'gunluk-kontrol' && <GunlukKontrolSekme sid={s.id} sinif={s.class_name} />}
-      {tab === 'hedef' && <HedefTab sid={s.id} grade={sGrade} />}
+      {tab === 'hedef' && <HedefTab sid={s.id} grade={sGrade} sinif={s.class_name} />}
       {tab === 'etut' && mods.etut && (
         <EtutTab
           sid={s.id}

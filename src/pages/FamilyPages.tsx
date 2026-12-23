@@ -342,7 +342,7 @@ export function HedefimPage() {
       </div>
       <ChildPicker list={list} s={s} choose={choose} />
       {uygun ? (
-        <AileHedefler key={s.id} sid={s.id} grade={s.grade} veli={veli} />
+        <AileHedefler key={s.id} sid={s.id} grade={s.grade} sinif={s.class_name} veli={veli} />
       ) : (
         <div className="empty a">Hedef okul ve bölüm seçimi 8., 11. ve 12. sınıflar içindir.</div>
       )}
@@ -449,7 +449,7 @@ export function OkulPage() {
           <span className="m" style={{ fontWeight: 500 }}>
             {s.class_name} · {trDW(today)}
           </span>
-          <h1 className="hd">{veli ? `${first}'in okul günü` : 'Okul günün'}</h1>
+          <h1 className="hd">{veli ? `${gen(first)} okul günü` : 'Okul günün'}</h1>
         </div>
       </div>
       <ChildPicker list={list} s={s} choose={choose} />

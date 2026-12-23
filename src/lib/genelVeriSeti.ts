@@ -43,6 +43,10 @@ export function inContext(e: Pick<GenelExam, 'exam_type' | 'yks_part'>, kind: Ex
   return false
 }
 
+/** Oturum seçilmemişken açılacak sekme: TYT; yalnız AYT denemesi varsa (ör. 11. sınıf) AYT. */
+export const varsayilanOturum = (exams: Parameters<typeof examFamily>[0][]): YksFamily =>
+  !exams.some((e) => examFamily(e) === 'TYT') && exams.some((e) => examFamily(e) === 'AYT') ? 'AYT' : 'TYT'
+
 export interface ItemRow {
   booklet?: string
   exam_id: string
@@ -191,6 +195,7 @@ export function genelDataset(input: {
       })
   }
 
+  const sinavlar = new Map(exams.map((e) => [e.id, e]))
   const results: Result[] = input.results
     .filter((r) => ids.has(r.exam_id))
     .map((r) => {
@@ -218,7 +223,7 @@ export function genelDataset(input: {
         student_id: r.student_id,
         score: r.score,
         derece: r.derece ?? null,
-        scores: examScores(r.source),
+        scores: examScores(r.source, sinavlar.get(r.exam_id)),
         subjects,
         answers: r.answers ?? null,
         answer_format: 'status',

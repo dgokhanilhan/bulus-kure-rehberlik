@@ -23,7 +23,7 @@ import {
   type HwStatus,
 } from '@/lib/data'
 import { LEVEL_TR, LEVELS } from '@/lib/roles'
-import { todayISO, trD, trDW } from '@/lib/format'
+import { gen, todayISO, trD, trDW } from '@/lib/format'
 import type { ClassRow } from '@/lib/types'
 import { Seg } from '@/components/Indicator'
 import { Modal } from '@/components/Modal'
@@ -671,7 +671,7 @@ function AileOdev() {
 
   return (
     <>
-      <SayfaBasligi ust={s.class_name} baslik={veli ? `${first}'in ödevleri` : 'Ödevlerin'} />
+      <SayfaBasligi ust={s.class_name} baslik={veli ? `${gen(first)} ödevleri` : 'Ödevlerin'} />
       {veli && list.length > 1 && (
         <Seg className="a" label="Çocuk" value={s.id} onChange={switchStudent} options={list.map((x) => [x.id, x.full_name.split(' ')[0]!] as const)} style={{ alignSelf: 'flex-start' }} />
       )}

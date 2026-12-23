@@ -5,7 +5,14 @@
 //  - Karşılaştırma deneme puanıyla yapılır ve her yerde "tahmini" diye yazılır: deneme puanı gerçek sınav puanı değildir.
 
 export type Sinav = 'LGS' | 'YKS'
-export type PuanTuru = 'SAY' | 'EA' | 'SOZ' | 'DIL'
+/** TYT: iki yıllık (ön lisans) programlar; diğerleri dört yıllık (lisans) programların AYT / YDT puan türleri. */
+export type PuanTuru = 'SAY' | 'EA' | 'SOZ' | 'DIL' | 'TYT'
+export const PUAN_TURLERI = ['SAY', 'EA', 'SOZ', 'DIL', 'TYT'] as const
+export const TUR_TR: Record<PuanTuru, string> = { SAY: 'Sayısal', EA: 'Eşit ağırlık', SOZ: 'Sözel', DIL: 'Dil', TYT: 'TYT (2 yıllık)' }
+/** 2026-YKS'de puanı hesaplanan aday sayısı (ÖSYM "Yığınsal Dağılım", 21.07.2026): başarı sırası bu sayıya bölünerek yüzdelik bulunur. */
+export const YKS_ADAY_2026: Record<PuanTuru, number> = { SAY: 1135718, EA: 1421290, SOZ: 1085698, DIL: 132826, TYT: 2187743 }
+/** "3,98"; çok küçük değerler sıfır görünmesin ("0,0021"). */
+export const dilimYaz = (y: number) => y.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: y < 0.01 ? 4 : 2 })
 export interface HedefProgram {
   id?: string
   sinav: Sinav
@@ -20,6 +27,8 @@ export interface HedefProgram {
   taban_puan: number | null
   tavan_puan?: number | null
   yuzdelik: number | null
+  /** YKS: yerleşen son adayın başarı sırası (YÖK Atlas) */
+  basari_sirasi?: number | null
   kontenjan: number | null
   yerlesen?: number | null
 }
@@ -34,8 +43,8 @@ export const ILLER = [
 ]
 const up = (s: string) => s.toLocaleUpperCase('tr').replace(/\s+/g, ' ').trim()
 const IL_UP = new Map(ILLER.map((i) => [up(i), i]))
-/** Adında ili geçmeyen ve parantezle de verilmeyen üniversiteler (ÖSYM 2025 Tablo-4'te bir tane). */
-const UNI_IL: Record<string, string> = { 'GEBZE TEKNİK ÜNİVERSİTESİ': 'Kocaeli' }
+/** Adında ili geçmeyen ve parantezle de verilmeyen üniversiteler. */
+const UNI_IL: Record<string, string> = { 'GEBZE TEKNİK ÜNİVERSİTESİ': 'Kocaeli', 'TÜRK-JAPON BİLİM VE TEKNOLOJİ ÜNİVERSİTESİ': 'İstanbul' }
 
 /** Üniversitenin ili: "(KAYSERİ)" parantezi, adın başındaki il ("BARTIN ÜNİVERSİTESİ") ya da bilinen istisna.
  *  KKTC / yurt dışı programları "KKTC" / "Yurt dışı" olur; bulunamazsa null (tahmin yok). */
@@ -81,7 +90,7 @@ export interface OkumaSonucu {
   hata: string | null
 }
 
-/** ÖSYM Tablo-4 (lisans). Başlık satırı "Program Kodu … Puan Türü, Kontenjan, Yerleşen, En Küçük Puan, En Büyük Puan" (genel kontenjan). */
+/** ÖSYM Tablo-4 (lisans) ve aynı biçimdeki Tablo-3 (ön lisans, puan türü TYT). Başlık satırı "Program Kodu … Puan Türü, Kontenjan, Yerleşen, En Küçük Puan, En Büyük Puan" (genel kontenjan). */
 export function osymTablo4(rows: unknown[][], yil: number): OkumaSonucu {
   const hi = rows.findIndex((r) => katla(r[0]) === 'program kodu' && r.some((c) => katla(c) === 'puan turu'))
   if (hi < 0) return { programlar: [], atlanan: 0, hata: 'ÖSYM Tablo-4 başlığı ("Program Kodu", "Puan Türü") bulunamadı.' }
@@ -97,7 +106,7 @@ export function osymTablo4(rows: unknown[][], yil: number): OkumaSonucu {
     iMin = col('en kucuk puan', iTur),
     iMax = col('en buyuk puan', iTur)
   if ([iUni, iProg, iTur, iKont, iMin].some((i) => i < 0)) return { programlar: [], atlanan: 0, hata: 'ÖSYM Tablo-4 sütunları eksik.' }
-  const TUR: Record<string, PuanTuru> = { SAY: 'SAY', EA: 'EA', SOZ: 'SOZ', SÖZ: 'SOZ', DIL: 'DIL', DİL: 'DIL' }
+  const TUR: Record<string, PuanTuru> = { SAY: 'SAY', EA: 'EA', SOZ: 'SOZ', SÖZ: 'SOZ', DIL: 'DIL', DİL: 'DIL', TYT: 'TYT' }
   const out: HedefProgram[] = []
   let atlanan = 0
   for (const r of rows.slice(hi + 1)) {

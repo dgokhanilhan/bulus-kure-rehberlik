@@ -9,7 +9,7 @@ import { pages } from './sayfali'
 import { useDataset } from './data'
 import { examFamily, examStage } from './denemeGenel'
 import { profileFor, useExamProfiles, useExamTemplates, useGenelDataset } from './denemeData'
-import { ctxKind, ctxTitle, genelDataset, inContext, type ExamCtxKind, type ItemRow, type YksFamily } from './genelVeriSeti'
+import { ctxKind, ctxTitle, genelDataset, inContext, varsayilanOturum, type ExamCtxKind, type ItemRow, type YksFamily } from './genelVeriSeti'
 
 export * from './genelVeriSeti'
 
@@ -67,7 +67,10 @@ export function useGenelContextDataset(kind: ExamCtxKind, fam: YksFamily, grade:
  */
 export function useExamContext(grade: number | null | undefined, enabled = true) {
   const kind = ctxKind(grade)
-  const [fam, setFam] = useState<YksFamily>('TYT')
+  const [secim, setFam] = useState<YksFamily | null>(null)
+  const tum = useGenelDataset(enabled && kind === 'YKS')
+  const varsayilan = useMemo(() => varsayilanOturum((tum.data?.exams ?? []).filter((e) => e.grade === grade)), [tum.data, grade])
+  const fam = secim ?? varsayilan
   const lgs = useDataset(enabled && kind === 'LGS')
   const gen = useGenelContextDataset(kind, fam, grade, enabled)
   const q = kind === 'LGS' ? { data: lgs.data, isLoading: lgs.isLoading, isError: lgs.isError, error: lgs.error as unknown, refetch: lgs.refetch as () => unknown } : gen

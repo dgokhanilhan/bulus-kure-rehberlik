@@ -1,23 +1,22 @@
 // Veli / öğrenci Hedefim sayfası (0060, 0095): hedef okullar (LGS) ya da bölümler (YKS). Öğretmenin seçtikleri salt okunur;
 // aile en çok 5 hedef ekleyip kendi eklediklerini çıkarabilir (veritabanı fonksiyonlarıyla; tablo aileye açık değil).
 // Her hedef öğrencinin son denemelerinin puanıyla (en çok 3 deneme ortalaması) karşılaştırılır; her yerde "tahmini" yazar.
-// LGS'de okulun yüzdelik dilimiyle de karşılaştırılabilir (öğrencinin Türkiye yüzdeliği; 0126). Sınıf / okul sıralaması yok (CLAUDE.md §3).
+// Yüzdelik dilimle de karşılaştırılabilir (öğrencinin Türkiye yüzdeliği; 0126, YKS 0128). YKS'de her bölüm kendi puan türünün referansıyla (yksRef). Sınıf / okul sıralaması yok (CLAUDE.md §3).
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon'
 import { supabase } from '@/lib/supabase'
-import { examScores } from '@/lib/examScores'
+import { alanTuru, yksReferans } from '@/lib/yksRef'
 import { fmt } from '@/lib/analiz'
-import { AILE_GRUP_TR, AILE_GRUP_VELI_TR, DURUM_TR, aileGruplari, aileGruplariYuzde, durum, durumYuzde, referansPuan, type AileGrup, type PuanTuru } from '@/lib/hedef'
+import { AILE_GRUP_TR, AILE_GRUP_VELI_TR, DURUM_TR, PUAN_TURLERI, TUR_TR, dilimYaz, aileGruplari, aileGruplariYuzde, durum, durumYuzde, referansPuan, type AileGrup, type PuanTuru } from '@/lib/hedef'
 import { DilimFark, OLCUTLER, lgsYuzdelikleri, useDenemePuanlari, type HedefOlcut } from './HedefTab'
 import { Seg } from './Indicator'
 import { KURUM } from '@/lib/kurum'
-import { ortYuzdelik, yuzdeYaz } from '@/lib/yuzdelik'
+import { ortYuzdelik, siraYaz, yuzdeYaz } from '@/lib/yuzdelik'
 import { sonLgsNetleri } from '@/lib/hedefSim'
 import { HedefSimulator } from './HedefSimulator'
 
-const TUR_TR: Record<PuanTuru, string> = { SAY: 'Sayısal', EA: 'Eşit ağırlık', SOZ: 'Sözel', DIL: 'Dil' }
 const EKLEYEN_TR: Record<string, string> = { ogretmen: 'Öğretmen ekledi', veli: 'Veli ekledi', ogrenci: 'Öğrenci ekledi' }
 const AILE_SINIR = 5
 const ILK = 4
@@ -34,11 +33,12 @@ interface Hedef {
   puan_turu: PuanTuru | null
   taban_puan: number | null
   yuzdelik: number | null
+  basari_sirasi: number | null
   kontenjan: number | null
   ekleyen: 'ogretmen' | 'veli' | 'ogrenci'
   silinebilir: boolean
 }
-type Secenek = Pick<Hedef, 'id' | 'yil' | 'kurum' | 'il' | 'ilce' | 'birim' | 'program' | 'puan_turu' | 'taban_puan' | 'yuzdelik'>
+type Secenek = Pick<Hedef, 'id' | 'yil' | 'kurum' | 'il' | 'ilce' | 'birim' | 'program' | 'puan_turu' | 'taban_puan' | 'yuzdelik' | 'basari_sirasi'>
 
 const sayi = (x: unknown) => (x === null || x === undefined ? null : Number(x))
 const ad = (sinav: string, h: Pick<Hedef, 'kurum' | 'program'>) =>
@@ -55,7 +55,7 @@ function Fark({ f }: { f: number }) {
   )
 }
 
-export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number | null | undefined; veli: boolean }) {
+export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: number | null | undefined; sinif?: string | null; veli: boolean }) {
   const sinav = grade === 8 ? 'LGS' : 'YKS'
   const qc = useQueryClient()
   const hedefler = useQuery({
@@ -68,17 +68,18 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
   })
   const puanlar = useDenemePuanlari(sid)
 
-  // LGS → LGS denemelerinin puanı; YKS → karnedeki SAY / EA / SÖZ / DİL puanları (hedefin puan türüne göre)
+  // YKS puan türü: sınıfın alanıyla açılır; özet, yüzdelik ve bölüm listesi bu türe göredir
+  const [turSec, setTur] = useState<PuanTuru | null>(null)
+  const tur = turSec ?? alanTuru(sinif)
+  const yks = useMemo(() => Object.fromEntries(PUAN_TURLERI.map((t) => [t, yksReferans(puanlar.data ?? [], t)])) as Record<PuanTuru, ReturnType<typeof yksReferans>>, [puanlar.data])
+  // LGS → LGS denemelerinin puanı; YKS → hedefin puan türünün referansı (AYT alan puanı, yoksa TYT)
   const ref = useMemo(() => {
-    const rs = puanlar.data ?? []
-    const seri: Record<string, (number | null)[]> = {}
-    for (const r of rs) {
-      if (sinav === 'LGS') {
-        if (r.exams.exam_type === 'LGS' || r.exams.exam_type === null) (seri.LGS ??= []).push(r.score)
-      } else for (const [k, v] of Object.entries(examScores(r.source))) (seri[k] ??= []).push(v as number)
+    const lgs = (puanlar.data ?? []).filter((r) => r.exams.exam_type === 'LGS' || r.exams.exam_type === null).map((r) => r.score)
+    return (t: 'LGS' | PuanTuru) => {
+      const p = t === 'LGS' ? lgs : yks[t].seri.map((x) => x.v)
+      return { puan: referansPuan(p), adet: Math.min(3, p.filter((x) => typeof x === 'number').length) }
     }
-    return (t: string) => ({ puan: referansPuan(seri[t] ?? []), adet: Math.min(3, (seri[t] ?? []).filter((x) => typeof x === 'number').length) })
-  }, [puanlar.data, sinav])
+  }, [puanlar.data, yks])
 
   const list = (hedefler.data ?? []).filter((h) => h.sinav === sinav)
   const aileSayi = list.filter((h) => h.ekleyen !== 'ogretmen').length
@@ -87,12 +88,14 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
   const [hata, setHata] = useState<string | null>(null)
 
   const yz = useMemo(() => {
-    const l = sinav === 'LGS' ? lgsYuzdelikleri(puanlar.data) : []
+    if (sinav === 'YKS') return { tr: yks[tur].tr, il: yks[tur].il }
+    const l = lgsYuzdelikleri(puanlar.data)
     return { tr: ortYuzdelik(l, 'tr'), il: ortYuzdelik(l, 'il') }
-  }, [puanlar.data, sinav])
+  }, [puanlar.data, sinav, yks, tur])
   const [olcutSec, setOlcut] = useState<HedefOlcut>('puan')
   const yzRef = olcutSec === 'yuzde' ? yz.tr.y : null
   const yuzdeyle = yzRef !== null
+  const hedefYuzde = (h: Hedef) => (sinav === 'YKS' ? yks[h.puan_turu ?? 'SAY'].tr.y : yzRef)
 
   const sil = useMutation({
     mutationFn: async (id: string) => {
@@ -145,8 +148,26 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
       ))}
     </div>
   )
-  const ozet = sinav === 'LGS' && (
+  const yksKutu = (kaynak: 'TYT' | 'AYT') => {
+    const r = yks[kaynak === 'TYT' ? 'TYT' : tur]
+    const p = kaynak === 'TYT' || r.kaynak === 'AYT' ? r.puan : null
+    const n = Math.min(3, r.seri.length)
+    return (
+      <div className="card hdm-kutu a" style={{ ['--d' as string]: kaynak === 'TYT' ? 1 : 2 }}>
+        <span className="m">{kaynak === 'TYT' ? 'TYT deneme puanı' : `AYT ${TUR_TR[tur].toLocaleLowerCase('tr')} puanı`}</span>
+        <b className="num">{p === null ? '—' : fmt(p, 2)}</b>
+        <span className="m">{p === null ? `Puanlı ${kaynak} denemesi henüz yok` : `Son ${n} denemenin ortalaması`}</span>
+      </div>
+    )
+  }
+  const ozet = (
     <div className="hdm-ozet" data-testid="hedefim-ozet">
+      {sinav === 'YKS' ? (
+        <>
+          {yksKutu('TYT')}
+          {tur !== 'TYT' && yksKutu('AYT')}
+        </>
+      ) : (
       <div className="card hdm-kutu a" style={{ ['--d' as string]: 2 }}>
         <span className="m">Deneme puanı (son {lgsRef.adet || 3} deneme)</span>
         <b className="num">{lgsRef.puan === null ? '—' : fmt(lgsRef.puan, 2)}</b>
@@ -158,6 +179,7 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
           <span className="m">{lgsRef.puan === null ? 'Henüz deneme puanı yok' : 'Değişim için en az 4 deneme gerekir'}</span>
         )}
       </div>
+      )}
       <div className="card hdm-kutu a" style={{ ['--d' as string]: 3 }}>
         <span className="m">Hedef {birim}</span>
         <b className="num">{list.length}</b>
@@ -199,9 +221,10 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
           {list.map((h) => {
             const r = ref(sinav === 'LGS' ? 'LGS' : (h.puan_turu ?? 'SAY'))
             const fp = r.puan !== null && h.taban_puan !== null ? r.puan - h.taban_puan : null
-            const fy = yuzdeyle && h.yuzdelik !== null ? h.yuzdelik - yzRef : null
+            const hy = hedefYuzde(h)
+            const fy = yuzdeyle && h.yuzdelik !== null && hy !== null ? h.yuzdelik - hy : null
             const f = yuzdeyle ? null : fp
-            const dr = yuzdeyle ? (fy === null ? null : durumYuzde(yzRef, h.yuzdelik!)) : f === null ? null : durum(r.puan!, h.taban_puan!)
+            const dr = yuzdeyle ? (fy === null ? null : durumYuzde(hy!, h.yuzdelik!)) : f === null ? null : durum(r.puan!, h.taban_puan!)
             // Çubuk: tabana kalan puan (100 puanlık ölçek); tabana ulaşılınca dolu. Puan / taban oranı yanıltıcı olurdu (20 puan eksik = %95).
             const oran = f === null ? 0 : f >= 0 ? 100 : Math.max(4, 100 + f)
             return (
@@ -227,19 +250,20 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
                   <span>
                     {yuzdeyle && h.yuzdelik !== null ? (
                       <>
-                        <b>İlk %{fmt(h.yuzdelik, 2)}</b> · taban {h.taban_puan === null ? '—' : fmt(h.taban_puan, 2)}
+                        <b>İlk %{dilimYaz(h.yuzdelik)}</b> · taban {h.taban_puan === null ? '—' : fmt(h.taban_puan, 2)}
                       </>
                     ) : (
                       <>
                         {h.yil} tabanı {h.taban_puan === null ? '—' : fmt(h.taban_puan, 2)}
-                        {h.yuzdelik !== null ? ` · ilk %${fmt(h.yuzdelik, 2)}` : ''}
+                        {h.yuzdelik !== null ? ` · ilk %${dilimYaz(h.yuzdelik)}` : ''}
                       </>
                     )}
-                    {sinav === 'YKS' && r.puan !== null ? ` · deneme ${fmt(r.puan, 2)}` : ''}
+                    {sinav === 'YKS' && r.puan !== null ? ` · ${yks[h.puan_turu ?? 'SAY'].kaynak} deneme ${fmt(r.puan, 2)}` : ''}
+                    {h.basari_sirasi ? ` · başarı sırası ${siraYaz(h.basari_sirasi)}` : ''}
                   </span>
                   {yuzdeyle ? (
                     fy === null ? (
-                      <span className="m">Yüzdeliği listede yok</span>
+                      <span className="m">{h.yuzdelik === null ? 'Yüzdeliği listede yok' : 'Bu puan türünde deneme yüzdeliği yok'}</span>
                     ) : (
                       <DilimFark f={fy} />
                     )
@@ -281,6 +305,7 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
           secili={new Set(list.map((h) => `${h.kurum}|${h.program ?? ''}|${h.il ?? ''}|${h.ilce ?? ''}`))}
           kalan={AILE_SINIR - aileSayi}
           yuzde={yzRef}
+          tur={sinav === 'YKS' ? tur : null}
           puan={(t) => ref(sinav === 'LGS' ? 'LGS' : (t ?? 'SAY')).puan}
           onHata={setHata}
         />
@@ -289,6 +314,18 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
   )
   return (
     <div className="hdm" data-testid="hedefim">
+      {sinav === 'YKS' && (
+        <label className="field" style={{ maxWidth: 260 }}>
+          Puan türü
+          <select value={tur} onChange={(e) => setTur(e.target.value as PuanTuru)} data-testid="hedefim-tur">
+            {PUAN_TURLERI.map((t) => (
+              <option key={t} value={t}>
+                {TUR_TR[t]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {yz.tr.y !== null && <Seg label="Karşılaştırma ölçütü" value={olcutSec} onChange={setOlcut} options={OLCUTLER} style={{ justifySelf: 'start' }} />}
       {yuzdeyle ? yuzdeOzet : ozet}
       {kart}
@@ -298,12 +335,14 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
       <p className="m hdm-not">
         {yuzdeyle ? (
           <>
-            Karşılaştırma <b>tahminidir</b>; {veli ? 'öğrencinin' : 'senin'} Türkiye yüzdeliği yalnız o denemelere girenlere göredir, LGS yüzdeliği değildir. Okulların
-            yüzdelikleri yaklaşıktır.
+            Karşılaştırma <b>tahminidir</b>; {veli ? 'öğrencinin' : 'senin'} Türkiye yüzdeliği yalnız o denemelere girenlere göredir, {sinav} yüzdeliği değildir.{' '}
+            {sinav === 'YKS' ? 'Bölümün yüzdeliği, yerleşen son adayın başarı sırasının o puan türündeki bütün adaylara oranıdır.' : 'Okulların yüzdelikleri yaklaşıktır.'}
           </>
         ) : (
           <>
-            Karşılaştırma <b>deneme puanına göre tahminidir</b>; deneme puanı {sinav} puanıyla birebir aynı değildir. Taban puan, o yılki yerleştirmenin en düşük puanıdır.
+            Karşılaştırma <b>deneme puanına göre tahminidir</b>; deneme puanı {sinav} puanıyla birebir aynı değildir. Taban puan, o yılki yerleştirmenin en düşük puanıdır
+            {sinav === 'YKS' ? ' ve okul puanını (OBP) da içerir; deneme puanında okul puanı yoktur' : ''}.
+            {sinav === 'YKS' && tur !== 'TYT' && yks[tur].kaynak === 'TYT' ? ' Puanlı AYT denemesi olmadığı için şimdilik TYT puanı kullanılıyor.' : ''}
           </>
         )}
       </p>
@@ -335,7 +374,7 @@ export function HedefimOzetKart({ sid, grade, veli }: { sid: string; grade: numb
           {hedefler.isLoading
             ? 'Yükleniyor…'
             : n
-              ? `${n} hedef ${birim} · puan karşılaştırması ve simülatör`
+              ? `${n} hedef ${birim} · ${sinav === 'LGS' ? 'puan karşılaştırması ve simülatör' : 'puan ve yüzdelik karşılaştırması'}`
               : veli
                 ? `Henüz hedef ${birim} yok · ${birim} ekleyebilirsiniz`
                 : `Henüz hedef ${birim} yok · ${birim} ekleyebilirsin`}
@@ -352,6 +391,8 @@ function OkulEkle(p: {
   veli: boolean
   secili: Set<string>
   kalan: number
+  /** YKS: seçili puan türü; liste sunucudan bu türle gelir */
+  tur: PuanTuru | null
   puan: (tur: PuanTuru | null) => number | null
   /** Yüzdeliğe göre karşılaştırma seçiliyse öğrencinin Türkiye yüzdeliği */
   yuzde: number | null
@@ -371,10 +412,10 @@ function OkulEkle(p: {
   }, [ara])
 
   const iller = useQuery({
-    queryKey: ['aile-hedef-iller', sid, sinav],
+    queryKey: ['aile-hedef-iller', sid, sinav, p.tur],
     enabled: acik,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('aile_hedef_iller', { p_student: sid, p_sinav: sinav })
+      const { data, error } = await supabase.rpc('aile_hedef_iller', { p_student: sid, p_sinav: sinav, p_tur: p.tur })
       if (error) throw new Error(error.message)
       return (data ?? []) as { il: string; adet: number; yil: number }[]
     },
@@ -385,7 +426,7 @@ function OkulEkle(p: {
 
   const aramada = araQ.length >= 3
   const secenek = useQuery({
-    queryKey: ['aile-hedef-secenek', sid, sinav, aramada ? '' : il, aramada ? araQ : ''],
+    queryKey: ['aile-hedef-secenek', sid, sinav, p.tur, aramada ? '' : il, aramada ? araQ : ''],
     enabled: acik && (aramada || !!il),
     queryFn: async () => {
       const { data, error } = await supabase.rpc('aile_hedef_secenekleri', {
@@ -393,6 +434,7 @@ function OkulEkle(p: {
         p_sinav: sinav,
         p_il: aramada ? null : il,
         p_ara: aramada ? araQ : null,
+        p_tur: p.tur,
       })
       if (error) throw new Error(error.message)
       return ((data ?? []) as Secenek[]).map((s) => ({ ...s, taban_puan: sayi(s.taban_puan), yuzdelik: sayi(s.yuzdelik) }))
@@ -417,7 +459,7 @@ function OkulEkle(p: {
   )
   const l = hepsi.filter((s) => !turSec || tur(sinav, s) === turSec).filter((s) => !p.secili.has(`${s.kurum}|${s.program ?? ''}|${s.il ?? ''}|${s.ilce ?? ''}`))
   const ilBilgi = iller.data?.find((x) => x.il === il)
-  const tekPuan = sinav === 'LGS' ? p.puan(null) : null
+  const tekPuan = p.puan(p.tur)
 
   if (!acik)
     return (
@@ -429,7 +471,7 @@ function OkulEkle(p: {
     )
 
   const satir = (s: Secenek) => {
-    const pu = sinav === 'LGS' ? tekPuan : p.puan(s.puan_turu)
+    const pu = tekPuan
     const f = pu !== null && s.taban_puan !== null ? pu - s.taban_puan : null
     return (
       <li key={s.id} className="hd-satir aile ekle" data-testid="okul-secenek">
@@ -442,15 +484,16 @@ function OkulEkle(p: {
         <div className="num" style={{ textAlign: 'right', fontSize: 13 }}>
           {p.yuzde !== null && s.yuzdelik !== null ? (
             <>
-              <b>İlk %{fmt(s.yuzdelik, 2)}</b>
+              <b>İlk %{dilimYaz(s.yuzdelik)}</b>
               <div className="m">taban {s.taban_puan === null ? '—' : fmt(s.taban_puan, 2)}</div>
             </>
           ) : (
             <>
               Taban {s.taban_puan === null ? '—' : fmt(s.taban_puan, 2)}
-              {s.yuzdelik !== null ? <div className="m">ilk %{fmt(s.yuzdelik, 2)}</div> : null}
+              {s.yuzdelik !== null ? <div className="m">ilk %{dilimYaz(s.yuzdelik)}</div> : null}
             </>
           )}
+          {s.basari_sirasi ? <div className="m" style={{ fontSize: 12 }}>sıra {siraYaz(s.basari_sirasi)}</div> : null}
         </div>
         <div style={{ fontSize: 13 }}>
           {p.yuzde !== null ? s.yuzdelik === null ? <span className="m">—</span> : <DilimFark f={s.yuzdelik - p.yuzde} /> : f === null ? <span className="m">—</span> : <Fark f={f} />}
@@ -489,9 +532,9 @@ function OkulEkle(p: {
       </div>
     )
   }
-  const puanVar = sinav === 'LGS' ? tekPuan !== null : true
+  const puanVar = tekPuan !== null
   const gruplar =
-    aramada || sinav !== 'LGS' ? null : p.yuzde !== null ? aileGruplariYuzde(l, p.yuzde) : tekPuan !== null ? aileGruplari(l, tekPuan) : null
+    aramada ? null : p.yuzde !== null ? aileGruplariYuzde(l, p.yuzde) : tekPuan !== null ? aileGruplari(l, tekPuan) : null
 
   return (
     <div style={{ display: 'grid', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 12 }} data-testid="okul-ekle">
@@ -517,8 +560,9 @@ function OkulEkle(p: {
             ))}
           </select>
         </label>
+        {sinav === 'LGS' && (
         <label className="field" style={{ flex: '0 1 200px' }}>
-          {sinav === 'LGS' ? 'Okul türü' : 'Puan türü'}
+          Okul türü
           <select value={turSec} onChange={(e) => setTurSec(e.target.value)}>
             <option value="">Tümü</option>
             {turler.map((t) => (
@@ -528,6 +572,7 @@ function OkulEkle(p: {
             ))}
           </select>
         </label>
+        )}
         <label className="field" style={{ flex: '1 1 200px' }}>
           Ada göre ara (tüm Türkiye)
           <input type="search" value={ara} onChange={(e) => setAra(e.target.value)} placeholder="En az 3 harf" />
@@ -535,7 +580,7 @@ function OkulEkle(p: {
       </div>
       {!aramada && ilBilgi && (
         <p className="m" style={{ margin: 0, fontSize: 12 }} data-testid="okul-kapsam">
-          {ilBilgi.il}: listede {ilBilgi.adet} {sinav === 'LGS' ? 'okul' : 'bölüm'} · {ilBilgi.yil} yerleştirme verisi. Aradığın{p.veli ? 'ız' : ''}{' '}
+          {ilBilgi.il}: listede {ilBilgi.adet} {sinav === 'LGS' ? 'okul' : `${TUR_TR[p.tur!].toLocaleLowerCase('tr').replace('tyt', 'TYT')} bölümü`} · {ilBilgi.yil} yerleştirme verisi. Aradığın{p.veli ? 'ız' : ''}{' '}
           {sinav === 'LGS' ? 'okul' : 'bölüm'} yoksa rehber öğretmene bildir{p.veli ? 'in' : ''}.
         </p>
       )}

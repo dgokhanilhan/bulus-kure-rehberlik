@@ -17,7 +17,10 @@ export interface Derece {
   il: Dilim | null
   /** Denemeye ilden yalnız okulumuz katılmış */
   tek?: boolean
+  /** Sıra tek bir alan puanına göreyse (AYT karnesi) o alan; yoksa bütün katılanlar tek puanla sıralanmıştır */
+  pt?: 'SAY' | 'EA' | 'SOZ' | 'DIL'
 }
+const PT_TR = { SAY: 'sayısal', EA: 'eşit ağırlık', SOZ: 'sözel', DIL: 'dil' } as const
 
 /** "21,4"; %1'in altında iki basamak ("0,07"). */
 export const yuzdeYaz = (y: number) => fmt(y, y < 1 ? 2 : 1)
@@ -31,9 +34,11 @@ export const dereceVar = (d: Derece | null | undefined): d is Derece => !!d && (
 
 export function yuzdelikNotu(l: (Derece | null | undefined)[], lgs: boolean) {
   const eksik = l.filter((d) => dereceVar(d) && !d.il) as Derece[]
+  const pt = [...new Set(l.map((d) => (dereceVar(d) ? d.pt : undefined)).filter((x) => !!x))] as (keyof typeof PT_TR)[]
   return (
     `Yalnız o denemeye giren öğrencilere göredir${lgs ? '; LGS yüzdeliği değildir' : ''}.` +
-    (eksik.length ? (eksik.every((d) => d.tek) ? ' — : denemeye ilden yalnız okulumuz katılmış.' : ' — : belgede il yüzdeliği yok.') : '')
+    (eksik.length ? (eksik.every((d) => d.tek) ? ' — : denemeye ilden yalnız okulumuz katılmış.' : ' — : belgede il yüzdeliği yok.') : '') +
+    (pt.length ? ` AYT denemesinde sıralama ${pt.map((x) => PT_TR[x]).join(' / ')} puanına göredir.` : '')
   )
 }
 
@@ -72,7 +77,7 @@ export function yuzdelikCumlesi(cur: Derece | null | undefined, onceki: Derece |
       : cur.tr && !cur.il && onceki?.tr
         ? `; önceki denemede Türkiye genelindeki oran %${yuzdeYaz(onceki.tr.y)} idi`
         : ''
-  return `Bu denemede ${p.join(', ')} içinde yer aldı${o}.`
+  return `Bu denemede ${p.join(', ')} içinde yer aldı${cur.pt ? ` (${PT_TR[cur.pt]} puanına göre)` : ''}${o}.`
 }
 
 // ---------------------------------------------------------------- PDF'ten okunan kayıtların denemedeki öğrencilerle eşleşmesi
@@ -85,6 +90,7 @@ export interface OkunanDerece {
   tr: Dilim | null
   il: Dilim | null
   tek?: boolean
+  pt?: Derece['pt']
 }
 export interface DereceDosyasi {
   sha256: string
@@ -159,7 +165,7 @@ export function denemeBul(d: DereceDosyasi, denemeler: { id: string; sha: string
 export const kaydaCevir = (l: DereceEslesme[]) =>
   l
     .filter((x) => x.durum === 'tamam')
-    .map((x) => ({ student_id: x.sonuc!.student_id, puan: x.kayit.puan, tr: x.kayit.tr, il: x.kayit.il, tek: !!x.kayit.tek }))
+    .map((x) => ({ student_id: x.sonuc!.student_id, puan: x.kayit.puan, tr: x.kayit.tr, il: x.kayit.il, tek: !!x.kayit.tek, ...(x.kayit.pt ? { pt: x.kayit.pt } : {}) }))
 
 // ---------------------------------------------------------------- lise yüzdelikleri (Yönetim → Hedef listeleri)
 /** Dosyadaki okul satırlarını yüklü listeyle eşler: aynı il + okul adı + taban puan (±0,01). Birden çok aday varsa eşlenmez. */

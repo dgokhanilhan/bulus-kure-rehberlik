@@ -53,6 +53,11 @@ describe('deneme yüzdeliği', () => {
       expect((await oku(c))!.derece.tr.y).toBe(21.45)
       expect(await oku(c, KEREM)).toBeNull()
     }
+    // 0128: AYT'de sıranın göre olduğu alan; bilinmeyen değer yazılmaz
+    expect((await kaydet(rehber, [satir({ pt: 'SAY' })])).error).toBeNull()
+    expect((await oku(veli))!.derece.pt).toBe('SAY')
+    await kaydet(rehber, [satir({ pt: 'XYZ' })])
+    expect((await oku(veli))!.derece.pt ?? null).not.toBe('XYZ')
     expect((await kaydet(rehber, [satir({ il: null, tek: true })])).error).toBeNull()
     expect((await oku(veli))!.derece).toMatchObject({ il: null, tek: true })
   })
