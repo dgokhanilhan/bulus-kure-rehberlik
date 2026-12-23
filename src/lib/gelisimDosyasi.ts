@@ -3,9 +3,10 @@
 // Kurallar: öğrenci yalnız kendisiyle kıyaslanır (sıralama yok); konu durumu yalnız güvenilir okunan denemelerden
 // (okunamayan / sorulmayan sayılmaz); "düzelen" = bu dönemde yanlış çıkmış ve son sorulduğu denemede doğru çözülmüş.
 import { fmt, indexResults, konuStatus, questionsFor, studentExams, totalNet, type Dataset, type KonuStatus } from './analiz'
+import type { Derece } from './yuzdelik'
 
 export interface GelisimDosyasi {
-  denemeler: { ad: string; tarih: string; net: number }[]
+  denemeler: { ad: string; tarih: string; net: number; derece?: Derece | null }[]
   ilkNet: number
   sonNet: number
   fark: number
@@ -90,7 +91,7 @@ export function gelisimDosyasi(ds: Dataset, sid: string, n = 5): GelisimDosyasi 
     metin.push('Dersler arasında belirgin bir yükseliş ya da düşüş görünmüyor; mevcut düzenle istikrarlı ilerleniyor.')
 
   return {
-    denemeler: ex.map((x, i) => ({ ad: x.exam.name, tarih: x.exam.exam_date, net: nets[i]! })),
+    denemeler: ex.map((x, i) => ({ ad: x.exam.name, tarih: x.exam.exam_date, net: nets[i]!, derece: x.result.derece ?? null })),
     ilkNet,
     sonNet,
     fark,

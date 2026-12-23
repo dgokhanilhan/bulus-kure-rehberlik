@@ -1,6 +1,8 @@
 // Sınıflar → Sınıf analizi: bir şubenin bütün denemeleri boyunca her öğrencinin süreci, sırası ve sınıfın ortak eksikleri.
 // Yalnız öğretmen/yönetici ekranı (Sınıflar menüsü); sıralama veli ve öğrenci ekranına girmez (CLAUDE.md kural 3).
 // Hesaplar saf modülde (lib/sinifAnalizi.ts); bu dosya yalnız gösterim.
+import { yuzdeSatiri } from '@/components/Yuzdelik'
+import { yuzdeYaz } from '@/lib/yuzdelik'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fmt, outcomeCode, signed, type Subject } from '@/lib/analiz'
@@ -361,6 +363,11 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
                         <div className="m" style={{ fontSize: 12 }}>
                           {r.son?.net != null ? `${fmt(r.son.net)} net` : ''}
                         </div>
+                        {r.son?.derece?.tr && (
+                          <div className="m" style={{ fontSize: 12, whiteSpace: 'nowrap' }} title={yuzdeSatiri(r.son.derece)}>
+                            TR ilk %{yuzdeYaz(r.son.derece.tr.y)}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <Degisim v={r.netDegisim} />

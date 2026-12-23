@@ -19,7 +19,7 @@ const SOFT = '#e1eeeb'
 const CIZ = '#d9d3c6'
 
 const ERISIM: [string, string][] = [
-  ['Deneme sonuçları ve gelişim', 'Her denemenin sonucu, konu konu güçlü ve çalışılacak yönler. Çocuğunuz yalnız kendi önceki sonuçlarıyla karşılaştırılır; sınıf sıralaması yoktur.'],
+  ['Deneme sonuçları ve gelişim', 'Her denemenin sonucu, konu konu güçlü ve çalışılacak yönler. Belgede varsa Türkiye ve il yüzdelik dilimi de görünür; sınıf sıralaması yoktur.'],
   ['Ödevler', 'Verilen ödevler, teslim tarihleri ve tamamlanma durumu.'],
   ['Cumartesi etütleri', 'Çocuğunuzun hangi etüde, hangi saatte gireceği.'],
   ['Okul', 'Devamsızlık, ders programı ve yemek listesi.'],

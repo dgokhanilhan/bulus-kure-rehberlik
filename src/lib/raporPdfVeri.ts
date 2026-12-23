@@ -1,10 +1,12 @@
 // Veli raporu PDF verisi: rapor ekranı ("PDF indir") ve toplu rapor merkezi (PDF / WhatsApp) aynı fonksiyonu kullanır.
 import { scoreText } from './examScores'
 import { SUBJECTS, fmt, totalNet, type Exam } from './analiz'
-import { raporOzet, type ReportData, type VeliBody } from './rapor'
+import { raporOzet, raporYuzdelik, type ReportData, type VeliBody } from './rapor'
 import { fold, trDY } from './format'
 import type { Ayar } from './ayarlar'
 import type { PdfVeli } from './pdf'
+import { KURUM } from './kurum'
+import { ilkYuzde, siraYaz } from './yuzdelik'
 
 /** Bu denemede olan dersler (genel bağlamda şablonda olmayan bölüm satırı gösterilmez) ve önceki denemeye göre yön. */
 export function dersSatirlari(R: ReportData) {
@@ -16,6 +18,18 @@ export function dersSatirlari(R: ReportData) {
       const df = q && p ? q.net - p.net : 0
       return { d, q, p, trend: (q && p ? (df > 1 ? 'up' : df < -1 ? 'down' : null) : null) as 'up' | 'down' | null }
     })
+}
+
+/** Rapor bilgi kutuları: yüzdelik dilim ve sıra (belgede yoksa boş liste). */
+export function yuzdelikBilgi(R: ReportData): [string, string][] {
+  const y = raporYuzdelik(R)?.son.d
+  if (!y) return []
+  const out: [string, string][] = [
+    ['Türkiye yüzdelik dilimi', ilkYuzde(y.tr)],
+    [`${KURUM.il} yüzdelik dilimi`, ilkYuzde(y.il)],
+  ]
+  if (y.tr?.s != null || y.il?.s != null) out.push([`Türkiye / ${KURUM.il} sırası`, `${siraYaz(y.tr?.s)} / ${siraYaz(y.il?.s)}`])
+  return out
 }
 
 export function veliPdfVerisi(a: {
@@ -42,6 +56,7 @@ export function veliPdfVerisi(a: {
     date: trDY(exam.exam_date),
     score: scoreText(R.cur),
     totalNet: fmt(totalNet(R.cur), 2),
+    yuzdelik: yuzdelikBilgi(R),
     reportDate: new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }),
     subjects: rows.map((r) => ({
       ad: r.d.ad,

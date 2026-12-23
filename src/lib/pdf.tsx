@@ -6,11 +6,13 @@ import logo from '@/assets/okul-logo.jpg?url'
 import sansRegular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff?url'
 import sansSemi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
 import monoMedium from '@ibm/plex-mono/fonts/complete/woff/IBMPlexMono-Medium.woff?url'
-import type { RaporOzet, YolHaritasi } from './rapor'
+import type { RaporOzet, RaporYuzdelik, YolHaritasi } from './rapor'
+import { ilkYuzde, siraMetni, yuzdeYaz, type Derece, type Dilim } from './yuzdelik'
 import type { GelisimDosyasi } from './gelisimDosyasi'
 import type { DersSatiri, OgretmenDegerlendirme } from './ogretmenDegerlendirme'
 import { yaziTipiAilesi } from './pdfFont'
 import { KURUM } from './kurum'
+import { trDM } from './format'
 
 // Her belge yazı tiplerini yeni aile adlarıyla kaydeder (bkz. pdfFont.ts); adlar bağlamla sayfalara ve sayı hücrelerine iner.
 const sansAile = yaziTipiAilesi('Plex', [{ src: sansRegular }, { src: sansSemi, fontWeight: 600 }])
@@ -91,6 +93,8 @@ export interface PdfCommon {
   date: string
   score: string
   totalNet: string
+  /** Bilgi kutuları: Türkiye / il yüzdelik dilimi ve sırası (belgede varsa) */
+  yuzdelik?: [string, string][]
   reportDate: string
   subjects: PdfSubjectRow[]
   /** eksik: başlık yayınevi kaynağında yarım; veli PDF'inde tek tek yazılmaz */
@@ -234,7 +238,7 @@ function Hedefler({ w, veli }: { w: NonNullable<PdfCommon['weaknesses']>; veli: 
 
 const OZ = StyleSheet.create({
   h2: { fontSize: 18, fontWeight: 600, lineHeight: 1.3 },
-  kart: { backgroundColor: C.paper, borderRadius: 8, paddingVertical: 7, paddingHorizontal: 10, marginBottom: 6 },
+  kart: { backgroundColor: C.paper, borderRadius: 8, paddingVertical: 4.5, paddingHorizontal: 10, marginBottom: 4 },
   kartSol: { borderLeftWidth: 3, borderLeftColor: C.hl },
 })
 /** Ders çubukları: net / soru sayısı; yön oku ve renkle (renk tek başına anlam taşımaz) */
@@ -253,6 +257,60 @@ function OzetDersler({ o }: { o: RaporOzet }) {
           </Text>
         </View>
       ))}
+    </View>
+  )
+}
+/** Türkiye ve il yüzdeliği: eşit iki kutu */
+function IkiKutu({ d }: { d: Derece }) {
+  const k = (ad: string, x: Dilim | null, zemin: string, renk: string) => (
+    <View style={{ flex: 1, paddingHorizontal: 2.5 }}>
+      <View style={{ backgroundColor: zemin, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 8 }}>
+        <Text style={{ fontSize: 7.2, color: C.muted, letterSpacing: 0.3 }}>{`${ad} yüzdeliği`.toLocaleUpperCase('tr')}</Text>
+        <Text style={{ fontSize: 16.5, fontWeight: 600, color: renk, lineHeight: 1.25 }}>{ilkYuzde(x)}</Text>
+        <Text style={{ fontSize: 7.8 }}>{siraMetni(x) || ' '}</Text>
+      </View>
+    </View>
+  )
+  return (
+    <View style={{ flexDirection: 'row', marginHorizontal: -2.5 }}>
+      {k('Türkiye', d.tr, '#e9f2f6', '#2c5d76')}
+      {k(KURUM.il, d.il, '#f4f0fa', '#5f4385')}
+    </View>
+  )
+}
+function YuzdeSerit({ y, ogr }: { y: RaporYuzdelik; ogr?: boolean }) {
+  const v = (x: Dilim | null) => (x ? `ilk %${yuzdeYaz(x.y)}` : '—')
+  return (
+    <View wrap={false} style={{ marginTop: 7 }}>
+      {y.liste.length > 1 && (
+        <>
+          <Text style={[s.th, { marginBottom: 3 }]}>{ogr ? 'SON DENEMELERİNDE YÜZDELİK DİLİM' : 'SON DENEMELERDE YÜZDELİK DİLİM'}</Text>
+          <View style={{ flexDirection: 'row', marginHorizontal: -2.5 }}>
+            {y.liste.map((x, i) => (
+              <View key={i} style={{ flex: 1, paddingHorizontal: 2.5 }}>
+                <View
+                  style={{
+                    borderWidth: i === y.liste.length - 1 ? 1 : 0.6,
+                    borderColor: i === y.liste.length - 1 ? '#3d7590' : C.line,
+                    borderRadius: 6,
+                    paddingVertical: 3,
+                    paddingHorizontal: 6,
+                  }}
+                >
+                  <Text style={{ fontSize: 7.6, color: C.muted }}>{`${x.ad} · ${trDM(x.tarih)}`}</Text>
+                  {([['Türkiye', x.d.tr], [KURUM.il, x.d.il]] as const).map(([ad, z]) => (
+                    <View key={ad} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ fontSize: 8.4 }}>{ad}</Text>
+                      <Text style={{ fontSize: 9.4, fontWeight: 600 }}>{v(z)}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+      <Text style={{ fontSize: 7.3, color: C.muted, marginTop: 2 }}>{y.not}</Text>
     </View>
   )
 }
@@ -285,7 +343,7 @@ function OzetSayfa({ d }: { d: PdfVeli }) {
       {ogr ? (
         <>
           <Text style={OZ.h2}>{`Merhaba ${d.student.split(/\s+/)[0]}! İşte ${d.exam.split(" · ")[0]} sonucun`}</Text>
-          <Text style={[s.sub, { marginBottom: 8 }]}>Yalnız kendinle yarışıyorsun</Text>
+          <Text style={[s.sub, { marginBottom: 8 }]}>{o.yuzdelik ? `Türkiye ve ${KURUM.il} genelindeki yerin` : 'Bu denemedeki sonucun ve gelişimin'}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 }}>
             {o.rozetler.map((r) => (
               <View key={r.baslik} style={{ width: '33.33%', padding: 3 }}>
@@ -296,6 +354,13 @@ function OzetSayfa({ d }: { d: PdfVeli }) {
               </View>
             ))}
           </View>
+          {o.yuzdelik && (
+            <>
+              <H>Yüzdelik dilimin</H>
+              <IkiKutu d={o.yuzdelik.son.d} />
+              <YuzdeSerit y={o.yuzdelik} ogr />
+            </>
+          )}
           <H>Senin çizgin</H>
           <OzetDersler o={o} />
           <H>Sıradaki hedeflerin</H>
@@ -310,17 +375,21 @@ function OzetSayfa({ d }: { d: PdfVeli }) {
         <>
           <Text style={OZ.h2}>{`${d.student} · ${d.exam}`}</Text>
           <View style={{ flexDirection: 'row', marginTop: 8 }}>
-            <View style={[OZ.kart, { width: 150, marginRight: 14, marginBottom: 0 }]}>
+            <View style={{ width: o.yuzdelik ? 218 : 150, marginRight: 14 }}>
+            <View style={[OZ.kart, o.yuzdelik ? { marginBottom: 5, paddingVertical: 5 } : { marginBottom: 0 }]}>
               <Text style={s.infoK}>TOPLAM NET</Text>
-              <Text style={{ fontSize: 30, fontWeight: 600, color: C.primary, lineHeight: 1.15 }}>{o.toplamNet}</Text>
+              <Text style={{ fontSize: o.yuzdelik ? 23 : 30, fontWeight: 600, color: C.primary, lineHeight: 1.15 }}>{o.toplamNet}</Text>
               <Text style={{ fontSize: 8.5, color: o.fark != null && o.fark >= 0.05 ? C.primary : o.fark != null && o.fark <= -0.05 ? C.signal : C.muted }}>{fark}</Text>
               {o.rekor && <Text style={{ fontSize: 8.5, color: C.muted }}>{`Son ${Math.min(o.denemeSayisi, 5)} denemenin en yüksek sonucu`}</Text>}
+            </View>
+            {o.yuzdelik && <IkiKutu d={o.yuzdelik.son.d} />}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[s.th, { marginBottom: 4 }]}>DERSLER</Text>
               <OzetDersler o={o} />
             </View>
           </View>
+          {o.yuzdelik && <YuzdeSerit y={o.yuzdelik} />}
           <H>Kısaca</H>
           <View style={[OZ.kart, { backgroundColor: '#eef4f7', borderLeftWidth: 3, borderLeftColor: '#3d7590' }]} wrap={false}>
             <Text style={{ fontSize: 9.8, lineHeight: 1.5 }}>{o.kisaca}</Text>
@@ -355,9 +424,9 @@ function OzetSayfa({ d }: { d: PdfVeli }) {
           ) : null}
         </>
       )}
-      <Text style={[s.sub, { marginTop: 10 }]}>Ayrıntılı rapor sonraki sayfada devam ediyor.</Text>
+      <Text style={[s.sub, { marginTop: o.yuzdelik ? 4 : 10 }]}>Ayrıntılı rapor sonraki sayfada devam ediyor.</Text>
       <View style={s.foot} fixed>
-        <Text>{ogr ? 'Bu sayfa yalnız senin önceki denemelerinle karşılaştırma yapar.' : 'Öğrenci yalnız kendi önceki denemeleriyle karşılaştırılır; sınıf sıralaması kullanılmaz.'}</Text>
+        <Text>{o.yuzdelik ? 'Yüzdelik dilim yayınevinin sonuç belgesinden alınır; sınıf ve okul sıralaması paylaşılmaz.' : 'Sonuçlar yayınevinin sonuç belgesinden alınır; sınıf ve okul sıralaması paylaşılmaz.'}</Text>
         <Text render={sayfaNo} />
       </View>
     </Sayfa>
@@ -558,6 +627,7 @@ function Report(d: PdfVeli | PdfOgretmen) {
             ['Tarih', d.date],
             ['Puan', d.score],
             ['Toplam Net', d.totalNet],
+            ...(d.yuzdelik ?? []),
           ].map(([k, v]) => (
             <View style={s.infoCell} key={k}>
               <View style={s.infoBox}>
@@ -651,7 +721,7 @@ function Report(d: PdfVeli | PdfOgretmen) {
           </View>
         ) : null}
         <View style={s.foot} fixed>
-          <Text>{d.altBilgi || (V ? 'Bu rapor öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır.' : 'Kurum içi kullanım içindir. Veli ile paylaşılmaz.')}</Text>
+          <Text>{d.altBilgi || (V ? 'Sonuçlar yayınevinin sonuç belgesinden alınır; sınıf ve okul sıralaması paylaşılmaz.' : 'Kurum içi kullanım içindir. Veli ile paylaşılmaz.')}</Text>
           <Text render={sayfaNo} />
         </View>
       </Sayfa>
@@ -782,7 +852,7 @@ function YolDoc(d: PdfYol) {
         )}
         <Text style={[s.sub, { marginTop: 8 }]}>Öncelik: birden çok denemede yanlış çıkan konular → aynı derste birden çok yanlış ya da gerileyen dersteki konular → tek seferlik yanlışlar.</Text>
         <View style={s.foot} fixed>
-          <Text>{d.altBilgi || 'Bu plan öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır.'}</Text>
+          <Text>{d.altBilgi || 'Sonuçlar yayınevinin sonuç belgesinden alınır; sınıf ve okul sıralaması paylaşılmaz.'}</Text>
           <Text render={sayfaNo} />
         </View>
       </Sayfa>
@@ -894,6 +964,19 @@ function GelisimDoc(d: PdfGelisim) {
               </Text>
             ))}
           </View>
+          {g.denemeler.some((x) => x.derece?.tr || x.derece?.il) && (
+            <>
+              {(['tr', 'il'] as const).map((k) => (
+                <View key={k} style={{ flexDirection: 'row' }}>
+                  {g.denemeler.map((x) => (
+                    <Text key={x.ad} style={{ flex: 1, textAlign: 'center', fontSize: 7.6, color: k === 'tr' ? '#2c5d76' : '#5f4385' }}>
+                      {`${k === 'tr' ? 'Türkiye' : KURUM.il} ${x.derece?.[k] ? `ilk %${yuzdeYaz(x.derece[k]!.y)}` : '—'}`}
+                    </Text>
+                  ))}
+                </View>
+              ))}
+            </>
+          )}
         </View>
         <View wrap={false}>
           <H>Ders netleri</H>
@@ -934,7 +1017,7 @@ function GelisimDoc(d: PdfGelisim) {
           </View>
         ) : null}
         <View style={s.foot} fixed>
-          <Text>{d.altBilgi || 'Bu rapor öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır.'}</Text>
+          <Text>{d.altBilgi || 'Sonuçlar yayınevinin sonuç belgesinden alınır; sınıf ve okul sıralaması paylaşılmaz.'}</Text>
           <Text render={sayfaNo} />
         </View>
       </Sayfa>
@@ -1166,7 +1249,7 @@ export interface PdfVeliToplanti {
     ad: string
     no: string
     ozet: {
-      denemeler: { ad: string; tarih: string; puan: string; net: string; degisim: number | null }[]
+      denemeler: { ad: string; tarih: string; puan: string; net: string; degisim: number | null; yuzdelik?: string }[]
       dersler: { ad: string; net: string; onceki: string; fark: number | null }[]
       gelisim: string | null
       guclu: string[]
@@ -1257,6 +1340,7 @@ function VeliToplantiDoc(d: PdfVeliToplanti) {
                   <View key={i} style={trK}>
                     <Text style={{ width: '42%' }}>
                       {x.ad} <Text style={{ color: C.muted }}>{x.tarih}</Text>
+                      {x.yuzdelik ? <Text style={{ color: C.muted, fontSize: 7.5 }}>{`\n${x.yuzdelik}`}</Text> : null}
                     </Text>
                     <Text style={[num, { width: '18%' }]}>{x.puan}</Text>
                     <Text style={[num, { width: '16%' }]}>{x.net}</Text>

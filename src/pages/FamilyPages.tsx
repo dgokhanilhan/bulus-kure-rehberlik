@@ -39,6 +39,7 @@ import { TaskList } from '@/components/Tasks'
 import { MeetingList } from '@/components/Meetings'
 import { ExamModal } from '@/components/ExamModal'
 import { useOpenReport } from '@/components/Report'
+import { YuzdelikKart } from '@/components/Yuzdelik'
 import { GenelDenemeler } from '@/components/GenelDenemeler'
 import { AileHedefler, HedefimOzetKart } from '@/components/AileHedefler'
 import { useEtutOgrenci } from '@/lib/etutData'
@@ -177,6 +178,7 @@ export function OzetPage() {
           </Link>
         </div>
       </div>
+      {lgs && <YuzdelikKart l={ex.map((x) => ({ exam: x.exam, derece: x.result.derece }))} lgs />}
       <div className={lgs || genel ? 'cols family-overview' : 'stack'}>
         {lgs && (
           <section
@@ -196,8 +198,8 @@ export function OzetPage() {
             </div>
             <span className="m" style={{ fontSize: 13 }}>
               {veli
-                ? `Deneme adına tıklayarak ders sonuçlarını görebilirsiniz. ${first} yalnızca kendi önceki sonuçlarıyla karşılaştırılır.`
-                : 'Deneme adına tıklayarak ders sonuçlarını görebilirsin. Yalnızca kendi önceki sonuçlarınla karşılaştırılırsın.'}
+                ? `Deneme adına tıklayarak ders sonuçlarını görebilirsiniz.`
+                : 'Deneme adına tıklayarak ders sonuçlarını görebilirsin.'}
             </span>
           </section>
         )}

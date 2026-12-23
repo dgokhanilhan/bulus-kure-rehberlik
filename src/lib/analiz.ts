@@ -54,6 +54,8 @@ export interface Result {
   exam_id: string
   student_id: string
   score: number | null
+  /** Yayınevinin belgesindeki Türkiye / il yüzdelik dilimi (0126) */
+  derece?: import('./yuzdelik').Derece | null
   subjects: Partial<Record<Subject, SubjectResult>>
   answers: Partial<Record<Subject, string>> | null
   /** Genel karne aktarımı büyük/küçük harfle D/Y saklar; eski LGS gerçek şıkları saklar. */

@@ -159,7 +159,7 @@ Tür ve sınırlar veritabanında (`setting_spec()`), ad ve açıklamalar `src/l
 | `rapor.logo` | PDF'lerde okul logosu | Rapor, devamsızlık, liste, gözetmen ve etüt PDF'lerinin başlığında logo. | açık | PDF çıktıları |
 | `rapor.ogretmen_alt_bilgi` | Öğretmen raporu alt bilgisi | Öğretmen raporunun en altındaki açıklama. | Kurum içi kullanım içindir. Veli ile paylaşılmaz. | Öğretmen raporu |
 | `rapor.ogretmen_baslik` | Öğretmen raporu başlığı | Öğretmen raporu ekranı ve PDF başlığı. | Öğretmen Bilgilendirme Raporu | Öğretmen raporu |
-| `rapor.veli_alt_bilgi` | Veli raporu alt bilgisi | Veli raporunun en altındaki açıklama. | Bu rapor öğrencinin yalnızca kendi önceki denemeleriyle karşılaştırılmasına dayanır. | Veli raporu |
+| `rapor.veli_alt_bilgi` | Veli raporu alt bilgisi | Veli raporunun en altındaki açıklama. | Sonuçlar ve yüzdelik dilim yayınevinin sonuç belgesinden alınır; sınıf ve okul sıralaması paylaşılmaz. | Veli raporu |
 | `rapor.veli_baslik` | Veli raporu başlığı | Veli raporu ekranı ve PDF başlığı. | Veli Gelişim Raporu | Veli raporu |
 
 ## Ödev

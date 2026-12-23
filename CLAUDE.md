@@ -31,7 +31,7 @@ Web uygulaması; iOS ve Android uygulaması aynı koddan Capacitor ile paketleni
 
 1. **Veri uydurma yok.** Okunamayan alan boş/okunamadı kalır; "okunamayan soru ≠ boş soru". Kazanım eşleşmesi güvenilir değilse (`match_level` = `semantic` veya `none`) analize ve öneriye girmez.
 2. **Sonuç ve kazanım ayrı.** D/Y/B/net/puan hesabı kazanım okumasından bağımsızdır; kazanım okuma geliştirmesi bu sayıları asla değiştiremez. Regresyon testleri bunu kilitler.
-3. **Öğrenci kendisiyle kıyaslanır.** Veli ve öğrenci ekranlarında sınıf sıralaması yok.
+3. **Sınıf ve okul sıralaması paylaşılmaz.** Veli ve öğrenci ekranlarında sınıf/okul sıralaması ve başka öğrencinin sonucu yok; gelişim öğrencinin kendi önceki sonuçlarıyla anlatılır. Türkiye ve il yüzdelik dilimi, yayınevinin sonuç belgesinde yazıyorsa ikisi birlikte ve eşit ağırlıkta gösterilir; belgede yoksa boş kalır, hesapla tahmin edilmez.
 4. **Yetki veritabanında.** Her tabloda RLS açık. Yetki kontrolü yalnızca arayüzde yapılmaz. Onaylanmamış (`status <> 'approved'`) kullanıcı hiçbir öğrenci verisi okuyamaz.
 5. **Yapay zekâ anahtarı tarayıcıya asla gitmez.** Edge Function secrets dışında hiçbir yerde durmaz; `.env` dosyası repoya girmez.
 6. **Yapay zekâya kişisel veri gönderilmez.** Ad, soyad, okul adı, okul no, öğretmen/veli adı, rehberlik notu gönderilmez. Öğrenci "Öğrenci" olarak anonimleştirilir; isim cevaba sunucuda geri eklenir. (DeepSeek sunucuları yurt dışında; KVKK.)

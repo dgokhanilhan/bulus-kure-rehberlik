@@ -31,7 +31,8 @@ import { useKonuCalisma, useKonuIsaretle, useSoruTalepler } from '@/lib/destekDa
 import { usePanoNotlar } from '@/lib/panoData'
 import { useAyar } from '@/lib/ayarlar'
 import { DURUM_TR, durum, referansPuan } from '@/lib/hedef'
-import { useDenemePuanlari } from './HedefTab'
+import { lgsYuzdelikleri, useDenemePuanlari } from './HedefTab'
+import { ortYuzdelik, yuzdeYaz } from '@/lib/yuzdelik'
 import { addDays, isoDow, localDate, localHM, todayISO, trD, trDW } from '@/lib/format'
 import { examTrack } from '@/lib/roles'
 import type { Student } from '@/lib/types'
@@ -528,6 +529,7 @@ interface HedefSatir {
   kurum: string
   program: string | null
   taban_puan: number | null
+  yuzdelik: number | null
 }
 /** Hedefler (0060 aile_hedefleri): deneme puanıyla tahmini karşılaştırma; ayrıntı ve okul ekleme Hedefim sayfasında. */
 export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: boolean }) {
@@ -538,11 +540,16 @@ export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: bool
     queryFn: async () => {
       const { data, error } = await supabase.rpc('aile_hedefleri', { p_student: s.id })
       if (error) throw new Error(error.message)
-      return ((data ?? []) as HedefSatir[]).map((h) => ({ ...h, taban_puan: h.taban_puan === null ? null : Number(h.taban_puan) }))
+      return ((data ?? []) as HedefSatir[]).map((h) => ({
+        ...h,
+        taban_puan: h.taban_puan === null ? null : Number(h.taban_puan),
+        yuzdelik: h.yuzdelik === null ? null : Number(h.yuzdelik),
+      }))
     },
   })
   // Hedefler bölümüyle aynı referans: LGS denemelerinin son 3 puan ortalaması (YKS'de puan türü farklı olduğundan yalnız taban gösterilir)
   const puanlar = useDenemePuanlari(s.id)
+  const yzTr = sinav === 'LGS' ? ortYuzdelik(lgsYuzdelikleri(puanlar.data), 'tr').y : null
   if (![8, 11, 12].includes(s.grade ?? 0) || q.isLoading || q.isError) return null
   const list = (q.data ?? []).filter((h) => h.sinav === sinav).slice(0, 3)
   const ref =
@@ -560,6 +567,7 @@ export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: bool
                   <span className="m">
                     {h.taban_puan === null ? 'Taban puan yok' : `Taban ${fmt(h.taban_puan, 2)}`}
                     {ref !== null && sinav === 'LGS' ? ` · tahmini puan ${fmt(ref, 1)}` : ''}
+                    {h.yuzdelik !== null && sinav === 'LGS' ? ` · ilk %${fmt(h.yuzdelik, 2)}${yzTr !== null ? ` (denemelerde ilk %${yuzdeYaz(yzTr)})` : ''}` : ''}
                   </span>
                 </div>
                 {/* Hedefim sayfasıyla aynı durum etiketi (sınırda olan "Hedefe yakın"; tabana kalan puan ↓ ile) */}

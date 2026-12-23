@@ -22,6 +22,8 @@ import { ConfirmDelete } from '@/components/ConfirmDelete'
 import { adBenzerligi, yaklasanOner, type Plan } from '@/lib/yaklasan'
 import { useYaklasanlar, useYaklasanPlan, YaklasanListesi, type YaklasanRow } from './Yaklasan'
 import { KURUM } from '@/lib/kurum'
+import { YuzdelikTamamla } from '@/components/YuzdelikTamamla'
+import { yuklemeyeDereceEkle } from '@/lib/yuzdelikData'
 
 const TopluRapor = lazy(() => import('./TopluRapor'))
 const OturmaPlaniBolumu = lazy(() => import('./OturmaPlani'))
@@ -69,6 +71,7 @@ export default function DenemelerPage() {
   const [date, setDate] = useState(todayISO())
   const [publisher, setPublisher] = useState('')
   const [file, setFile] = useState<string>('')
+  const pdfRef = useRef<File | null>(null)
   const [progress, setProgress] = useState<{ page: number; total: number } | null>(null)
   const [lines, setLines] = useState<[string, boolean][]>([])
   const [rv, setRv] = useState<Review | null>(null)
@@ -97,6 +100,7 @@ export default function DenemelerPage() {
   async function start(f: File) {
     setErr(null)
     setFile(f.name)
+    pdfRef.current = f
     setStep('read')
     setLines([['Dosya açılıyor…', false]])
     setProgress(null)
@@ -106,7 +110,7 @@ export default function DenemelerPage() {
       try {
         const gp = await readGeneralFile(f, {}, (page, total) => setProgress({ page, total }))
         if (!goesToLegacy(gp) && gp.records.length) {
-          setGenel({ kind: 'pdf', pack: gp })
+          setGenel({ kind: 'pdf', pack: gp, file: f })
           setStep('genel')
           return
         }
@@ -173,10 +177,13 @@ export default function DenemelerPage() {
     // Yaklaşan deneme yayınlanan denemeye bağlanır (öneri listesinden düşer). Bağlanamazsa yayın yine geçerlidir.
     let linked = true
     if (yk && typeof examId === 'string') linked = !(await supabase.rpc('yaklasan_deneme_bagla', { p_id: yk, p_exam: examId })).error
+    // Türkiye / il yüzdelik dilimi aynı PDF'ten ayrıca okunur; okunamazsa yayın yine geçerlidir
+    const yz = typeof examId === 'string' ? await yuklemeyeDereceEkle(pdfRef.current, examId) : null
     setBusy(false)
     setDone({ name: examName, count: p.results.length })
     setStep('done')
     toast(`${examName} yayınlandı`)
+    if (yz?.hata) toast('Yüzdelik dilimler eklenemedi; sonuçlar etkilenmedi. "Yüzdelikleri PDF\'ten tamamla" ile yeniden deneyebilirsin.', 'warn')
     if (!queued) toast('Eşleşmeyen kazanımlar Eşleşmeyen hedefler listesine eklenemedi; sonuçlar etkilenmedi.', 'warn')
     if (!linked) toast('Deneme yayınlandı ama kazanım listesine bağlanamadı; sonuçlar etkilenmedi.', 'warn')
     refresh('dataset', 'exams-list', 'students', 'unresolved_outcomes', 'yaklasan')
@@ -419,6 +426,11 @@ export default function DenemelerPage() {
               gelen bir denemede "Konuları gizle" ile konu analizini kapatabilirsin; puan ve netler aynen kalır, istediğinde geri açılır.
             </span>
           </Dropdown>
+          {PDF_OKUMA && (
+            <Dropdown title="Yüzdelikleri PDF'ten tamamla" sub="Yüklü denemelere Türkiye ve il yüzdelik dilimi ekle" icon={<Icon name="rapor" size={22} />} delay={4}>
+              <YuzdelikTamamla denemeler={exams.data?.exams ?? []} />
+            </Dropdown>
+          )}
           <Dropdown title="Deneme oturma planı" sub="Sınıf sınıf rastgele oturma; yan yana ve arka arkaya farklı kitapçık" icon={<Icon name="grid" size={22} />} delay={4}>
             <Suspense fallback={<p className="m">Yükleniyor…</p>}>
               <OturmaPlaniBolumu />

@@ -251,6 +251,7 @@ export interface GenelExam {
 }
 export interface GenelResult {
   source?: unknown
+  derece?: import('./yuzdelik').Derece | null
   exam_id: string
   student_id: string
   score: number | null
@@ -276,7 +277,7 @@ export function useGenelDataset(enabled = true) {
         pages<GenelResult & { exams?: unknown }>((a, b) =>
           supabase
             .from('exam_results')
-            .select('exam_id, student_id, score, subjects, answers, total_net, success_pct, source, exams!inner(exam_type, status, topics_hidden)')
+            .select('exam_id, student_id, score, derece, subjects, answers, total_net, success_pct, source, exams!inner(exam_type, status, topics_hidden)')
             .neq('exams.exam_type', 'LGS')
             .eq('exams.status', 'yayinda')
             .order('exam_id')

@@ -29,5 +29,6 @@ test('rehber yol haritası PDF indirir: tek sayfa, öncelikli konular ve kontrol
   expect(pages).toBe(1)
   for (const t of ['Elif Yıldız', 'ÖNCELİK SIRASINA GÖRE KONULAR', 'BİR SONRAKİ DENEMEDE BAKACAKLARIMIZ', 'Üslü ifadeler', '1. hafta'])
     expect(text, t).toContain(t)
-  expect(text).not.toMatch(/CODE_EXACT|confidence|OCR|sıralama|sınıf ortalaması/i)
+  // Alt bilgi sıralamanın paylaşılmadığını söyler; onun dışında sıralama sözü geçmez
+  expect(text.replace(/\s+/g, ' ').replace('sınıf ve okul sıralaması paylaşılmaz', '')).not.toMatch(/CODE_EXACT|confidence|OCR|sıralama|sınıf ortalaması/i)
 })

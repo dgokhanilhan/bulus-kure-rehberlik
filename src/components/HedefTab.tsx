@@ -11,7 +11,10 @@ import { examScores } from '@/lib/examScores'
 import { fmt } from '@/lib/analiz'
 import { HedefSimulator } from './HedefSimulator'
 import { sonLgsNetleri } from '@/lib/hedefSim'
-import { DURUM_TR, durum, oneriler, referansPuan, type Durum, type HedefProgram, type PuanTuru, type Sinav } from '@/lib/hedef'
+import { DURUM_TR, durum, durumYuzde, oneriler, onerilerYuzde, referansPuan, type Durum, type HedefProgram, type PuanTuru, type Sinav } from '@/lib/hedef'
+import { ortYuzdelik, yuzdelikListesi, yuzdeYaz, type Derece } from '@/lib/yuzdelik'
+import { KURUM } from '@/lib/kurum'
+import { Seg } from './Indicator'
 import { useToast } from './Toast'
 
 const TUR_TR: Record<PuanTuru, string> = { SAY: 'Sayısal', EA: 'Eşit ağırlık', SOZ: 'Sözel', DIL: 'Dil' }
@@ -24,14 +27,42 @@ export function useDenemePuanlari(sid: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('exam_results')
-        .select('score, source, subjects, exams!inner(name, exam_date, exam_type, status)')
+        .select('score, derece, source, subjects, exams!inner(name, short_name, publisher, exam_date, exam_type, status)')
         .eq('student_id', sid)
         .eq('exams.status', 'yayinda')
       if (error) throw new Error(error.message)
-      type R = { score: number | null; source: unknown; subjects: unknown; exams: { name: string; exam_date: string; exam_type: string | null } }
+      type R = {
+        score: number | null
+        derece: Derece | null
+        source: unknown
+        subjects: unknown
+        exams: { name: string; short_name: string | null; publisher: string | null; exam_date: string; exam_type: string | null }
+      }
       return ((data ?? []) as unknown as R[]).sort((a, b) => a.exams.exam_date.localeCompare(b.exams.exam_date))
     },
   })
+}
+
+type Puanlar = NonNullable<ReturnType<typeof useDenemePuanlari>['data']>
+/** Yalnız LGS denemelerinin yüzdelikleri (YKS taban listesinde yüzdelik yok). */
+export const lgsYuzdelikleri = (rs: Puanlar | undefined) =>
+  yuzdelikListesi(
+    (rs ?? []).filter((r) => r.exams.exam_type === 'LGS' || r.exams.exam_type === null).map((r) => ({ exam: r.exams, derece: r.derece })),
+    50,
+  )
+export type HedefOlcut = 'puan' | 'yuzde'
+export const OLCUTLER = [
+  ['puan', 'Puana göre'],
+  ['yuzde', 'Yüzdeliğe göre'],
+] as const
+
+/** Yüzdelik farkı: okul − öğrenci (pozitif = öğrenci önde). */
+export function DilimFark({ f }: { f: number }) {
+  return (
+    <span style={{ color: f >= 0 ? 'var(--primary)' : 'var(--signal-ink, var(--signal))', fontWeight: 600, whiteSpace: 'nowrap' }}>
+      {f >= 0 ? `↑ ${fmt(f)} dilim önde` : `↓ ${fmt(-f)} dilim var`}
+    </span>
+  )
 }
 
 export default function HedefTab({ sid, grade }: { sid: string; grade: number | null | undefined }) {
@@ -64,6 +95,14 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
   const elleSayi = Number(elle.replace(',', '.'))
   const puan = elle.trim() && Number.isFinite(elleSayi) && elleSayi > 0 ? elleSayi : ref
   const netler = useMemo(() => sonLgsNetleri(puanlar.data ?? []), [puanlar.data])
+  // Yüzdelik: okulların LGS yüzdeliği öğrencinin Türkiye yüzdeliğiyle (son 3 deneme) karşılaştırılır; il yüzdeliği bilgi olarak durur
+  const yz = useMemo(() => {
+    const l = sinav === 'LGS' ? lgsYuzdelikleri(puanlar.data) : []
+    return { tr: ortYuzdelik(l, 'tr'), il: ortYuzdelik(l, 'il') }
+  }, [puanlar.data, sinav])
+  const [olcutSec, setOlcut] = useState<HedefOlcut>('puan')
+  const olcut: HedefOlcut = yz.tr.y === null ? 'puan' : olcutSec
+  const yuzdeyle = olcut === 'yuzde'
 
   const progs = useQuery({
     queryKey: ['hedef-programlar', sinav, tur, iller.join(',')],
@@ -92,7 +131,11 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
       if (error) throw new Error(error.message)
       return ((data ?? []) as unknown as { id: string; program_id: string; hedef_programlar: Prog }[]).map((h) => ({
         ...h,
-        p: { ...h.hedef_programlar, taban_puan: h.hedef_programlar.taban_puan === null ? null : Number(h.hedef_programlar.taban_puan) },
+        p: {
+          ...h.hedef_programlar,
+          taban_puan: h.hedef_programlar.taban_puan === null ? null : Number(h.hedef_programlar.taban_puan),
+          yuzdelik: h.hedef_programlar.yuzdelik === null ? null : Number(h.hedef_programlar.yuzdelik),
+        },
       }))
     },
   })
@@ -103,8 +146,9 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
     const ps = (progs.data?.list ?? []).filter(
       (p) => (il === 'hepsi' || p.il === il) && (!n || `${p.kurum} ${p.birim ?? ''} ${p.program ?? ''} ${p.ilce ?? ''}`.toLocaleLowerCase('tr').includes(n)),
     )
+    if (yuzdeyle) return onerilerYuzde(ps, yz.tr.y!)
     return puan === null ? null : oneriler(ps, puan)
-  }, [progs.data, il, ara, puan])
+  }, [progs.data, il, ara, puan, yuzdeyle, yz])
 
   async function ekle(p: Prog) {
     const { error } = await supabase.from('ogrenci_hedefleri').insert({ school_id: profile?.school_id, student_id: sid, program_id: p.id })
@@ -134,10 +178,10 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
         </div>
       </div>
       <div className="num" style={{ textAlign: 'right', fontSize: 13 }}>
-        Taban {fmt(p.taban_puan!, 2)}
-        {p.yuzdelik !== null ? <div className="m">%{fmt(p.yuzdelik, 2)}</div> : null}
+        {yuzdeyle ? <b>İlk %{fmt(p.yuzdelik!, 2)}</b> : <>Taban {fmt(p.taban_puan!, 2)}</>}
+        {yuzdeyle ? <div className="m">taban {p.taban_puan === null ? '—' : fmt(p.taban_puan, 2)}</div> : p.yuzdelik !== null ? <div className="m">%{fmt(p.yuzdelik, 2)}</div> : null}
       </div>
-      <div style={{ fontSize: 13 }}>{fark(f)}</div>
+      <div style={{ fontSize: 13 }}>{yuzdeyle ? <DilimFark f={f} /> : fark(f)}</div>
       <button type="button" className="btn sm" disabled={secili.has(p.id)} onClick={() => ekle(p)} aria-label={`${ad(p)} hedef olarak ekle`}>
         {secili.has(p.id) ? '✓ Hedefte' : '+ Hedef'}
       </button>
@@ -151,7 +195,31 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 14 }} data-testid="hedef-sekme">
-      <section className="card a" style={{ padding: '16px 20px', display: 'grid', gap: 10 }}>
+      <section className="card a" style={{ padding: '16px 20px', display: 'grid', gap: 10 }} aria-label="Karşılaştırma">
+        {yz.tr.y !== null && (
+          <>
+            <div className="yz-bas">
+              <b>Karşılaştırma</b>
+              <Seg label="Karşılaştırma ölçütü" value={olcut} onChange={setOlcut} options={OLCUTLER} />
+            </div>
+            <div className="yz-iki" data-testid="hedef-yuzdelik">
+              {(
+                [
+                  ['Türkiye', yz.tr, 'yz-tr'],
+                  [KURUM.il, yz.il, 'yz-il'],
+                ] as const
+              ).map(([a, o, k]) => (
+                <div key={k} className={`yz-kutu ${k}`}>
+                  <span>
+                    {a} yüzdeliği (son {o.liste.length || 3} deneme)
+                  </span>
+                  <b className="num">{o.y === null ? '—' : `İlk %${yuzdeYaz(o.y)}`}</b>
+                  <em>{o.liste.map((x) => `${x.ad} %${yuzdeYaz(x.y)}`).join(' · ') || 'Denemelere ilden yalnız okulumuz katılmış'}</em>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
         <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div>
             <div className="m" style={{ fontSize: 13 }}>
@@ -176,7 +244,13 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
             <input id="hdElle" inputMode="decimal" placeholder={ref === null ? 'ör. 420' : fmt(ref, 2)} value={elle} onChange={(e) => setElle(e.target.value)} />
           </label>
         </div>
-        <p className="m" style={{ fontSize: 13, margin: 0 }}>
+        {yuzdeyle && (
+          <p className="m" style={{ fontSize: 13, margin: 0 }}>
+            Okulların {progs.data?.yil ? `LGS ${progs.data.yil} ` : ''}yüzdeliği (yaklaşık), öğrencinin <b>Türkiye</b> yüzdeliğiyle karşılaştırılır; tahminidir. Deneme
+            yüzdeliği yalnız o denemeye girenlere göredir.
+          </p>
+        )}
+        <p className="m" style={{ fontSize: 13, margin: 0 }} hidden={yuzdeyle}>
           Karşılaştırma <b>deneme puanına göre tahminidir</b>; deneme puanı {sinav} puanıyla birebir aynı değildir. Taban puanlar{' '}
           {progs.data?.yil ? `${progs.data.yil} yerleştirmesinin` : 'yüklenen listenin'} en düşük puanıdır{sinav === 'LGS' ? ' (yüzdelik dilim de gösterilir)' : ' (ÖSYM, genel kontenjan)'}.
         </p>
@@ -188,15 +262,17 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
           <ul className="hd-liste" data-testid="hedefler">
             {hedefler.data.map((h) => {
               const f = puan !== null && h.p.taban_puan !== null ? puan - h.p.taban_puan : null
+              const fy = yuzdeyle && h.p.yuzdelik !== null ? h.p.yuzdelik - yz.tr.y! : null
               return (
                 <li key={h.id} className="hd-satir">
                   <div style={{ minWidth: 0 }}>
                     <b>{ad(h.p)}</b>
                     <div className="m" style={{ fontSize: 12 }}>
                       {alt(h.p)} · {h.p.yil} tabanı {h.p.taban_puan === null ? '—' : fmt(h.p.taban_puan, 2)}
+                      {h.p.yuzdelik !== null ? ` · ilk %${fmt(h.p.yuzdelik, 2)}` : ''}
                     </div>
                   </div>
-                  <div style={{ fontSize: 13 }}>{f === null ? '—' : <>{DURUM_TR[durum(puan!, h.p.taban_puan!)]} · {fark(f)}</>}</div>
+                  <div style={{ fontSize: 13 }}>{yuzdeyle ? (fy === null ? 'Yüzdeliği listede yok' : <>{DURUM_TR[durumYuzde(yz.tr.y!, h.p.yuzdelik!)]} · <DilimFark f={fy} /></>) : f === null ? '—' : <>{DURUM_TR[durum(puan!, h.p.taban_puan!)]} · {fark(f)}</>}</div>
                   <button type="button" className="btn sm ghost" onClick={() => kaldir(h.id)} aria-label={`${ad(h.p)} hedefini kaldır`}>
                     Kaldır
                   </button>
@@ -250,7 +326,9 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
               </>
             ) : null}
           </p>
-        ) : puan === null ? (
+        ) : yuzdeyle && !progs.data.list.some((p) => p.yuzdelik !== null) ? (
+          <p className="m">Bu listede okulların yüzdelik dilimi yok. Yönetici, Yönetim → Hedef listeleri'nden ekleyebilir.</p>
+        ) : puan === null && !yuzdeyle ? (
           <p className="m">Öğrencinin bu türde deneme puanı yok; karşılaştırma için "Başka bir puanla dene" alanına bir puan yaz.</p>
         ) : (
           GRUP.map(([k, max]) => {
@@ -261,7 +339,13 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
                   {DURUM_TR[k]} <span className="m">({g.length})</span>
                 </b>
                 <div className="m" style={{ fontSize: 12 }}>
-                  {k === 'yakin'
+                  {yuzdeyle
+                    ? k === 'yakin'
+                      ? 'Yüzdeliği öğrencininkine yakın okullar (dörtte bir pay içinde): hedef için en anlamlı liste.'
+                      : k === 'ulasilabilir'
+                        ? 'Öğrencinin yüzdeliği okulunkinden belirgin önde.'
+                        : 'Okulun yüzdeliği belirgin önde (en yakın olanlar).'
+                    : k === 'yakin'
                     ? 'Taban puanı öğrencinin puanına 15 puan yakın: hedef için en anlamlı liste.'
                     : k === 'ulasilabilir'
                       ? 'Taban puanı öğrencinin puanının en az 15 puan altında (en yüksek tabanlılar).'
@@ -285,7 +369,7 @@ export default function HedefTab({ sid, grade }: { sid: string; grade: number | 
         {progs.data?.yil && (
           <p className="m" style={{ fontSize: 12, margin: 0 }}>
             Liste: {sinav} {progs.data.yil}
-            {sinav === 'YKS' ? ' · ÖSYM Tablo-4 (lisans, genel kontenjan)' : ' · okulun yüklediği MEB listesi'}
+            {sinav === 'YKS' ? ' · ÖSYM Tablo-4 (lisans, genel kontenjan)' : ` · okulun yüklediği MEB listesi${yuzdeyle ? '; yüzdelikler yaklaşıktır' : ''}`}
           </p>
         )}
       </section>

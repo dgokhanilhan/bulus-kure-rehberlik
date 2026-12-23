@@ -38,6 +38,7 @@ export interface Hucre {
   score: number | null
   net: number | null
   rank: number | null
+  derece?: import('./yuzdelik').Derece | null
 }
 export interface OgrenciSatiri {
   student: SinifOgrenci
@@ -129,7 +130,7 @@ export function sinifAnalizi(
   const satirlar: OgrenciSatiri[] = ogrenciler.map((s) => {
     const hucreler: Hucre[] = denemeler.map((e, i) => {
       const r = sonuc(e, s.id)
-      return r ? { score: r.score, net: totalNet(r), rank: siralar[i]!.get(s.id) ?? null } : { score: null, net: null, rank: null }
+      return r ? { score: r.score, net: totalNet(r), rank: siralar[i]!.get(s.id) ?? null, derece: r.derece ?? null } : { score: null, net: null, rank: null }
     })
     const girdi = hucreler.map((h, i) => ({ h, i })).filter((x) => x.h.net !== null)
     const son = girdi.at(-1)?.h ?? null

@@ -1,9 +1,12 @@
 // Raporun ilk sayfası: veliye "Bir Bakışta" (siz dili), öğrenciye "Öğrenci Sürümü" (sen dili).
 // Tam rapor hemen altında devam eder; tıklamaya gerek kalmadan aşağı kaydırınca görünür.
-// Sınıf sıralaması yok: öğrenci yalnız kendi önceki denemeleriyle karşılaştırılır (CLAUDE.md §3).
+// Sınıf / okul sıralaması yok; Türkiye ve il yüzdelik dilimi yayınevinin belgesindeyse gösterilir (CLAUDE.md §3).
 import { fmt } from '@/lib/analiz'
 import type { RaporOzet } from '@/lib/rapor'
 import { KURUM } from '@/lib/kurum'
+import { trDM } from '@/lib/format'
+import { yuzdeYaz, type Dilim } from '@/lib/yuzdelik'
+import { IkiYuzde } from './Yuzdelik'
 
 export type OzetMod = 'veli' | 'ogrenci'
 
@@ -26,6 +29,35 @@ function Dersler({ o }: { o: RaporOzet }) {
   )
 }
 
+function Yuzdelik({ y, ogr }: { y: NonNullable<RaporOzet['yuzdelik']>; ogr?: boolean }) {
+  const v = (x: Dilim | null) => (x ? `ilk %${yuzdeYaz(x.y)}` : '—')
+  return (
+    <div className="oz-yz-son">
+      {y.liste.length > 1 && (
+        <>
+          <h3>{ogr ? 'Son denemelerinde yüzdelik dilim' : 'Son denemelerde yüzdelik dilim'}</h3>
+          <ul className="yz-son">
+            {y.liste.map((x, i) => (
+              <li key={i} className={i === y.liste.length - 1 ? 'son' : ''}>
+                <span className="m">
+                  {x.ad} · {trDM(x.tarih)}
+                </span>
+                <span>
+                  Türkiye <b>{v(x.d.tr)}</b>
+                </span>
+                <span>
+                  {KURUM.il} <b>{v(x.d.il)}</b>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="yz-not">{y.not}</p>
+    </div>
+  )
+}
+
 export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: RaporOzet; mod: OzetMod; ad: string; deneme: string; tarih: string; mentor: string }) {
   const farkMetni =
     o.fark == null
@@ -38,7 +70,7 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
       <article className="paper oz" data-testid="rapor-ozet" aria-label="Öğrenci özeti">
         <header className="oz-bas">
           <h2>Merhaba {ad.split(/\s+/)[0]}! İşte {deneme} sonucun</h2>
-          <p>{tarih} · yalnız kendinle yarışıyorsun</p>
+          <p>{tarih} · {o.yuzdelik ? `Türkiye ve ${KURUM.il} genelindeki yerin` : 'bu denemedeki sonucun ve gelişimin'}</p>
         </header>
         <div className="oz-rozet">
           {o.rozetler.map((r) => (
@@ -48,6 +80,13 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
             </div>
           ))}
         </div>
+        {o.yuzdelik && (
+          <section>
+            <h3>Yüzdelik dilimin</h3>
+            <IkiYuzde d={o.yuzdelik.son.d} />
+            <Yuzdelik y={o.yuzdelik} ogr />
+          </section>
+        )}
         <section className="oz-kutu oz-k-kisa">
           <h3>Senin çizgin</h3>
           <Dersler o={o} />
@@ -65,7 +104,7 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
             ))}
           </div>
         </section>
-        <p className="oz-not">Bu sayfa yalnız senin önceki denemelerinle karşılaştırma yapar. Ayrıntılı raporun aşağıda devam ediyor ↓</p>
+        <p className="oz-not">{o.yuzdelik ? 'Yüzdelik dilim' : 'Sonuçlar'} yayınevinin sonuç belgesinden alınır; sınıf ve okul sıralaması paylaşılmaz. Ayrıntılı raporun aşağıda devam ediyor ↓</p>
       </article>
     )
   return (
@@ -76,18 +115,22 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
         </h2>
         <p>{KURUM.ad} · {tarih} · Gelişim özeti</p>
       </header>
-      <div className="oz-ust">
+      <div className={`oz-ust${o.yuzdelik ? ' yuzdelikli' : ''}`}>
+        <div className="oz-sol">
         <div className="oz-net">
           <span>Toplam net</span>
           <b className="pnum">{o.toplamNet}</b>
           <em className={o.fark != null && o.fark >= 0.05 ? 'oz-up' : o.fark != null && o.fark <= -0.05 ? 'oz-down' : ''}>{farkMetni}</em>
           {o.rekor && <em>Son {Math.min(o.denemeSayisi, 5)} denemenin en yüksek sonucu</em>}
         </div>
+        {o.yuzdelik && <IkiYuzde d={o.yuzdelik.son.d} />}
+        </div>
         <section className="oz-ust-ders">
           <h3>Dersler</h3>
           <Dersler o={o} />
         </section>
       </div>
+      {o.yuzdelik && <Yuzdelik y={o.yuzdelik} />}
       <section className="oz-kutu oz-k-kisa">
         <h3>Kısaca</h3>
         <p>{o.kisaca}</p>
@@ -116,7 +159,7 @@ export function RaporOzetKagidi({ o, mod, ad, deneme, tarih, mentor }: { o: Rapo
           <p>{mentor}</p>
         </section>
       )}
-      <p className="oz-not">Öğrenci yalnız kendi önceki denemeleriyle karşılaştırılır; sınıf sıralaması kullanılmaz. Ayrıntılı rapor aşağıda devam ediyor ↓</p>
+      <p className="oz-not">{o.yuzdelik ? 'Yüzdelik dilim' : 'Sonuçlar'} yayınevinin sonuç belgesinden alınır; sınıf ve okul sıralaması paylaşılmaz. Ayrıntılı rapor aşağıda devam ediyor ↓</p>
     </article>
   )
 }

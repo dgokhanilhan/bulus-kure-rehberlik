@@ -1,4 +1,5 @@
 import { ScoreCards } from '@/components/ScoreCards'
+import { YuzdelikKart } from '@/components/Yuzdelik'
 import { scoreText } from '@/lib/examScores'
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
@@ -298,6 +299,8 @@ export default function OgrenciPage() {
           </span>
         </div>
       </div>
+
+      <YuzdelikKart l={ex.map((x) => ({ exam: x.exam, derece: x.result.derece }))} lgs={dsq.kind === 'LGS'} />
 
       {(() => {
         const gorunur = (id: Tab) =>

@@ -18,6 +18,7 @@ import { useSchoolInfo } from '@/lib/files'
 import { useAyar } from '@/lib/ayarlar'
 import { Icon } from '@/components/Icon'
 import { useToast } from '@/components/Toast'
+import { yuzdeSatiri } from '@/components/Yuzdelik'
 import { KURUM } from '@/lib/kurum'
 
 /** Gözlem maddeleri (anahtar veritabanında saklanır; metin değişebilir, anahtar değişmemeli). */
@@ -70,7 +71,7 @@ function useFormlar(tarih: string, ids: string[]) {
 
 /** Öğrencinin özet bilgisi (kart ve PDF ortak). */
 export interface Ozet {
-  denemeler: { ad: string; tarih: string; puan: string; net: string; degisim: number | null }[]
+  denemeler: { ad: string; tarih: string; puan: string; net: string; degisim: number | null; yuzdelik: string }[]
   dersler: { ad: string; net: string; onceki: string; fark: number | null; pct: number | null }[]
   /** Denemeler satırlarından fazla deneme varsa ilk ve son denemenin kısa özeti ("6 denemede net 52,3 → 61,0") */
   gelisim: string | null
@@ -169,6 +170,7 @@ export default function VeliToplantisi({ cls, grade, onBack }: { cls: string; gr
           puan: h.score != null ? fmt(h.score) : '—',
           net: fmt(h.net!),
           degisim: onceki ? h.net! - onceki.h.net! : null,
+          yuzdelik: yuzdeSatiri(h.derece),
         }
       }),
       gelisim:
@@ -319,6 +321,11 @@ export default function VeliToplantisi({ cls, grade, onBack }: { cls: string; gr
                           <tr key={d.ad + d.tarih}>
                             <td>
                               {d.ad} <span className="m">{d.tarih}</span>
+                              {d.yuzdelik && (
+                                <div className="m" style={{ fontSize: 12 }}>
+                                  {d.yuzdelik}
+                                </div>
+                              )}
                             </td>
                             <td className="num">{d.puan}</td>
                             <td className="num">{d.net}</td>

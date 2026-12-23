@@ -22,6 +22,7 @@ export interface GenelResult {
   exam_id: string
   student_id: string
   score: number | null
+  derece?: import('./yuzdelik').Derece | null
   subjects: SectionResults
   answers: Record<string, string> | null
 }
@@ -216,6 +217,7 @@ export function genelDataset(input: {
         exam_id: r.exam_id,
         student_id: r.student_id,
         score: r.score,
+        derece: r.derece ?? null,
         scores: examScores(r.source),
         subjects,
         answers: r.answers ?? null,

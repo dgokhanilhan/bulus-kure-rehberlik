@@ -8,6 +8,8 @@ import { supabase } from '@/lib/supabase'
 import { csvSatirlar } from '@/lib/etutOku'
 import { LGS_SABLON, lgsTablo, osymTablo4, type OkumaSonucu, type Sinav } from '@/lib/hedef'
 import { useAyar } from '@/lib/ayarlar'
+import { pages } from '@/lib/sayfali'
+import { liseYuzdelikEsle } from '@/lib/yuzdelik'
 import { fmt } from '@/lib/analiz'
 import { useToast } from '@/components/Toast'
 
@@ -38,6 +40,83 @@ async function satirlar(f: File): Promise<unknown[][]> {
     return (await readXlsxFile(f)) as unknown[][]
   }
   return csvSatirlar(await f.text())
+}
+
+/** Yüklü LGS listesine yalnız yüzdelik ekler: okullar ve öğrencilerin seçtiği hedefler silinmez (hedef_yuzdelik_guncelle, 0126). */
+function YuzdelikEkle({ yil }: { yil: number }) {
+  const toast = useToast()
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState('')
+  const [e, setE] = useState<(ReturnType<typeof liseYuzdelikEsle> & { dosya: string }) | null>(null)
+  async function oku(f: File | undefined) {
+    if (!f) return
+    setE(null)
+    setBusy('Okunuyor…')
+    try {
+      const o = lgsTablo(await satirlar(f), yil)
+      if (o.hata) throw new Error(o.hata)
+      type P = { id: string; kurum: string; il: string | null; taban_puan: number | null }
+      const liste = await pages<P>((a, b) =>
+        supabase.from('hedef_programlar').select('id, kurum, il, taban_puan').eq('sinav', 'LGS').eq('yil', yil).not('school_id', 'is', null).order('id').range(a, b),
+      )
+      setE({ ...liseYuzdelikEsle(o.programlar, liste.map((p) => ({ ...p, taban_puan: p.taban_puan === null ? null : Number(p.taban_puan) }))), dosya: f.name })
+    } catch (x) {
+      toast((x as Error).message || 'Dosya okunamadı.', 'warn')
+    }
+    setBusy('')
+  }
+  async function kaydet() {
+    if (!e) return
+    try {
+      let n = 0
+      for (let i = 0; i < e.satirlar.length; i += PARCA) {
+        setBusy(`Kaydediliyor… ${Math.min(i + PARCA, e.satirlar.length)}/${e.satirlar.length}`)
+        const { data, error } = await supabase.rpc('hedef_yuzdelik_guncelle', { p_satirlar: e.satirlar.slice(i, i + PARCA) })
+        if (error) throw error
+        n += data as number
+      }
+      toast(`${n} okulun yüzdelik dilimi kaydedildi.`)
+      setE(null)
+      await qc.invalidateQueries({ queryKey: ['hedef-programlar'] })
+    } catch (x) {
+      toast((x as Error).message || 'Kaydedilemedi.', 'warn')
+    }
+    setBusy('')
+  }
+  return (
+    <section className="card" style={{ padding: 16, display: 'grid', gap: 10 }} aria-label="Lise yüzdelikleri">
+      <b>LGS {yil} listesine yüzdelik dilim ekle</b>
+      <p className="m" style={{ fontSize: 13, margin: 0 }}>
+        Yüklü listedeki okullara yalnız yüzdelik dilim yazılır; okullar ve öğrencilerin seçtiği hedefler silinmez. Dosyada {LGS_SABLON[0]}, {LGS_SABLON[1]}, Taban puan ve
+        Yüzdelik sütunları olmalı; il, okul adı ve taban puanı tutan satırlar eşleşir.
+      </p>
+      <label className="field" htmlFor="hdYuzdelik">
+        <span className="label">Dosya (.xlsx ya da .csv)</span>
+        <input id="hdYuzdelik" type="file" accept=".xlsx,.csv,.txt" disabled={!!busy} onChange={(x) => oku(x.target.files?.[0])} />
+      </label>
+      {busy && !e && <p className="m">{busy}</p>}
+      {e && (
+        <div data-testid="lise-yuzdelik-onizleme" role="status">
+          <b>
+            {e.dosya}: {e.satirlar.length} okul eşleşti{e.eslesmeyen.length ? `, ${e.eslesmeyen.length} okul eşleşmedi (yüzdeliği değişmez)` : ''}.
+          </b>
+          {e.eslesmeyen.length > 0 && (
+            <p className="m" style={{ fontSize: 13, margin: '4px 0 0' }}>
+              {e.eslesmeyen.slice(0, 10).map((p) => `${p.kurum} (${p.il ?? '—'})`).join(', ')}
+              {e.eslesmeyen.length > 10 ? '…' : ''}
+            </p>
+          )}
+          {e.satirlar.length > 0 && (
+            <div className="btns" style={{ marginTop: 8 }}>
+              <button type="button" className="btn pri" onClick={kaydet} disabled={!!busy}>
+                {busy || 'Yüzdelikleri kaydet'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
 }
 
 export default function YonetimHedefler() {
@@ -150,6 +229,11 @@ export default function YonetimHedefler() {
           </table>
         </div>
       </section>
+
+      {(() => {
+        const lgs = (ozet.data ?? []).filter((s) => s.sinav === 'LGS' && !s.yerlesik)
+        return lgs.length ? <YuzdelikEkle yil={Math.max(...lgs.map((s) => s.yil))} /> : null
+      })()}
 
       <section className="card" style={{ padding: 16, display: 'grid', gap: 12 }} aria-label="Liste yükle">
         <b>Liste yükle</b>
