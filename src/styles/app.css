@@ -2048,3 +2048,37 @@ p a[href^="mailto:"]{display:inline-block;padding-block:12px;margin-block:-12px}
 .og-lejant span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 /* Yan menü ve Yönetim menüsü: ince kaydırma çubuğu (koyu temada kalın gri şerit görünmesin) */
 @media (min-width:861px){.side,.ymenu{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 28%,transparent) transparent}}
+
+/* ---------- Yüzdelik dilim (0126): Türkiye ve il eşit iki kutu; altında son denemeler ---------- */
+.yz-kart{padding:20px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.yz-bas{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 14px}
+.yz-bas>.m{font-size:13px}
+.yz-iki{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.yz-kutu{--yz:#2f7ea6;display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--yz) 45%,var(--surface));background:color-mix(in srgb,var(--yz) 13%,var(--surface));min-width:0}
+.yz-kutu.yz-il{--yz:#7a5aa6}
+.yz-kutu>span{font-size:13px;color:var(--ink-muted)}
+.yz-kutu>b{font-size:26px;font-weight:600;line-height:1.2;text-align:left;font-family:var(--font-sans);color:color-mix(in srgb,var(--yz) 62%,var(--ink));white-space:nowrap}
+.yz-kutu>em{font-style:normal;font-size:13px}
+.yz-son{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.yz-son>li{display:grid;gap:2px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;font-size:13px;min-width:0}
+.yz-son>li.son{border-color:var(--primary)}
+.yz-son>li>.m{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yz-son>li>span:not(.m){display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.yz-son b{font-family:var(--font-sans);font-weight:600;white-space:nowrap}
+.yz-not{font-size:12px;margin:0}
+@media (max-width:760px){.yz-son{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.yz-kart{padding:16px}.yz-iki{gap:8px}.yz-kutu{padding:10px 12px}.yz-kutu>b{font-size:21px}.yz-kutu>em{font-size:12px}.yz-son{gap:8px}.yz-son>li{padding:8px 10px}}
+/* Rapor kâğıdı her temada açık renklidir */
+.oz .yz-kutu{border:0;border-radius:12px;padding:10px 12px;background:#e9f2f6}
+.oz .yz-kutu.yz-il{background:#f4f0fa}
+.oz .yz-kutu>span{font-size:12px;color:#56636a}
+.oz .yz-kutu>b{font-size:21px;color:#2c5d76}
+.oz .yz-kutu.yz-il>b{color:#5f4385}
+.oz .yz-kutu>em{font-size:12px;color:#1b2a2f}
+.oz .yz-son>li{border-color:#e3ddd0}
+.oz .yz-son>li.son{border-color:#3d7590}
+.oz .yz-son .m,.oz .yz-not{color:#56636a}
+.oz .yz-not{margin-top:6px}
+.oz-sol{display:grid;gap:10px;align-content:start}
+@media (min-width:641px){.oz-ust.yuzdelikli{grid-template-columns:minmax(0,330px) minmax(0,1fr)}}
+.oz-sol .oz-net b{text-align:left}

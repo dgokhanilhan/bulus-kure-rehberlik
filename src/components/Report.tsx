@@ -21,11 +21,11 @@ import { isFullAccess, isTeacherP, ROLE_TR, roleOf } from '@/lib/roles'
 import { SUBJECTS, fmt, outcomeCode, totalNet, type Dataset } from '@/lib/analiz'
 import { useDatasetForExam } from '@/lib/sinavBaglami'
 import { useNotes, usePeople, useRefresh, useStudents, useTasks, useParentLinks } from '@/lib/data'
-import { aiPayload, bildirimOzeti, genVeli, gorevDurumu, oneriGorevleri, raporOzet, reportData, yolHaritasi, type OgretmenBody, type OneriGorev, type VeliBody } from '@/lib/rapor'
+import { aiPayload, bildirimOzeti, genVeli, gorevDurumu, oneriGorevleri, raporOzet, raporYuzdelikCumlesi, reportData, yolHaritasi, type OgretmenBody, type OneriGorev, type VeliBody } from '@/lib/rapor'
 import { TaskModal } from './Tasks'
 import { RaporOzetKagidi, type OzetMod } from './RaporOzet'
 import { tekTamamlama } from '@/lib/baslik'
-import { veliPdfDosyaAdi, veliPdfVerisi, whatsappPaylas } from '@/lib/raporPdfVeri'
+import { veliPdfDosyaAdi, veliPdfVerisi, yuzdelikBilgi, whatsappPaylas } from '@/lib/raporPdfVeri'
 import { fold, todayISO, trD, trDY } from '@/lib/format'
 import type { Student } from '@/lib/types'
 import { Icon } from './Icon'
@@ -334,7 +334,8 @@ function ReportView({
     const r = { genel: un(raw.genel), guclu: un(raw.guclu), gelisim: un(raw.gelisim), oneriler: raw.oneriler.map(un), mentorOneri: un(raw.mentorOneri) }
     setBody((b) => ({
       ...(b as VeliBody),
-      genel: r.genel,
+      // Yüzdelik yapay zekâya gönderilmez; cümlesi burada, belgeden okunan değerle eklenir
+      genel: [r.genel, raporYuzdelikCumlesi(R!)].filter(Boolean).join(' '),
       guclu: r.guclu,
       gelisim: r.gelisim,
       oneriler: r.oneriler.join('\n'),
@@ -391,6 +392,7 @@ function ReportView({
     ['Tarih', trDY(exam.exam_date)],
     ['Puan', scoreText(x)],
     ['Toplam Net', fmt(totalNet(x), 2)],
+    ...yuzdelikBilgi(R),
   ]
   const name = (uid: string) => people.data?.find((p) => p.id === uid)
   const teacherNotes = (notes.data ?? []).filter((n) => n.visibility !== 'rehber')

@@ -1,5 +1,7 @@
 import { AnalysisDisclosure } from './AnalysisDisclosure'
 import { ScoreCards } from './ScoreCards'
+import { IkiYuzde } from './Yuzdelik'
+import { dereceVar } from '@/lib/yuzdelik'
 import { SUBJECTS, fmt, questionsFor, subjectOf, totalNet, wrongOutcomes, outcomeSourceLabel, type Dataset, type Exam, type Result } from '@/lib/analiz'
 import { pdfTopicKey } from '@/lib/pdfTopics'
 import { trD } from '@/lib/format'
@@ -39,6 +41,12 @@ export function ExamModal({ ds, exam, result, prev, studentName, onClose, onRepo
       }
     >
       <ScoreCards score={result.score} scores={result.scores} />
+      {dereceVar(result.derece) && (
+        <>
+          <h3 className="sec">Yüzdelik dilim</h3>
+          <IkiYuzde d={result.derece} />
+        </>
+      )}
       <h3 className="sec">Ders sonuçları</h3>
       <div className="tbl result-table" role="region" aria-label="Ders sonuçları" tabIndex={0}>
         <table>

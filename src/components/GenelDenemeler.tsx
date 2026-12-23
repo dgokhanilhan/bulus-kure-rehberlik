@@ -25,6 +25,7 @@ import { trD } from '@/lib/format'
 import { Seg } from './Indicator'
 import { LineChart } from './LineChart'
 import { Modal } from './Modal'
+import { YuzdelikKart, yuzdeSatiri } from './Yuzdelik'
 
 const n2 = (x: number) => x.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
 const sign = (x: number) => (x > 0 ? `+${n2(x)}` : n2(x))
@@ -103,6 +104,7 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
               )}
             </div>
           </div>
+          <YuzdelikKart l={mine.exams.map((e) => ({ exam: e, derece: mine.res.get(e.id)!.derece }))} lgs={false} />
           {mine.exams.length > 1 && (
             <div className="exam-chart">
               <div>
@@ -137,6 +139,7 @@ export function GenelDenemeler({ studentId, grade, delay = 3 }: { studentId: str
         <Modal title={acik.name} sub={`${trD(acik.exam_date)}${acik.publisher ? ` · ${acik.publisher}` : ''}`} width={640} onClose={() => setPencere(null)}>
           <div className="stack" style={{ gap: 14 }}>
             <ScoreCards score={mine.res.get(acik.id)!.score} scores={examScores(mine.res.get(acik.id)?.source)} />
+            {yuzdeSatiri(mine.res.get(acik.id)?.derece) && <p style={{ margin: 0 }}>Yüzdelik dilim: {yuzdeSatiri(mine.res.get(acik.id)?.derece)}</p>}
             <Bolumler
               exam={acik}
               result={mine.res.get(acik.id)!}

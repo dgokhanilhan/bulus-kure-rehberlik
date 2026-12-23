@@ -594,7 +594,7 @@ export function useDataset(enabled = true) {
         pages<Result & { exams?: unknown; source?: unknown }>((a, b) =>
           supabase
             .from('exam_results')
-            .select('exam_id, student_id, score, subjects, answers, outcomes_ok, kazanim, source, exams!inner(exam_type, status, topics_hidden)')
+            .select('exam_id, student_id, score, derece, subjects, answers, outcomes_ok, kazanim, source, exams!inner(exam_type, status, topics_hidden)')
             .eq('exams.exam_type', 'LGS')
             .eq('exams.status', 'yayinda')
             .order('exam_id')

@@ -1359,3 +1359,6 @@ export async function parseGeneral(bytes, name, hints = {}, onProgress = () => {
   if (F.finish) F.finish(recs, pages, det)
   return { engine: ENGINE, sha256: sha, filename: name, pageCount: pages.length, detection: det, records: recs, failedPages: failed }
 }
+
+// Derece okuyucusu (derece.mjs) aynı başlık/puan okuyucularını kullanır; sonuç ayrıştırmasını etkilemez.
+export { student as hizOgrenci, score as hizPuan, daPage, daHeader, daScore, akbimPage, akbimHeader }

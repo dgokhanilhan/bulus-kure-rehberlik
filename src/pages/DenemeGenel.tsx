@@ -14,8 +14,9 @@ import { usePublishers, useExamTemplates, useTypeDefaults, type TemplateRow } fr
 import { buildGenelReview, genelPending, sessionGroups, toImportPayload, type Choice, type GenelPack, type GenelReview } from '@/lib/genelImport'
 import { manualToPack, sha256Hex, tableTemplate, tableToPack, type ManualEntry } from '@/lib/genelTablo'
 import { parseCsv, toCsv } from '@/lib/aktarim'
+import { yuklemeyeDereceEkle } from '@/lib/yuzdelikData'
 
-export type GenelSource = { kind: 'pdf'; pack: GenelPack } | { kind: 'tablo' } | { kind: 'manuel' }
+export type GenelSource = { kind: 'pdf'; pack: GenelPack; file?: File } | { kind: 'tablo' } | { kind: 'manuel' }
 const SURE = 0.8 // bu güvenin altındaki tanıma önerilmez, kullanıcı seçer
 const GENEL_GRADES = [5, 6, 7, 9, 10, 11, 12]
 const pct = (c: number) => `%${Math.round(c * 100)}`
@@ -134,8 +135,14 @@ export function GenelSihirbaz({ source, onCancel }: { source: GenelSource; onCan
       allow_grade_mismatch: meta.allowMismatch,
     })
     const { data, error } = await supabase.rpc('import_exam', { p: payload })
+    if (error) {
+      setBusy(false)
+      return toast(error.message || 'İçe aktarılamadı.', 'warn')
+    }
+    // Türkiye / il yüzdelik dilimi aynı PDF'ten ayrıca okunur; okunamazsa kayıt yine geçerlidir
+    const yz = !data.duplicate && source.kind === 'pdf' ? await yuklemeyeDereceEkle(source.file, data.exam_id) : null
     setBusy(false)
-    if (error) return toast(error.message || 'İçe aktarılamadı.', 'warn')
+    if (yz?.hata) toast('Yüzdelik dilimler eklenemedi; sonuçlar etkilenmedi. "Yüzdelikleri PDF\'ten tamamla" ile yeniden deneyebilirsin.', 'warn')
     setDone(data)
     if (data.duplicate) toast('Bu dosya daha önce içe aktarılmış; yeni kayıt açılmadı.', 'warn')
     else toast(`${meta.name.trim()} ${meta.status === 'yayinda' ? 'yayınlandı' : 'taslak olarak kaydedildi'}`)

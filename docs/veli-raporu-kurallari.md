@@ -13,7 +13,7 @@ Akış: **sonuç → veri → analiz → neden → öneri → takip.** Yalnız p
 Deneme adı ve tarihi, puan, toplam net; ders bazında D/Y/B/net; önceki denemeler ve ders netleri; net/puan değişimleri; **yalnız güvenilir** kazanım eşleşmeleri; yanlış ve boş sorular; farklı denemelerde tekrar eden kazanım hataları; genel gelişim eğrisi. **Veri uydurulmaz.** Okunamayan/emin olunmayan kazanım kesin eksik gibi gösterilmez.
 
 ## 3. Öğrenci kendisiyle kıyaslanır
-Başka öğrencilerle, sınıf seviyesiyle kıyas yok. Tek sınavdan kesin hüküm yok. Deneme sonucu öğrencinin kimliği değildir.
+Başka öğrencilerle, sınıf seviyesiyle kıyas yok. Sınıf ve okul sıralaması yazılmaz. Yayınevinin sonuç belgesinde Türkiye ve il yüzdelik dilimi varsa ikisi birlikte, eşit ağırlıkta yazılır ("Bu denemede Türkiye genelinde ilk %21,4, Bartın genelinde ilk %8,6 içinde yer aldı"); belgede yoksa hiç geçmez, tahmin edilmez. Bu değer yapay zekâya gönderilmez, cümlesi sonradan eklenir. Tek sınavdan kesin hüküm yok. Deneme sonucu öğrencinin kimliği değildir.
 - Yanlış: "Türkçesi kötü." → Doğru: "Türkçe genel performansı korunuyor ancak paragraf sorularında tekrarlayan hatalar görülüyor."
 
 ## 4. Dil

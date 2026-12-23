@@ -19,6 +19,8 @@ export interface KurumMarka {
   sekmeBasligi: string
   /** Uygulamanın yayınlandığı alan adı (https:// olmadan). */
   alanAdi: string
+  /** Kurumun ili: denemelerdeki il yüzdeliğinin adı. */
+  il: string
   /** KVKK veri sorumlusu (tüzel kişi) ve adresi. */
   veriSorumlusu: string
   veriSorumlusuAdres: string
@@ -43,6 +45,7 @@ export const KURUMLAR: Record<string, KurumMarka> = {
     uygulamaAdi: 'Buluş Küre Mentörlük Sistemi',
     sekmeBasligi: 'Buluş Küre Rehberlik & Mentörlük',
     alanAdi: 'buluskurementor.com',
+    il: 'Bartın',
     veriSorumlusu: BARTIN_BULUS,
     veriSorumlusuAdres: BARTIN_BULUS_ADRES,
     kvkkEposta: 'kurebulus74@gmail.com',
@@ -56,6 +59,7 @@ export const KURUMLAR: Record<string, KurumMarka> = {
     uygulamaAdi: 'Küre Kurs Mentörlük Sistemi',
     sekmeBasligi: 'Küre Kurs Rehberlik & Mentörlük',
     alanAdi: 'kurs.buluskurementor.com',
+    il: 'Bartın',
     veriSorumlusu: BARTIN_BULUS,
     veriSorumlusuAdres: BARTIN_BULUS_ADRES,
     kvkkEposta: 'kurebulus74@gmail.com',

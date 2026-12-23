@@ -201,6 +201,33 @@ export function referansPuan(puanlar: (number | null | undefined)[], son = 3): n
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
 }
 
+/** Yüzdelikte durum: küçük olan iyidir ve fark orantılıdır (ilk %1 ile %3 arası, %31 ile %33 arasından çok daha uzaktır). */
+export function durumYuzde(ogrenci: number, okul: number, yakinlik = 0.25): Durum {
+  if (ogrenci <= okul * (1 - yakinlik)) return 'ulasilabilir'
+  if (ogrenci <= okul * (1 + yakinlik)) return 'yakin'
+  return 'zorlayici'
+}
+/** oneriler ile aynı gruplar, yüzdeliğe göre; yüzdeliği olmayan okul dışarıda kalır. fark > 0: öğrenci önde. */
+export function onerilerYuzde(ps: HedefProgram[], ogrenci: number) {
+  const g: Record<Durum, (HedefProgram & { fark: number })[]> = { ulasilabilir: [], yakin: [], zorlayici: [] }
+  for (const p of ps) if (p.yuzdelik !== null) g[durumYuzde(ogrenci, p.yuzdelik)].push({ ...p, fark: p.yuzdelik - ogrenci })
+  g.ulasilabilir.sort((a, b) => a.yuzdelik! - b.yuzdelik!)
+  g.yakin.sort((a, b) => a.yuzdelik! - b.yuzdelik!)
+  g.zorlayici.sort((a, b) => b.yuzdelik! - a.yuzdelik!)
+  return g
+}
+export function aileGruplariYuzde<T extends { yuzdelik: number | null }>(l: T[], ogrenci: number): Record<AileGrup, T[]> {
+  const g: Record<AileGrup, T[]> = { yakin: [], calis: [], rahat: [] }
+  for (const x of l) {
+    if (x.yuzdelik === null) continue
+    const d = durumYuzde(ogrenci, x.yuzdelik)
+    g[d === 'yakin' ? 'yakin' : d === 'zorlayici' ? 'calis' : 'rahat'].push(x)
+  }
+  const uzak = (x: T) => Math.abs(ogrenci - x.yuzdelik!)
+  for (const k of Object.keys(g) as AileGrup[]) g[k].sort((a, b) => uzak(a) - uzak(b))
+  return g
+}
+
 /** Aile "Okul ekle" grupları (0095): deneme puanına göre üç grup; her grup tabana en yakından uzağa sıralı. */
 export type AileGrup = 'yakin' | 'calis' | 'rahat'
 export const AILE_GRUP_TR: Record<AileGrup, string> = { yakin: 'Bana yakın', calis: 'Biraz daha çalışmalıyım', rahat: 'Rahat ulaşırım' }

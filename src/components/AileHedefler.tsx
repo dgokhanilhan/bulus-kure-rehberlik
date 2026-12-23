@@ -1,7 +1,7 @@
 // Veli / öğrenci Hedefim sayfası (0060, 0095): hedef okullar (LGS) ya da bölümler (YKS). Öğretmenin seçtikleri salt okunur;
 // aile en çok 5 hedef ekleyip kendi eklediklerini çıkarabilir (veritabanı fonksiyonlarıyla; tablo aileye açık değil).
 // Her hedef öğrencinin son denemelerinin puanıyla (en çok 3 deneme ortalaması) karşılaştırılır; her yerde "tahmini" yazar.
-// Sınıf sıralaması yok; öğrenci yalnız kendi puanıyla kıyaslanır (CLAUDE.md §3).
+// LGS'de okulun yüzdelik dilimiyle de karşılaştırılabilir (öğrencinin Türkiye yüzdeliği; 0126). Sınıf / okul sıralaması yok (CLAUDE.md §3).
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -9,8 +9,11 @@ import { Icon } from './Icon'
 import { supabase } from '@/lib/supabase'
 import { examScores } from '@/lib/examScores'
 import { fmt } from '@/lib/analiz'
-import { AILE_GRUP_TR, AILE_GRUP_VELI_TR, DURUM_TR, aileGruplari, durum, referansPuan, type AileGrup, type PuanTuru } from '@/lib/hedef'
-import { useDenemePuanlari } from './HedefTab'
+import { AILE_GRUP_TR, AILE_GRUP_VELI_TR, DURUM_TR, aileGruplari, aileGruplariYuzde, durum, durumYuzde, referansPuan, type AileGrup, type PuanTuru } from '@/lib/hedef'
+import { DilimFark, OLCUTLER, lgsYuzdelikleri, useDenemePuanlari, type HedefOlcut } from './HedefTab'
+import { Seg } from './Indicator'
+import { KURUM } from '@/lib/kurum'
+import { ortYuzdelik, yuzdeYaz } from '@/lib/yuzdelik'
 import { sonLgsNetleri } from '@/lib/hedefSim'
 import { HedefSimulator } from './HedefSimulator'
 
@@ -83,6 +86,14 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
   const netler = useMemo(() => sonLgsNetleri(puanlar.data ?? []), [puanlar.data])
   const [hata, setHata] = useState<string | null>(null)
 
+  const yz = useMemo(() => {
+    const l = sinav === 'LGS' ? lgsYuzdelikleri(puanlar.data) : []
+    return { tr: ortYuzdelik(l, 'tr'), il: ortYuzdelik(l, 'il') }
+  }, [puanlar.data, sinav])
+  const [olcutSec, setOlcut] = useState<HedefOlcut>('puan')
+  const yzRef = olcutSec === 'yuzde' ? yz.tr.y : null
+  const yuzdeyle = yzRef !== null
+
   const sil = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.rpc('aile_hedef_sil', { p_student: sid, p_hedef: id })
@@ -117,6 +128,23 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
   const enYakin = ulasilmayan.length ? Math.max(...ulasilmayan) : null
   const birim = sinav === 'LGS' ? 'okul' : 'bölüm'
 
+  const yuzdeOzet = (
+    <div className="yz-iki" data-testid="hedefim-yuzdelik">
+      {(
+        [
+          ['Türkiye', yz.tr, 'yz-tr'],
+          [KURUM.il, yz.il, 'yz-il'],
+        ] as const
+      ).map(([a, o, k]) => (
+        <div key={k} className={`yz-kutu ${k}`}>
+          <span>
+            {a} · son {o.liste.length || 3} deneme
+          </span>
+          <b className="num">{o.y === null ? '—' : `İlk %${yuzdeYaz(o.y)}`}</b>
+        </div>
+      ))}
+    </div>
+  )
   const ozet = sinav === 'LGS' && (
     <div className="hdm-ozet" data-testid="hedefim-ozet">
       <div className="card hdm-kutu a" style={{ ['--d' as string]: 2 }}>
@@ -170,8 +198,10 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
         <ul className="hdm-liste">
           {list.map((h) => {
             const r = ref(sinav === 'LGS' ? 'LGS' : (h.puan_turu ?? 'SAY'))
-            const f = r.puan !== null && h.taban_puan !== null ? r.puan - h.taban_puan : null
-            const dr = f === null ? null : durum(r.puan!, h.taban_puan!)
+            const fp = r.puan !== null && h.taban_puan !== null ? r.puan - h.taban_puan : null
+            const fy = yuzdeyle && h.yuzdelik !== null ? h.yuzdelik - yzRef : null
+            const f = yuzdeyle ? null : fp
+            const dr = yuzdeyle ? (fy === null ? null : durumYuzde(yzRef, h.yuzdelik!)) : f === null ? null : durum(r.puan!, h.taban_puan!)
             // Çubuk: tabana kalan puan (100 puanlık ölçek); tabana ulaşılınca dolu. Puan / taban oranı yanıltıcı olurdu (20 puan eksik = %95).
             const oran = f === null ? 0 : f >= 0 ? 100 : Math.max(4, 100 + f)
             return (
@@ -195,11 +225,29 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
                 )}
                 <div className="hdm-satir">
                   <span>
-                    {h.yil} tabanı {h.taban_puan === null ? '—' : fmt(h.taban_puan, 2)}
-                    {h.yuzdelik !== null ? ` · %${fmt(h.yuzdelik, 2)}` : ''}
+                    {yuzdeyle && h.yuzdelik !== null ? (
+                      <>
+                        <b>İlk %{fmt(h.yuzdelik, 2)}</b> · taban {h.taban_puan === null ? '—' : fmt(h.taban_puan, 2)}
+                      </>
+                    ) : (
+                      <>
+                        {h.yil} tabanı {h.taban_puan === null ? '—' : fmt(h.taban_puan, 2)}
+                        {h.yuzdelik !== null ? ` · ilk %${fmt(h.yuzdelik, 2)}` : ''}
+                      </>
+                    )}
                     {sinav === 'YKS' && r.puan !== null ? ` · deneme ${fmt(r.puan, 2)}` : ''}
                   </span>
-                  {f === null ? <span className="m">Deneme puanı yok</span> : <Fark f={f} />}
+                  {yuzdeyle ? (
+                    fy === null ? (
+                      <span className="m">Yüzdeliği listede yok</span>
+                    ) : (
+                      <DilimFark f={fy} />
+                    )
+                  ) : f === null ? (
+                    <span className="m">Deneme puanı yok</span>
+                  ) : (
+                    <Fark f={f} />
+                  )}
                 </div>
                 {h.silinebilir && (
                   <button
@@ -232,6 +280,7 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
           veli={veli}
           secili={new Set(list.map((h) => `${h.kurum}|${h.program ?? ''}|${h.il ?? ''}|${h.ilce ?? ''}`))}
           kalan={AILE_SINIR - aileSayi}
+          yuzde={yzRef}
           puan={(t) => ref(sinav === 'LGS' ? 'LGS' : (t ?? 'SAY')).puan}
           onHata={setHata}
         />
@@ -240,14 +289,23 @@ export function AileHedefler({ sid, grade, veli }: { sid: string; grade: number 
   )
   return (
     <div className="hdm" data-testid="hedefim">
-      {ozet}
+      {yz.tr.y !== null && <Seg label="Karşılaştırma ölçütü" value={olcutSec} onChange={setOlcut} options={OLCUTLER} style={{ justifySelf: 'start' }} />}
+      {yuzdeyle ? yuzdeOzet : ozet}
       {kart}
       {sinav === 'LGS' && lgsRef.puan !== null && simHedefler.length > 0 && (
         <HedefSimulator key={lgsRef.puan} kim={veli ? 'veli' : 'ogrenci'} puan={lgsRef.puan} netler={netler} hedefler={simHedefler} />
       )}
       <p className="m hdm-not">
-        Karşılaştırma <b>deneme puanına göre tahminidir</b>; deneme puanı {sinav} puanıyla birebir aynı değildir. Taban puan, o yılki yerleştirmenin en
-        düşük puanıdır.
+        {yuzdeyle ? (
+          <>
+            Karşılaştırma <b>tahminidir</b>; {veli ? 'öğrencinin' : 'senin'} Türkiye yüzdeliği yalnız o denemelere girenlere göredir, LGS yüzdeliği değildir. Okulların
+            yüzdelikleri yaklaşıktır.
+          </>
+        ) : (
+          <>
+            Karşılaştırma <b>deneme puanına göre tahminidir</b>; deneme puanı {sinav} puanıyla birebir aynı değildir. Taban puan, o yılki yerleştirmenin en düşük puanıdır.
+          </>
+        )}
       </p>
     </div>
   )
@@ -295,6 +353,8 @@ function OkulEkle(p: {
   secili: Set<string>
   kalan: number
   puan: (tur: PuanTuru | null) => number | null
+  /** Yüzdeliğe göre karşılaştırma seçiliyse öğrencinin Türkiye yüzdeliği */
+  yuzde: number | null
   onHata: (m: string | null) => void
 }) {
   const { sid, sinav } = p
@@ -380,10 +440,21 @@ function OkulEkle(p: {
           </div>
         </div>
         <div className="num" style={{ textAlign: 'right', fontSize: 13 }}>
-          Taban {s.taban_puan === null ? '—' : fmt(s.taban_puan, 2)}
-          {s.yuzdelik !== null ? <div className="m">%{fmt(s.yuzdelik, 2)}</div> : null}
+          {p.yuzde !== null && s.yuzdelik !== null ? (
+            <>
+              <b>İlk %{fmt(s.yuzdelik, 2)}</b>
+              <div className="m">taban {s.taban_puan === null ? '—' : fmt(s.taban_puan, 2)}</div>
+            </>
+          ) : (
+            <>
+              Taban {s.taban_puan === null ? '—' : fmt(s.taban_puan, 2)}
+              {s.yuzdelik !== null ? <div className="m">ilk %{fmt(s.yuzdelik, 2)}</div> : null}
+            </>
+          )}
         </div>
-        <div style={{ fontSize: 13 }}>{f === null ? <span className="m">—</span> : <Fark f={f} />}</div>
+        <div style={{ fontSize: 13 }}>
+          {p.yuzde !== null ? s.yuzdelik === null ? <span className="m">—</span> : <DilimFark f={s.yuzdelik - p.yuzde} /> : f === null ? <span className="m">—</span> : <Fark f={f} />}
+        </div>
         <div>
           <button
             type="button"
@@ -419,7 +490,8 @@ function OkulEkle(p: {
     )
   }
   const puanVar = sinav === 'LGS' ? tekPuan !== null : true
-  const gruplar = sinav === 'LGS' && tekPuan !== null && !aramada ? aileGruplari(l, tekPuan) : null
+  const gruplar =
+    aramada || sinav !== 'LGS' ? null : p.yuzde !== null ? aileGruplariYuzde(l, p.yuzde) : tekPuan !== null ? aileGruplari(l, tekPuan) : null
 
   return (
     <div style={{ display: 'grid', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 12 }} data-testid="okul-ekle">

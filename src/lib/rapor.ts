@@ -9,6 +9,7 @@ import {
   wrongOutcomes,
   fmt,
   outcomeCode,
+  SUBJECTS,
   type Dataset,
   type Repeat,
   type Result,
@@ -17,6 +18,9 @@ import {
 } from './analiz'
 import { FORBIDDEN, findForbidden } from '../../supabase/functions/_shared/rapor-ai'
 import { yarimBasliklar } from './baslik'
+import { denemeKisaAd } from './denemeAd'
+import { KURUM } from './kurum'
+import { dereceVar, yuzdelikCumlesi, yuzdelikNotu, type YuzdelikSatir } from './yuzdelik'
 
 export { FORBIDDEN, findForbidden }
 
@@ -74,7 +78,7 @@ const hash = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0
 export interface ReportData {
   /** Veri setinin dersleri (LGS: 6 sabit ders; genel: şablon bölümleri). */
   subjects: SubjectDef[]
-  exams: { name: string; date: string; result: Result }[] // bu denemeye kadar, eskiden yeniye
+  exams: { name: string; kisa?: string; date: string; result: Result }[] // bu denemeye kadar, eskiden yeniye
   cur: Result
   prev?: Result
   rep: Repeat[]
@@ -111,7 +115,7 @@ export function reportData(ds: Dataset, sid: string, eid: string): ReportData | 
     (cur.result.outcomes_ok && qs.some((q) => q.outcome_code && ['code_exact', 'code_inferred', 'text_exact', 'text_match'].includes(q.match)))
   return {
     subjects: ds.subjects,
-    exams: ex.map((x) => ({ name: x.exam.name, date: x.exam.exam_date, result: x.result })),
+    exams: ex.map((x) => ({ name: x.exam.name, kisa: denemeKisaAd(x.exam), date: x.exam.exam_date, result: x.result })),
     cur: cur.result,
     prev: ex.at(-2)?.result,
     rep: repeats(ds, sid, eid, idx),
@@ -265,6 +269,8 @@ export function genVeli(R: ReportData, _fullName: string, seed: string): VeliBod
     else if (ust && kind !== 'down')
       genel += ` ${loc(ust.s)} son ${ust.h5.length} denemedir yükselen bir çizgi var (${f2(ust.h5[0]!)} → ${f2(ust.h5.at(-1)!)}).`
   }
+  const yuzdelik = raporYuzdelikCumlesi(R)
+  if (yuzdelik) genel += ` ${yuzdelik}`
   if (lag && lag !== anaDusus) genel += ` Ders bazında bakıldığında ${lag.s.ad}, şu an en çok desteğe ihtiyaç duyduğu alan olarak öne çıkıyor.`
   if (level === 'high')
     genel += ' Genel performans oldukça güçlü; bu aşamada büyük konu tekrarlarından çok, kalan birkaç yanlışın nedenini doğru belirlemek önemli.'
@@ -639,6 +645,22 @@ export function gorevDurumu(R: ReportData, tasks: { created_at: string; complete
   }
 }
 
+/** Rapora giren yüzdelik dilim: bu denemenin Türkiye / il değeri ve (bu deneme dahil) son dört deneme. Bu denemede yoksa null. */
+export interface RaporYuzdelik {
+  son: YuzdelikSatir
+  liste: YuzdelikSatir[]
+  not: string
+}
+export function raporYuzdelik(R: ReportData): RaporYuzdelik | null {
+  if (!dereceVar(R.cur.derece)) return null
+  const liste = R.exams
+    .filter((e) => dereceVar(e.result.derece))
+    .slice(-4)
+    .map((e) => ({ ad: e.kisa ?? e.name, tarih: e.date, d: e.result.derece! }))
+  return { son: liste.at(-1)!, liste, not: yuzdelikNotu(liste.map((x) => x.d), R.subjects === SUBJECTS) }
+}
+export const raporYuzdelikCumlesi = (R: ReportData) => yuzdelikCumlesi(R.cur.derece, R.prev?.derece, KURUM.il)
+
 export interface RaporOzet {
   toplamNet: string
   /** Önceki denemeye göre toplam net farkı (ilk denemede null) */
@@ -646,6 +668,7 @@ export interface RaporOzet {
   rekor: boolean
   denemeSayisi: number
   dersler: { ad: string; net: number; soru: number; trend: 'up' | 'down' | null }[]
+  yuzdelik: RaporYuzdelik | null
   /** Genel değerlendirmenin ilk iki cümlesi */
   kisaca: string
   /** İlk üç öneri */
@@ -715,6 +738,7 @@ export function raporOzet(R: ReportData, body: VeliBody): RaporOzet {
     rekor: A.rekor,
     denemeSayisi: R.exams.length,
     dersler: A.dd.map((q) => ({ ad: q.s.ad, net: q.n, soru: q.s.q, trend: q.p == null ? null : q.n - q.p > 1 ? 'up' : q.n - q.p < -1 ? 'down' : null })),
+    yuzdelik: raporYuzdelik(R),
     kisaca: ilkCumleler(body.genel, 2),
     oncelikler: body.oneriler
       .split('\n')
