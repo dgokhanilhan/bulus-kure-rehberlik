@@ -242,6 +242,13 @@ const DEMO: [string, string, string][] = import.meta.env.DEV
   ? [
       ['Rehber öğretmen', 'rehber@buluskure.k12.tr', 'Rehber123!'],
       ['Matematik öğretmeni', 'matematik@buluskure.k12.tr', 'Mat12345!'],
+      // 11–12. sınıf hesapları yalnız deneme ortamında var (supabase/demo/lise.sql).
+      ['Veli · Defne Korkmaz (12/A sayısal)', 'hande.korkmaz@ornek.com', 'Veli1234!'],
+      ['Öğrenci · Defne Korkmaz (12/A sayısal)', 'defne.korkmaz@ornek.com', 'Ogrenci123!'],
+      ['Veli · Emir Taşkın (12/B eşit ağırlık)', 'serkan.taskin@ornek.com', 'Veli1234!'],
+      ['Öğrenci · Emir Taşkın (12/B eşit ağırlık)', 'emir.taskin@ornek.com', 'Ogrenci123!'],
+      ['Veli · İpek Soylu (11/A)', 'nevin.soylu@ornek.com', 'Veli1234!'],
+      ['Öğrenci · İpek Soylu (11/A)', 'ipek.soylu@ornek.com', 'Ogrenci123!'],
       ['Veli · Elif Yıldız (8/A)', 'ayse.yildiz@ornek.com', 'Veli1234!'],
       ['Öğrenci · Elif Yıldız (8/A)', 'elif.yildiz@ornek.com', 'Ogrenci123!'],
       ['Onay bekleyen öğrenci', 'mert.demir@ornek.com', 'Ogrenci123!'],
