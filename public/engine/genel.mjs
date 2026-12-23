@@ -5,7 +5,7 @@
 import mupdf from './mupdf/mupdf.js'
 import { sha256 } from './hashes/sha2.js'
 
-export const ENGINE = 'genel-1.3.4'
+export const ENGINE = 'genel-1.3.5'
 const num = (s) => {
   const t = String(s ?? '')
     .trim()
@@ -514,78 +514,228 @@ export function daPanel(p) {
   return out
 }
 // Soru → kazanım: aynı kitapçıktaki bütün öğrencilerde, her kazanımın D/Y'si o kazanıma bağlanan soruların doğru/yanlışıyla
-// tutmalı. Bütün tutarlı atamalar sayılır; bir soru yalnız her çözümde aynı kazanıma düşüyorsa bağlanır (tahmin yok).
-const KZ_MAX_SOL = 64,
-  KZ_MAX_STEP = 3e6
-export function kazanimCoz(K, M, T) {
-  const nq = M[0]?.length ?? 0,
-    ns = M.length
-  if (!nq || K.reduce((a, k) => a + k.s, 0) !== nq) return null
-  const cap = K.map((k) => k.s),
-    asg = Array(nq).fill(-1),
-    dc = M.map(() => K.map(() => 0)),
-    yc = M.map(() => K.map(() => 0)),
-    sols = []
-  let step = 0
-  const go = (q) => {
-    if (sols.length > KZ_MAX_SOL || ++step > KZ_MAX_STEP) return
-    if (q === nq) return void sols.push([...asg])
+// tutmalı. Bir soru yalnız her tutarlı çözümde aynı kazanıma düşüyorsa bağlanır (tahmin yok).
+const KZ_MAX_SOL = 5000,
+  KZ_MAX_STEP = 4e5
+/**
+ * Tutarlı atamaları gezer (en az seçeneği kalan soru önce). `gor(atama)` true dönerse durur. Dönüş: arama eksiksiz bitti mi.
+ * sabit: [soru, kazanım] · harf: { key, h } — her kazanımın sorularındaki cevap harfi sayıları (h[kazanım][harf]).
+ */
+function kazanimGez(K, M, T, gor, { sabit = null, harf = null } = {}) {
+  const nq = M[0].length,
+    cap = K.map((k) => k.s),
+    d = T.map((t) => t.map((x) => x.d)),
+    y = T.map((t) => t.map((x) => x.y)),
+    h = harf?.h.map((o) => ({ ...o })),
+    asg = Array(nq).fill(-1)
+  let step = 0,
+    dur = false,
+    tam = true
+  const uygun = (q) => {
+    const o = []
     for (let k = 0; k < K.length; k++) {
-      if (!cap[k]) continue
+      if (!cap[k] || (sabit && sabit[0] === q && sabit[1] !== k) || (h && !(h[k][harf.key[q]] > 0))) continue
       let ok = true
-      for (let s = 0; s < ns && ok; s++) {
-        const m = M[s][q],
-          dd = dc[s][k] + (m === '+'),
-          yy = yc[s][k] + (m === '-')
-        if (dd > T[s][k].d || yy > T[s][k].y || (cap[k] === 1 && (dd !== T[s][k].d || yy !== T[s][k].y))) ok = false
+      for (let s = 0; s < M.length && ok; s++) {
+        const a = d[s][k] - (M[s][q] === '+'),
+          b = y[s][k] - (M[s][q] === '-')
+        if (a < 0 || b < 0 || a + b > cap[k] - 1) ok = false
       }
-      if (!ok) continue
-      cap[k]--
-      asg[q] = k
-      for (let s = 0; s < ns; s++) {
-        if (M[s][q] === '+') dc[s][k]++
-        if (M[s][q] === '-') yc[s][k]++
-      }
-      go(q + 1)
-      for (let s = 0; s < ns; s++) {
-        if (M[s][q] === '+') dc[s][k]--
-        if (M[s][q] === '-') yc[s][k]--
-      }
-      cap[k]++
-      asg[q] = -1
+      if (ok) o.push(k)
+    }
+    return o
+  }
+  const koy = (q, k, x) => {
+    asg[q] = x > 0 ? k : -1
+    cap[k] -= x
+    if (h) h[k][harf.key[q]] -= x
+    for (let s = 0; s < M.length; s++) {
+      if (M[s][q] === '+') d[s][k] -= x
+      if (M[s][q] === '-') y[s][k] -= x
     }
   }
-  go(0)
-  if (!sols.length || sols.length > KZ_MAX_SOL || step > KZ_MAX_STEP) return null
-  return Array.from({ length: nq }, (_, q) => (sols.every((x) => x[q] === sols[0][q]) ? sols[0][q] : null))
+  const go = () => {
+    if (dur) return
+    if (++step > KZ_MAX_STEP) {
+      tam = false
+      dur = true
+      return
+    }
+    let q = -1,
+      sec = null
+    for (let i = 0; i < nq; i++) {
+      if (asg[i] >= 0) continue
+      const c = uygun(i)
+      if (!c.length) return
+      if (!sec || c.length < sec.length) {
+        q = i
+        sec = c
+      }
+      if (sec.length === 1) break
+    }
+    if (q < 0) {
+      if (gor([...asg])) dur = true
+      return
+    }
+    for (const k of sec) {
+      koy(q, k, 1)
+      go()
+      koy(q, k, -1)
+      if (dur) return
+    }
+  }
+  go()
+  return tam
+}
+/** Bütün tutarlı atamalar; sınır aşılırsa null. */
+function kazanimHepsi(K, M, T, harf = null) {
+  const out = []
+  const tam = kazanimGez(K, M, T, (a) => out.push(a) > KZ_MAX_SOL, { harf })
+  return tam && out.length <= KZ_MAX_SOL ? out : null
+}
+/** Soru başına kesin kazanım ya da null (belirsiz). Veri hiç tutmuyorsa null. */
+export function kazanimCoz(K, M, T) {
+  const nq = M[0]?.length ?? 0
+  if (!nq || K.reduce((a, k) => a + k.s, 0) !== nq) return null
+  let ilk = null
+  kazanimGez(K, M, T, (a) => ((ilk = a), true))
+  if (!ilk) return null
+  // Başka bir kazanımla da tutarlı çözüm varsa (ya da arama bitmediyse) soru belirsizdir
+  return ilk.map((k0, q) => {
+    for (let k = 0; k < K.length; k++) {
+      if (k === k0) continue
+      let var_ = false
+      const tam = kazanimGez(K, M, T, () => (var_ = true), { sabit: [q, k] })
+      if (var_ || !tam) return null
+    }
+    return k0
+  })
+}
+const kzHarf = (g, a) =>
+  g.K.map((_, k) => {
+    const o = {}
+    a.forEach((x, q) => x === k && (o[g.key[q]] = (o[g.key[q]] ?? 0) + 1))
+    return o
+  })
+const kzImza = (o) => Object.keys(o).sort().map((k) => k + o[k]).join('')
+const kzOrtak = (l) => (l.length ? l[0].map((k, q) => (l.every((a) => a[q] === k) ? k : null)) : null)
+const kzSirali = (a) => {
+  const gor = [...new Set(a)]
+  return gor.every((k, i) => k === i)
+}
+/**
+ * Bütün dersler ve kitapçıklar birlikte. gruplar: [{ ders, kit, K, M, T, key, fix }] (fix = kazanimCoz sonucu); fix yerinde tamamlanır.
+ * 1) Kitapçıklar aynı soruların sırası değişmiş hâliyse bir kazanımın sorularının cevap harfleri iki kitapçıkta aynıdır.
+ * 2) Kazanım tablosu bir kitapçıkta soruların geliş sırasıyla basılmış olabilir.
+ * İkisi de varsayılmaz: aynı sınavın kendiliğinden kesin çözülen kazanımlarında hiç aykırılık yoksa ve yeterli örnek varsa kullanılır.
+ */
+export function kitapcikBirlikteCoz(gruplar) {
+  const dersler = [...new Set(gruplar.map((g) => g.ders))]
+  const ayniK = (a, b) => a.K.length === b.K.length && a.K.every((k, i) => k.text === b.K[i].text && k.s === b.K[i].s)
+  const ciftler = []
+  let uyan = 0,
+    aykiri = 0
+  for (const ders of dersler) {
+    const [a, b, ...cok] = gruplar.filter((g) => g.ders === ders)
+    if (!a || !b || cok.length || !a.fix || !b.fix || !ayniK(a, b)) continue
+    if ([...a.key].sort().join() !== [...b.key].sort().join()) {
+      aykiri++
+      continue
+    }
+    a.K.forEach((k, i) => {
+      if ([a, b].some((g) => g.fix.filter((x) => x === i).length !== k.s)) return
+      if (kzImza(kzHarf(a, a.fix)[i]) === kzImza(kzHarf(b, b.fix)[i])) uyan++
+      else aykiri++
+    })
+    ciftler.push([a, b])
+  }
+  if (aykiri || uyan < 10) return false
+  // Harf dağılımı iki kitapçıkta da mümkün olan çözümler. sira: o kitapçıkta tablo soru sırasıyla
+  const birlikte = (a, b, sira) => {
+    let sa = kazanimHepsi(a.K, a.M, a.T)
+    if (!sa) return false
+    if (sira) sa = sa.filter(kzSirali)
+    const gA = [],
+      gB = [],
+      bak = new Map()
+    for (const x of sa) {
+      const h = kzHarf(a, x),
+        im = h.map(kzImza).join('|')
+      if (!bak.has(im)) {
+        const sb = kazanimHepsi(b.K, b.M, b.T, { key: b.key, h })
+        if (!sb) return false
+        bak.set(im, sb)
+        gB.push(...sb)
+      }
+      if (bak.get(im).length) gA.push(x)
+    }
+    if (!gA.length) return false
+    a.fix = kzOrtak(gA)
+    b.fix = kzOrtak(gB)
+    return true
+  }
+  const eksik = (g) => g.fix.some((x) => x === null)
+  for (const [a, b] of ciftler) if (eksik(a) || eksik(b)) birlikte(a, b, false) || birlikte(b, a, false)
+  for (const kit of new Set(gruplar.map((g) => g.kit))) {
+    const tam = gruplar.filter((g) => g.kit === kit && g.fix && !eksik(g) && g.K.length >= 4)
+    if (tam.length < 3 || !tam.every((g) => kzSirali(g.fix))) continue
+    for (const [a, b] of ciftler) {
+      if (!eksik(a) && !eksik(b)) continue
+      if (a.kit === kit) birlikte(a, b, true)
+      else if (b.kit === kit) birlikte(b, a, true)
+    }
+  }
+  return true
 }
 function daKazanimBagla(recs, pages, det) {
   const byPage = new Map(pages.map((p) => [p.n, p]))
   const panels = new Map(recs.map((r) => [r, daPanel(byPage.get(r.page))]))
-  let bagli = 0,
-    toplam = 0
   const labels = recs[0]?.sections.map((s) => s.label) ?? []
+  const qs = (r, lab) => r.items.filter((q) => q.section === lab).sort((a, b) => a.q - b.q)
+  const gruplar = []
+  let toplam = 0
   labels.forEach((lab, si) => {
-    const books = [...new Set(recs.map((r) => r.items.find((q) => q.section === lab)?.booklet ?? null))]
-    for (const bk of books) {
-      const rs = recs.filter((r) => r.sections[si]?.label === lab && (r.items.find((q) => q.section === lab)?.booklet ?? null) === bk)
+    const kitap = (r) => r.items.find((q) => q.section === lab)?.booklet ?? null
+    for (const kit of new Set(recs.map(kitap))) {
+      const rs = recs.filter((r) => r.sections[si]?.label === lab && kitap(r) === kit)
       const T = rs.map((r) => panels.get(r)?.[si] ?? null)
       const K = T[0]
-      const qs = (r) => r.items.filter((q) => q.section === lab).sort((a, b) => a.q - b.q)
-      toplam += rs.length ? qs(rs[0]).length : 0
+      toplam += rs.length ? qs(rs[0], lab).length : 0
       // Bütün öğrencilerde aynı kazanım listesi (metin + soru sayısı) ve bütün sorular okunmuş olmalı
       if (!K || !K.length || T.some((t) => !t || t.length !== K.length || t.some((x, j) => x.text !== K[j].text || x.s !== K[j].s))) continue
-      if (rs.some((r) => qs(r).length !== r.sections[si].n)) continue
-      const fix = kazanimCoz(K, rs.map((r) => qs(r).map((q) => q.mark)), T)
-      if (!fix) continue
-      for (const r of rs)
-        qs(r).forEach((q, i) => {
-          if (fix[i] !== null) q.rawText = K[fix[i]].text
-        })
-      bagli += fix.filter((x) => x !== null).length
+      if (rs.some((r) => qs(r, lab).length !== r.sections[si].n)) continue
+      const M = rs.map((r) => qs(r, lab).map((q) => q.mark))
+      gruplar.push({ ders: lab, kit, rs, si, K, M, T, key: qs(rs[0], lab).map((q) => q.key ?? '-'), fix: kazanimCoz(K, M, T) })
     }
   })
-  if (toplam) det.evidence.push(`kazanımlar soru düzeyine öğrenci sonuçlarından bağlandı: ${bagli}/${toplam} soru kesin (belirsiz olan bağlanmadı)`)
+  const birlikte = kitapcikBirlikteCoz(gruplar)
+  let bagli = 0
+  for (const g of gruplar) {
+    g.fix ??= g.key.map(() => null)
+    bagli += g.fix.filter((x) => x !== null).length
+    g.rs.forEach((r, s) => {
+      qs(r, g.ders).forEach((q, i) => {
+        if (g.fix[i] !== null) q.rawText = g.K[g.fix[i]].text
+      })
+      if (g.fix.every((x) => x !== null)) return
+      // Hangi soru olduğu belirsiz kalan kazanımın öğrencideki D/Y/B'si karnede yazılıdır: ders tablosu konu özeti olarak taşınır.
+      // `soru`: o satırın soru düzeyinde bağlanan kısmı (iki kez sayılmaması için; bkz. genelVeriSeti kalanKonular)
+      const say = (k, m) => g.fix.filter((x, q) => x === k && g.M[s][q] === m).length
+      const satir = g.K.map((x, k) => {
+        const t = g.T[s][k],
+          n = g.fix.filter((z) => z === k).length,
+          d = say(k, '+'),
+          y = say(k, '-')
+        return { section: g.ders, title: x.text, n: x.s, d: t.d, y: t.y, b: x.s - t.d - t.y, soru: { n, d, y, b: n - d - y } }
+      })
+      const sec = r.sections[g.si]
+      if (new Set(satir.map((x) => x.title)).size === satir.length && ['n', 'd', 'y', 'b'].every((k) => konuTopla(satir, k) === sec[k])) r.topics = [...(r.topics ?? []), ...satir]
+    })
+  }
+  if (toplam)
+    det.evidence.push(
+      `kazanımlar soru düzeyine öğrenci sonuçlarından bağlandı: ${bagli}/${toplam} soru kesin (belirsiz olan bağlanmadı${birlikte ? '; kitapçıklar birlikte çözüldü' : ''})`,
+    )
 }
 
 function daScore(p) {

@@ -137,3 +137,42 @@ describe('kazanım bağlama (kazanimCoz)', () => {
     expect(eng.kazanimCoz(K, M, [[{ d: 2, y: 1 }, { d: 0, y: 0 }]])).toBeNull()
   })
 })
+
+describe('kitapçıkları birlikte çözme (kitapcikBirlikteCoz)', () => {
+  const T = (K: { s: number }[], M: string[][], a: number[]) => M.map((m) => K.map((_, k) => ({ d: m.filter((x, q) => a[q] === k && x === '+').length, y: m.filter((x, q) => a[q] === k && x === '-').length })))
+  const grup = (ders: string, kit: string, a: number[], key: string, M: string[][], ad = ders) => {
+    const n = Math.max(...a) + 1
+    const K = Array.from({ length: n }, (_, k) => ({ text: `${ad} ${k}`, s: a.filter((x) => x === k).length }))
+    const t = T(K, M, a)
+    return { ders, kit, K, M, T: t, key: [...key], fix: eng.kazanimCoz(K, M, t) as (number | null)[] | null }
+  }
+  // Her soruyu ayıran öğrenciler: q. öğrenci yalnız q. soruyu doğru yapar
+  const ayirt = (n: number) => Array.from({ length: n }, (_, s) => Array.from({ length: n }, (_, q) => (q === s ? '+' : '-')))
+  const kesin = () => ['X', 'Y', 'Z'].flatMap((d) => [grup(d, 'A', [0, 1, 2, 3], 'ABCD', ayirt(4)), grup(d, 'B', [3, 2, 1, 0], 'DCBA', ayirt(4))])
+  // Kimse ayırt etmiyor: soru düzeyinde A'da da B'de de belirsiz; yalnız cevap harfi ayırır
+  const bos = [['+', '+', '-'], ['+', '+', '+']]
+  it('kitapçıkların aynı soru olduğu verinin kendisinden doğrulanınca harfle ayrılan sorular bağlanır', () => {
+    const a = grup('W', 'A', [0, 1, 2], 'ABC', ayirt(3)),
+      b = grup('W', 'B', [1, 0, 2], 'BAC', bos)
+    expect(b.fix).toEqual([null, null, 2])
+    expect(eng.kitapcikBirlikteCoz([...kesin(), a, b])).toBe(true)
+    expect(b.fix).toEqual([1, 0, 2])
+  })
+  it('bir kesin kazanımda bile harfler uymuyorsa (şıklar karışık) hiçbir ek bağ kurulmaz', () => {
+    const g = kesin()
+    g[1]!.key = [...'CDBA']
+    const a = grup('W', 'A', [0, 1, 2], 'ABC', ayirt(3)),
+      b = grup('W', 'B', [1, 0, 2], 'BAC', bos)
+    expect(eng.kitapcikBirlikteCoz([...g, a, b])).toBe(false)
+    expect(b.fix).toEqual([null, null, 2])
+  })
+  it('yeterli örnek yoksa ek bağ kurulmaz; harfi aynı olan soru belirsiz kalır', () => {
+    const a = grup('W', 'A', [0, 1, 2], 'ABC', ayirt(3)),
+      b = grup('W', 'B', [1, 0, 2], 'BAC', bos)
+    expect(eng.kitapcikBirlikteCoz([a, b])).toBe(false)
+    const c = grup('V', 'A', [0, 1, 2], 'AAC', ayirt(3)),
+      d = grup('V', 'B', [1, 0, 2], 'AAC', bos)
+    expect(eng.kitapcikBirlikteCoz([...kesin(), c, d])).toBe(true)
+    expect(d.fix).toEqual([null, null, 2])
+  })
+})

@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {validPdfTopics,pdfTopicKey,gizliKonuSil} from './pdfTopics'
+import {validPdfTopics,pdfTopicKey,gizliKonuSil,kalanKonular} from './pdfTopics'
 import {withCatalogItems} from './genelVeriSeti'
 import {konuStatus,wrongOutcomes,SUBJECTS} from './analiz'
 import {reportData} from './rapor'
@@ -63,4 +63,12 @@ it('çift işaretli sorunun konusu diğer öğrencilerden tek çıkarsa düzelir
  const belirsiz=[kayit(['-',null,null],[]),kayit([null,null,null],[konu('A',1,0,0),konu('B',2,0,0)])]
  akbimCiftIsaretCoz(belirsiz,elenen())
  expect(belirsiz[0]!.topics).toEqual([])
+})
+
+it('kısmen soruya bağlanan derste yalnız belirsiz kalan kısım konu olur; çift sayılmaz',()=>{
+ const t=[{section:'TUR',title:'Söz varlığı',n:2,d:1,y:1,b:0,soru:{n:1,d:1,y:0,b:0}},{section:'TUR',title:'Yazım',n:1,d:0,y:1,b:0,soru:{n:1,d:0,y:1,b:0}},topics[0]!]
+ const s=[{subject:'TUR',outcome_code:'TUR:1'},{subject:'TUR',outcome_code:'TUR:2'},{subject:'TUR',outcome_code:null}]
+ expect(kalanKonular(t,s)).toEqual([{section:'TUR',title:'Söz varlığı',n:1,d:0,y:1,b:0},topics[0]])
+ // Kalan soru sonradan elle eşlendi: konu satırı düşer
+ expect(kalanKonular(t,s.map(q=>({...q,outcome_code:'TUR:1'})))).toEqual([topics[0]])
 })

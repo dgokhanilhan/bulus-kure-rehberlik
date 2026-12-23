@@ -3,7 +3,7 @@ import { examFamily, examStage, isScore, type ExamType, type Profile, type Secti
 import type { Dataset, MatchLevel, Outcome, Question, Result, SubjectDef } from './analiz'
 import { examScores } from './examScores'
 import { outcomeTitle } from './outcomeTitle'
-import { validPdfTopics, pdfTopicKey } from './pdfTopics'
+import { validPdfTopics, pdfTopicKey, kalanKonular } from './pdfTopics'
 
 /** Profilin deneme bağlamı: 8 → LGS (mevcut), 5–7 → okul denemeleri, 9–12 → YKS (TYT / AYT ayrı seri). */
 // Yapısal tipler (denemeData'nın satırlarıyla uyumlu; Supabase istemcisine bağımlılık yok)
@@ -96,9 +96,18 @@ export function withCatalogItems(ds: Omit<Dataset, 'results'> & { results: (Resu
       outcomeType: meta.outcome_type,
     })
   }
+  // Bütün sorular (eşleşmeyenler dahil): kısmen bağlanan dersin konu satırlarından düşülecek kısım için
+  const tumu = items.map((i) => ({
+    exam_id: i.exam_id,
+    booklet: i.booklet === 'B' ? 'B' : 'A',
+    subject: i.section_key,
+    outcome_code: i.learning_outcome_id && RESOLVED.has(i.match_method) ? i.learning_outcome_id : null,
+  }))
   const questionsByResult = new Map<string, Question[]>()
   const results: Result[] = ds.results.map(({ source, ...r }) => {
-    const topics = validPdfTopics((source as { topics?: unknown } | undefined)?.topics, r.subjects)
+    const kitap = (source as { booklets?: Record<string, string> } | undefined)?.booklets ?? {}
+    const kendi = tumu.filter((q) => q.exam_id === r.exam_id && q.booklet === (kitap[q.subject] === 'B' ? 'B' : 'A'))
+    const topics = kalanKonular(validPdfTopics((source as { topics?: unknown } | undefined)?.topics, r.subjects), kendi)
     for (const t of topics) outcomes.set(pdfTopicKey(t), {code:pdfTopicKey(t),subject:t.section,title:t.title,source:'pdf',isTopic:true})
     if (topics.length) r = {...r,topics}
     if (extra.size) {
@@ -200,7 +209,7 @@ export function genelDataset(input: {
           .map((q) => q.subject),
       )
       const qs = own.filter((q) => !bad.has(q.subject))
-      const topics = validPdfTopics((r.source as { topics?: unknown } | undefined)?.topics, subjects)
+      const topics = kalanKonular(validPdfTopics((r.source as { topics?: unknown } | undefined)?.topics, subjects), own)
       for (const t of topics) outcomes.set(pdfTopicKey(t), {code:pdfTopicKey(t),subject:t.section,title:t.title,source:'pdf',isTopic:true})
       questionsByResult.set(r.exam_id + '|' + r.student_id, qs)
       return {
