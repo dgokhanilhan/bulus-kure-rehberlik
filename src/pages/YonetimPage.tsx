@@ -199,7 +199,7 @@ const KEYWORDS: Partial<Record<Tab, string>> = {
   ogrenciler: 'öğrenci arşiv okul no taşı',
   ogretmenler: 'öğretmen branş hesap rol atama',
   veliler: 'veli bağla çocuk davet',
-  veli_davet: 'veli davet kod karekod qr kart yazdır whatsapp kampanya kapsam bağlı veli kayıt',
+  veli_davet: 'veli davet kod karekod qr kart yazdır whatsapp kampanya kapsam bağlı veli kayıt öğrenci bağlantı link liste',
   kapali: 'kapalı hesap aç',
   veri_sagligi: 'tekrar eden kayıt aynı ad birleştir ad yazımı büyük harf okul no eksik veli bağlı değil sınıf öğretmeni atanmamış temizlik',
   aktarim: 'excel csv toplu içe aktar',

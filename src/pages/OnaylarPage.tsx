@@ -13,6 +13,8 @@ const NEW = 'new'
 /** Onay ekranında önceden seçilecek öğrenci: prototipteki gibi isim (Türkçe katlanmış) + şube eşleşmesi. */
 export function suggestStudent(p: Pick<Profile, 'role' | 'full_name' | 'declared'>, students: Student[]): string {
   if (p.role === 'ogrenci') {
+    // Öğrenciye özel bağlantıyla gelen kayıt: öğrencisi kesin (0127)
+    if (p.declared.davetOgrenci && students.some((s) => s.id === p.declared.davetOgrenci)) return p.declared.davetOgrenci
     const cls = p.declared.className
     const m = students.find((s) => fold(s.full_name) === fold(p.full_name) && (!cls || s.class_name === cls))
     return m ? m.id : NEW
@@ -107,7 +109,7 @@ export default function OnaylarPage() {
                 <span style={{ fontSize: 14 }}>
                   {u.role === 'ogrenci' && `${u.declared.className ?? ''} · No ${u.declared.schoolNo || '—'}`}
                   {u.role === 'veli' && `${u.declared.relation ?? ''} · Öğrenci: ${u.declared.childName ?? ''} (${u.declared.childClass ?? ''})`}
-                  {u.role === 'veli' && u.declared.davetStudent && (
+                  {((u.role === 'veli' && u.declared.davetStudent) || (u.role === 'ogrenci' && u.declared.davetOgrenci)) && (
                     <>
                       {' '}
                       <span className="chip up">Davet koduyla geldi</span>

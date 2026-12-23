@@ -12,8 +12,8 @@ export const CIHAZ_TR: Record<Cihaz, string> = { telefon: 'Telefon', tablet: 'Ta
 /** Kayda girecek yol: sorgu ve # atılır; yalnız küçük harf, rakam, / ve - (sunucu da aynı kuralı uygular). Uymuyorsa null. */
 export function kayitYolu(yol: string): string | null {
   let p = (yol.split(/[?#]/)[0] ?? '').toLowerCase().replace(/\/+$/, '') || '/'
-  // Tahta onay ve veli davet bağlantılarındaki kod kayda geçmez
-  if (/^\/(t|v)\//.test(p)) p = p.slice(0, 2)
+  // Tahta onay, veli ve öğrenci davet bağlantılarındaki kod kayda geçmez
+  if (/^\/(t|v|o)\//.test(p)) p = p.slice(0, 2)
   return /^\/[a-z0-9/-]{0,79}$/.test(p) ? p : null
 }
 
