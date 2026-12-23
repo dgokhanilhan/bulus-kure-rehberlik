@@ -89,11 +89,8 @@ test('veli raporu: özet, ayrıntı ve PDF yüzdelikle', async ({ page }) => {
 })
 
 test('veli ve öğrenci: Özet kartı ve Hedefim ölçütü; telefonda taşma yok', async ({ page }) => {
-  for (const [kim, ad] of [
-    [DEMO.veli, 'veli'],
-    [DEMO.ogrenci, 'ogrenci'],
-  ] as const) {
-    await login(page, ...kim)
+  for (const ad of ['veli', 'ogrenci'] as const) {
+    await login(page, DEMO[ad][0], DEMO[ad][1])
     await expect(page.getByRole('navigation', { name: 'Ana menü' })).toBeVisible()
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/ozet')

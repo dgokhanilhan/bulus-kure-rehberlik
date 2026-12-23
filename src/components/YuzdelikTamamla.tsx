@@ -66,8 +66,8 @@ export function YuzdelikTamamla({ denemeler }: { denemeler: { id: string; name: 
   return (
     <div className="stack" data-testid="yuzdelik-tamamla">
       <p className="m" style={{ fontSize: 14, margin: 0 }}>
-        Daha önce yüklenmiş denemelerin sonuç PDF'lerini seç (birden çok seçebilirsin). Türkiye ve {KURUM.il} yüzdelik dilimi karnelerden okunur ve ilgili denemeye
-        eklenir; puan ve netler değişmez. Yeni yüklenen denemelerde bu kendiliğinden yapılır.
+        Eski denemelerin sonuç PDF'lerini seç (birden çok seçebilirsin). Türkiye ve {KURUM.il} yüzdelik dilimi karnelerden okunur ve ilgili denemeye
+        eklenir; puan ve netler değişmez. Yeni bir deneme yüklenirken bu kendiliğinden yapılır.
       </p>
       <label className="field" htmlFor="yzDosya">
         <span className="label">Sonuç PDF'leri</span>
