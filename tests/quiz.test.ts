@@ -47,7 +47,16 @@ describe('modül ve yetki', () => {
   })
   it('öğretmen yalnız kendi sınıf ve dersine quiz açar', async () => {
     const s = (await mat.rpc('quiz_secenekler')).data as { sinif: string; ders: string }[]
-    expect(s).toEqual([expect.objectContaining({ sinif: '8/A', ders: 'Matematik' })])
+    expect(s).toEqual([expect.objectContaining({ sinif: '8/A', ders: 'Matematik', benim: true })])
+    expect((await veli.rpc('quiz_secenekler')).data).toEqual([])
+    // Yönetici bütün sınıfları görür; okutulan dersi olan sınıfta yalnız okutulan dersler ve öğretmeni gelir
+    const hepsi = (await (await signInAdminAal2()).rpc('quiz_secenekler')).data as { class_id: string; course_id: string; ders: string; ogretmen: string | null; benim: boolean }[]
+    expect(hepsi.find((x) => x.class_id === A && x.course_id === MAT)).toMatchObject({ benim: false, ogretmen: expect.any(String) })
+    const okutulan = new Set([
+      ...(await svc.from('timetable').select('course_id').eq('class_id', A)).data!.map((x) => x.course_id),
+      ...(await svc.from('teaching_assignments').select('course_id').eq('class_id', A)).data!.map((x) => x.course_id),
+    ])
+    expect(new Set(hepsi.filter((x) => x.class_id === A).map((x) => x.course_id))).toEqual(okutulan)
     expect((await yeni(mat, { p_class: B })).error).not.toBeNull()
     expect((await yeni(mat, { p_course: FEN })).error).not.toBeNull()
     expect((await yeni(veli)).error).not.toBeNull()

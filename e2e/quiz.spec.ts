@@ -1,7 +1,7 @@
 // Quiz sonuçları (0131): öğretmen telefonda ve bilgisayarda girer, önizler, gönderir; veli bildirimden açar; düzeltme bildirimi.
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { DEMO, login, logout, service, shot } from './helpers'
+import { DEMO, login, loginAdmin, logout, resetAdminMfa, service, shot } from './helpers'
 
 const svc = service()
 const OKUL = '00000000-0000-4000-8000-000000000001'
@@ -34,7 +34,10 @@ test.describe.serial('Quizler', () => {
     await login(page, ...DEMO.matematik)
     await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
     await page.goto('/quizler')
-    await expect(page.getByLabel('Sınıf ve ders').locator('option')).toHaveText(['Seç', '8/A · Matematik'])
+    // Tek sınıfı ve tek dersi var: ikisi de kendiliğinden gelir, ders sorulmaz
+    await expect(page.getByRole('button', { name: '8/A', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('quiz-secilen')).toContainText('8/A · Matematik · 7 öğrenci')
+    await expect(page.getByText('Ders', { exact: true })).toHaveCount(0)
     await denetle(page, 'tel-1-liste')
     await page.getByLabel('Konu').fill(KONU)
     await page.getByRole('button', { name: 'Sonuç girmeye başla' }).click()
@@ -121,6 +124,36 @@ test.describe.serial('Quizler', () => {
     await page.goto('/quizler')
     await expect(page.getByTestId('quiz-son')).toContainText('9doğru')
     await denetle(page, 'tel-4-ogrenci')
+  })
+
+  test('aynı quiz başka sınıfa: son konu tek dokunuşla gelir; yönetici sınıfı seçince okutulan dersler çıkar', async ({ page }) => {
+    const mat = (await svc.from('quizler').select('*').eq('konu', KONU).single()).data!
+    const b = (await svc.from('classes').select('id').eq('school_id', OKUL).eq('name', '8/B').single()).data!
+    const atama = await svc.from('teaching_assignments').insert({ school_id: OKUL, class_id: b.id, course_id: mat.course_id, teacher_id: mat.teacher_id }).select('id').single()
+    expect(atama.error).toBeNull()
+    try {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await login(page, ...DEMO.matematik)
+      await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
+      await page.goto('/quizler')
+      await expect(page.getByRole('button', { name: 'Sonuç girmeye başla' })).toBeDisabled()
+      await page.getByRole('button', { name: '8/B', exact: true }).click()
+      await expect(page.getByTestId('quiz-secilen')).toContainText('8/B · Matematik')
+      await page.getByRole('group', { name: 'Son konuların' }).getByRole('button', { name: KONU }).click()
+      await expect(page.getByLabel('Konu')).toHaveValue(KONU)
+      await page.getByRole('button', { name: '15 soru' }).click()
+      await expect(page.getByLabel('Soru sayısı')).toHaveValue('15')
+      await denetle(page, 'tel-5-ikinci-sinif')
+    } finally {
+      await svc.from('teaching_assignments').delete().eq('id', atama.data!.id)
+    }
+    await logout(page)
+    await resetAdminMfa()
+    await loginAdmin(page)
+    await page.goto('/quizler')
+    await page.getByRole('button', { name: '8/A', exact: true }).click()
+    await denetle(page, 'tel-6-yonetici')
+    await expect(page.getByRole('button', { name: 'Sonuç girmeye başla' })).toBeDisabled()
   })
 
   test('öğretmen siler', async ({ page }) => {
