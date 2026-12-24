@@ -31,6 +31,7 @@ export const NTYPES: Record<string, { label: string; icon: IconName }> = {
   galeri: { label: 'Galeri', icon: 'image' },
   oda: { label: 'Öğretmenler Odası', icon: 'cup' },
   servis: { label: 'Servis', icon: 'bell' },
+  quiz: { label: 'Quiz sonucu', icon: 'task' },
   sistem: { label: 'Sistem', icon: 'warn' },
   diger: { label: 'Genel', icon: 'bell' },
 }
@@ -48,6 +49,10 @@ export function useOpenNotification() {
     if (L.report) return openReport({ id: L.report })
     let to: string | null = null
     if (L.homework) to = `/odevler?odev=${L.homework}`
+    else if (L.quiz) {
+      to = `/quizler?quiz=${L.quiz}`
+      if (L.sid && L.sid !== activeStudent?.id) switchStudent(L.sid) // birden çok çocuğu olan veli
+    }
     else if (L.event) to = `/takvim?etkinlik=${L.event}`
     else if (L.album) to = `/galeri?album=${L.album}`
     else if (L.conversation) to = `/iletisim?c=${L.conversation}`

@@ -111,6 +111,7 @@ const MODULES: [ModuleId, string, string][] = [
   ['galeri', 'Galeri', 'Okulun özel fotoğraf ve video albümleri (yalnız yetkili kullanıcılar görür)'],
   ['etut', 'Cumartesi etütleri', 'Rehber öğretmenin etüt planı, öğretmen talepleri, yoklama; veli ve öğrenci kendi etüdünü görür'],
   ['oda', 'Öğretmenler Odası', 'Öğretmenlerin ortak alanı: Öğrenci Takip, sohbet, pano ve oyunlar (bölümleri Yönetim → Öğretmenler Odası)'],
+  ['quiz', 'Quizler', 'Öğretmen quiz sonucunu yanlış / boş olarak girer ve velilere gönderir; veli ve öğrenci yalnız kendi sonucunu görür'],
   ['servis', 'Servis yoklaması', 'Servis rehberleri sabah binişi ve okul çıkışı teslimi işaretler; veliye bildirim gider, veli servisini görür'],
 ]
 const SOON: ModuleId[] = []

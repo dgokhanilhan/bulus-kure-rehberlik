@@ -75,6 +75,7 @@ export interface Notification {
     conversation?: string
     announcement?: string
     homework?: string
+    quiz?: string
     event?: string
     kind?: string
     album?: string
