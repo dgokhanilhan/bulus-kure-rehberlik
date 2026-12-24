@@ -16,6 +16,8 @@
 .qz .qz-alan{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
 .qz .qz-sec{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13.5px;font-weight:400}
 .qz .qz-cip{min-height:44px;min-width:44px;max-width:100%;padding:6px 14px;border:1px solid var(--line-strong);border-radius:12px;background:transparent;color:var(--ink);font:500 14px var(--font-sans,inherit);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.qz .dortlu{display:grid;grid-template-columns:repeat(4,1fr)}
+.qz .dortlu .qz-cip{text-align:center}
 .qz .qz-cip.sinif{min-width:64px;font-size:16px;text-align:center}
 .qz .qz-cip:hover{border-color:var(--primary)}
 .qz .qz-cip[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:600}

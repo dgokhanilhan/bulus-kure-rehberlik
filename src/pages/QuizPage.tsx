@@ -141,10 +141,10 @@ function BilgiAlanlari({ v, set, konular = [] }: { v: Bilgi; set: (v: Bilgi) => 
           <input type="date" value={v.tarih} max={todayISO()} required onChange={(e) => set({ ...v, tarih: e.target.value })} />
         </label>
       </div>
-      <div className="qz-sec" role="group" aria-label="Hazır soru sayıları">
+      <div className="qz-sec dortlu" role="group" aria-label="Hazır soru sayıları">
         {SORULAR.map((n) => (
-          <button key={n} type="button" className="qz-cip" aria-pressed={v.soru === n} onClick={() => set({ ...v, soru: n })}>
-            {n} soru
+          <button key={n} type="button" className="qz-cip" aria-label={`${n} soru`} aria-pressed={v.soru === n} onClick={() => set({ ...v, soru: n })}>
+            {n}
           </button>
         ))}
       </div>
