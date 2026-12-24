@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adimla, dogruSay, gelisim, kayitOf, quizMesaji, rakam, satirDurum, sinifOrtalamasi, type AileQuiz, type QuizOgr, type Satir } from './quiz'
+import { adimla, dogruSay, gelisim, kayitOf, quizMesaji, rakam, satirDurum, sinifDersleri, sinifOrtalamasi, siniflar, sonKonular, type AileQuiz, type QuizOgr, type QuizOzet, type QuizSecenek, type Satir } from './quiz'
 import { MODULE_DEFAULTS, navItems } from './roles'
 
 const bos: Satir = { y: '', b: '', g: false, n: '' }
@@ -58,5 +58,29 @@ describe('menü', () => {
       expect(l.indexOf('quizler')).toBe(l.indexOf('odevler') + 1)
     }
     expect(navItems('veli', ac).map((n) => n.id).slice(0, 4)).toEqual(['panel', 'ozet', 'okul', 'odevler'])
+  })
+})
+
+describe('yeni quiz: yalnız sınıf seçilir', () => {
+  const s = (sinif: string, ders: string, benim: boolean, saat = 0): QuizSecenek => ({ class_id: sinif, sinif, course_id: ders, ders, ogretmen: null, benim, saat, ogrenci: 20 })
+  const ders = (l: QuizSecenek[]) => l.map((x) => x.ders)
+  const l = [s('9/A', 'Geometri', true, 2), s('9/A', 'TYT Matematik', true, 4), s('9/A', 'Tarih', false), s('9/B', 'Mentörlük', true, 1), s('9/B', 'Biyoloji', true, 2), s('8/A', 'Türkçe', false), s('8/A', 'Fen Bilimleri', false), s('10/A', 'Rehberlik ve Yönlendirme', true, 1)]
+  it('sınıflar tekrarsız ve sırası korunur', () => expect(siniflar(l).map((x) => x.sinif)).toEqual(['9/A', '9/B', '8/A', '10/A']))
+  it('öğretmene yalnız kendi dersi; saati çok olan ya da son kullandığı önde', () => {
+    expect(ders(sinifDersleri(l, '9/A', false))).toEqual(['TYT Matematik', 'Geometri'])
+    expect(ders(sinifDersleri(l, '9/A', false, 'Geometri'))).toEqual(['Geometri', 'TYT Matematik'])
+  })
+  it('mentörlük ve rehberlik saati, başka dersi varsa sorulmaz', () => {
+    expect(ders(sinifDersleri(l, '9/B', false))).toEqual(['Biyoloji'])
+    expect(ders(sinifDersleri(l, '10/A', false))).toEqual(['Rehberlik ve Yönlendirme'])
+  })
+  it('sınıf öğretmeni kendi dersi yoksa sınıfın derslerini, yönetici hepsini görür', () => {
+    expect(ders(sinifDersleri(l, '8/A', false))).toEqual(['Türkçe', 'Fen Bilimleri'])
+    expect(ders(sinifDersleri(l, '9/A', true))).toEqual(['TYT Matematik', 'Geometri', 'Tarih'])
+  })
+  it('son konular: aynı ders, bu sınıfta yapılmamış, aynı seviye önde, tekrarsız', () => {
+    const z = (sinif: string, konu: string, benim = true, d = 'Fen'): QuizOzet => ({ id: sinif + konu, class_id: sinif, sinif, ders: d, konu, soru: 12, tarih: '2026-12-01', gonderildi: null, ogretmen: null, benim, girilen: 0, toplam: 0 })
+    const g = [z('7/A', 'Kuvvet'), z('8/B', 'Periyodik'), z('8/B', 'Basınç'), z('8/C', 'Periyodik'), z('8/A', 'Basınç'), z('8/B', 'Paragraf', true, 'Türkçe'), z('8/B', 'Başkası', false)]
+    expect(sonKonular(g, 'Fen', '8/A')).toEqual([{ konu: 'Periyodik', soru: 12 }, { konu: 'Kuvvet', soru: 12 }])
   })
 })

@@ -1,7 +1,7 @@
 // Quiz sonuçları (0131): veri erişimi. Bütün okuma ve yazma RPC ile (yetki veritabanında).
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
-import type { AileQuiz, QuizDetay, QuizOzet, SonucKaydi } from './quiz'
+import type { AileQuiz, QuizDetay, QuizOzet, QuizSecenek, SonucKaydi } from './quiz'
 
 async function cagir<T>(ad: string, p?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(ad, p)
@@ -9,12 +9,6 @@ async function cagir<T>(ad: string, p?: Record<string, unknown>): Promise<T> {
   return data as T
 }
 
-export interface QuizSecenek {
-  class_id: string
-  sinif: string
-  course_id: string
-  ders: string
-}
 export const useQuizSecenekler = () => useQuery({ queryKey: ['quiz', 'secenek'], queryFn: () => cagir<QuizSecenek[]>('quiz_secenekler') })
 export const useQuizListe = () => useQuery({ queryKey: ['quiz', 'liste'], queryFn: () => cagir<QuizOzet[]>('quiz_liste') })
 /** gcTime 0: giriş ekranı her açılışta sunucudaki son hâlden başlar. */

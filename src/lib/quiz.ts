@@ -127,3 +127,46 @@ export function gelisim(liste: AileQuiz[], ders: string, son = 5): GelisimAdimi[
     })
     .slice(-son)
 }
+
+/** Quiz açılabilecek sınıf + ders (0132): yalnız sınıfta okutulan dersler. */
+export interface QuizSecenek {
+  class_id: string
+  sinif: string
+  course_id: string
+  ders: string
+  /** Dersi okutan öğretmen(ler) */
+  ogretmen: string | null
+  /** Giriş yapan öğretmenin kendi dersi */
+  benim: boolean
+  /** Giriş yapan öğretmenin bu dersteki haftalık saati */
+  saat: number
+  ogrenci: number
+}
+export const siniflar = (l: QuizSecenek[]) => [...new Map(l.map((x) => [x.class_id, x])).values()]
+
+const QUIZSIZ = /^(mentörlük|rehberlik|seçmeli)/
+/**
+ * Seçilen sınıfta öğretmene sunulacak dersler; ilki kendiliğinden seçilir.
+ * Kendi dersi varsa yalnız onlar (yönetici hepsini görür, kendi dersi önde). Mentörlük, rehberlik ve kulüp saati,
+ * öğretmenin o sınıfta başka dersi varsa sorulmaz. Sıra: en son quiz açtığı ders, sonra haftalık saati çok olan.
+ */
+export function sinifDersleri(l: QuizSecenek[], sinif: string, hepsi: boolean, sonDers?: string): QuizSecenek[] {
+  const s = l.filter((x) => x.class_id === sinif)
+  const benim = s.filter((x) => x.benim)
+  const asil = benim.filter((x) => !QUIZSIZ.test(x.ders.toLocaleLowerCase('tr')))
+  const kendi = (asil.length ? asil : benim).sort((a, b) => Number(b.ders === sonDers) - Number(a.ders === sonDers) || b.saat - a.saat)
+  if (hepsi) return [...kendi, ...s.filter((x) => !kendi.includes(x))]
+  return kendi.length ? kendi : s
+}
+
+/** Öğretmenin bu dersten son quizleri: aynı quizi başka sınıfa açarken konu ve soru sayısı tek dokunuşla gelir. Aynı seviyeden olanlar önde. */
+export function sonKonular(l: QuizOzet[], ders: string, sinif: string, adet = 3): { konu: string; soru: number }[] {
+  const seviye = (x: string) => x.split('/')[0]
+  const burada = new Set(l.filter((x) => x.sinif === sinif && x.ders === ders).map((x) => x.konu))
+  const uygun = l.filter((x) => x.benim && x.ders === ders && !burada.has(x.konu))
+  const sirali = [...uygun.filter((x) => seviye(x.sinif) === seviye(sinif)), ...uygun.filter((x) => seviye(x.sinif) !== seviye(sinif))]
+  return sirali
+    .filter((x, i) => sirali.findIndex((y) => y.konu === x.konu) === i)
+    .slice(0, adet)
+    .map((x) => ({ konu: x.konu, soru: x.soru }))
+}

@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast'
 import { useStudents } from '@/lib/data'
 import { localDate, localHM, todayISO, trD } from '@/lib/format'
 import {
-  adimla, dogruSay, gelisim, kayitOf, ondalik, quizMesaji, rakam, satirDurum, satirOf, sinifOrtalamasi,
+  adimla, dogruSay, gelisim, kayitOf, ondalik, quizMesaji, rakam, satirDurum, satirOf, sinifDersleri, siniflar, sinifOrtalamasi, sonKonular,
   type AileQuiz, type QuizDetay, type QuizOzet, type Satir, type SonucKaydi,
 } from '@/lib/quiz'
 import { quizGonder, quizKaydet, quizSil, quizSonucKaydet, useQuizAile, useQuizDetay, useQuizListe, useQuizSecenekler, useQuizYenile } from '@/lib/quizData'
@@ -42,20 +42,24 @@ function Liste({ ac }: { ac: (id: string) => void }) {
   const q = useQuizListe()
   const [sinif, setSinif] = useState('')
   const hepsi = q.data ?? []
-  const siniflar = [...new Set(hepsi.map((x) => x.sinif))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }))
+  const sinifAdlari = [...new Set(hepsi.map((x) => x.sinif))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }))
   const liste = hepsi.filter((x) => !sinif || x.sinif === sinif)
+  const gruplar = [
+    ['Yarım kalanlar', liste.filter((x) => !x.gonderildi)],
+    ['Velilere gidenler', liste.filter((x) => x.gonderildi)],
+  ] as const
   return (
     <div className="qz">
       <SayfaBasligi baslik="Quizler" alt="Quiz sonucunu gir, velilere tek dokunuşla gönder. Her veli yalnız kendi çocuğunun sonucunu görür." />
       <div className="qz-iki">
-        <YeniQuiz ac={ac} />
+        <YeniQuiz ac={ac} gecmis={hepsi} />
         <section className="stack" aria-label="Son quizler">
           <div className="kv">
             <h2 className="label">Son quizler</h2>
-            {siniflar.length > 1 && (
+            {sinifAdlari.length > 1 && (
               <select className="qz-suz" aria-label="Sınıfa göre süz" value={sinif} onChange={(e) => setSinif(e.target.value)}>
                 <option value="">Bütün sınıflar</option>
-                {siniflar.map((s) => (
+                {sinifAdlari.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
@@ -66,7 +70,19 @@ function Liste({ ac }: { ac: (id: string) => void }) {
           ) : q.error ? (
             <p role="alert" className="err">Quizler yüklenemedi. Tekrar dene.</p>
           ) : liste.length ? (
-            liste.map((x) => <OzetKarti key={x.id} x={x} ac={ac} ogretmenli={role === 'admin' || role === 'rehber'} />)
+            gruplar.map(
+              ([ad, g]) =>
+                g.length > 0 && (
+                  <div key={ad} className="stack" role="group" aria-label={ad}>
+                    <h3 className="qz-grup">
+                      {ad} <span className="m">{g.length}</span>
+                    </h3>
+                    {g.map((x) => (
+                      <OzetKarti key={x.id} x={x} ac={ac} ogretmenli={role === 'admin' || role === 'rehber'} />
+                    ))}
+                  </div>
+                ),
+            )
           ) : (
             <BosDurum ikon="task">Henüz quiz yok. İlk quizini açtığında burada görünür.</BosDurum>
           )}
@@ -97,13 +113,24 @@ interface Bilgi {
   soru: string
   tarih: string
 }
-function BilgiAlanlari({ v, set }: { v: Bilgi; set: (v: Bilgi) => void }) {
+const SORULAR = ['5', '10', '15', '20']
+function BilgiAlanlari({ v, set, konular = [] }: { v: Bilgi; set: (v: Bilgi) => void; konular?: { konu: string; soru: number }[] }) {
   return (
     <>
       <label className="field">
         Konu
         <input value={v.konu} maxLength={120} required placeholder="Ör. Kesirlerde işlemler" onChange={(e) => set({ ...v, konu: e.target.value })} />
       </label>
+      {konular.length > 0 && !v.konu && (
+        <div className="qz-sec" role="group" aria-label="Son konuların">
+          <span className="m">Son konuların:</span>
+          {konular.map((k) => (
+            <button key={k.konu} type="button" className="qz-cip" onClick={() => set({ ...v, konu: k.konu, soru: String(k.soru) })}>
+              {k.konu}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="qz-g2">
         <label className="field">
           Soru sayısı
@@ -114,19 +141,35 @@ function BilgiAlanlari({ v, set }: { v: Bilgi; set: (v: Bilgi) => void }) {
           <input type="date" value={v.tarih} max={todayISO()} required onChange={(e) => set({ ...v, tarih: e.target.value })} />
         </label>
       </div>
+      <div className="qz-sec dortlu" role="group" aria-label="Hazır soru sayıları">
+        {SORULAR.map((n) => (
+          <button key={n} type="button" className="qz-cip" aria-label={`${n} soru`} aria-pressed={v.soru === n} onClick={() => set({ ...v, soru: n })}>
+            {n}
+          </button>
+        ))}
+      </div>
     </>
   )
 }
 
-function YeniQuiz({ ac }: { ac: (id: string) => void }) {
+function YeniQuiz({ ac, gecmis }: { ac: (id: string) => void; gecmis: QuizOzet[] }) {
+  const { role } = useAuth()
   const sec = useQuizSecenekler()
   const toast = useToast()
   const yenile = useQuizYenile()
-  const [secim, setSecim] = useState('')
+  const [sinif, setSinif] = useState('')
+  const [ders, setDers] = useState('')
   const [v, setV] = useState<Bilgi>({ konu: '', soru: '10', tarih: todayISO() })
   const [mesgul, setMesgul] = useState(false)
   const l = sec.data ?? []
-  const o = l.find((x) => `${x.class_id}|${x.course_id}` === secim) ?? (l.length === 1 ? l[0] : undefined)
+  const yonetici = role === 'admin'
+  const sl = siniflar(l)
+  const secili = sinif || (sl.length === 1 ? sl[0]!.class_id : '')
+  const sinifAdi = sl.find((x) => x.class_id === secili)?.sinif ?? ''
+  const dersler = sinifDersleri(l, secili, yonetici, gecmis.find((x) => x.benim && x.class_id === secili)?.ders)
+  // Kendi dersi kendiliğinden gelir; kendi dersi olmayan sınıfta (yönetici, sınıf öğretmeni) ders seçilir
+  const o = dersler.find((x) => x.course_id === ders) ?? (dersler[0]?.benim || dersler.length === 1 ? dersler[0] : undefined)
+  const kutulu = dersler.length > 4
   async function basla(e: React.FormEvent) {
     e.preventDefault()
     if (!o || mesgul) return
@@ -145,23 +188,65 @@ function YeniQuiz({ ac }: { ac: (id: string) => void }) {
       {sec.isLoading ? (
         <Yukleniyor />
       ) : sec.error ? (
-        <p role="alert" className="err">Sınıf ve ders listesi yüklenemedi. Tekrar dene.</p>
+        <p role="alert" className="err">Sınıf listesi yüklenemedi. Tekrar dene.</p>
       ) : !l.length ? (
         <p className="m">Adına tanımlı sınıf ve ders bulunmuyor. Ders ataman yapılınca buradan quiz açabilirsin.</p>
       ) : (
         <form className="stack" onSubmit={basla}>
-          <label className="field">
-            Sınıf ve ders
-            <select value={o ? `${o.class_id}|${o.course_id}` : ''} required onChange={(e) => setSecim(e.target.value)}>
-              <option value="" disabled>Seç</option>
-              {l.map((x) => (
-                <option key={`${x.class_id}|${x.course_id}`} value={`${x.class_id}|${x.course_id}`}>
-                  {x.sinif} · {x.ders}
-                </option>
+          <div className="qz-alan" role="group" aria-labelledby="qz-sinif">
+            <span id="qz-sinif">Sınıf</span>
+            <div className="qz-sec">
+              {sl.map((x) => (
+                <button
+                  key={x.class_id}
+                  type="button"
+                  className="qz-cip sinif"
+                  aria-pressed={x.class_id === secili}
+                  onClick={() => {
+                    setSinif(x.class_id)
+                    setDers('')
+                  }}
+                >
+                  {x.sinif}
+                </button>
               ))}
-            </select>
-          </label>
-          <BilgiAlanlari v={v} set={setV} />
+            </div>
+          </div>
+          {dersler.length > 1 &&
+            (kutulu ? (
+              <label className="field">
+                Ders
+                <select value={o?.course_id ?? ''} required onChange={(e) => setDers(e.target.value)}>
+                  <option value="" disabled>Dersi seç</option>
+                  {dersler.map((x) => (
+                    <option key={x.course_id} value={x.course_id}>
+                      {x.ders}
+                      {x.ogretmen ? ` · ${x.ogretmen}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <div className="qz-alan" role="group" aria-labelledby="qz-ders">
+                <span id="qz-ders">Ders</span>
+                <div className="qz-sec">
+                  {dersler.map((x) => (
+                    <button key={x.course_id} type="button" className="qz-cip" aria-pressed={x === o} onClick={() => setDers(x.course_id)}>
+                      {x.ders}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          {o && (
+            <p className="qz-secilen" data-testid="quiz-secilen">
+              <b>
+                {o.sinif} · {o.ders}
+              </b>
+              <span className="m"> · {o.ogrenci} öğrenci</span>
+            </p>
+          )}
+          <BilgiAlanlari v={v} set={setV} konular={o ? sonKonular(gecmis, o.ders, sinifAdi) : []} />
           <Dugme type="submit" tur="birincil" className="qz-buyuk" disabled={!o || v.konu.trim().length < 2 || !Number(v.soru) || !v.tarih || mesgul}>
             {mesgul ? 'Açılıyor…' : 'Sonuç girmeye başla'}
           </Dugme>
