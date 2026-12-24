@@ -1,0 +1,136 @@
+// Quiz sonuçları (0131): öğretmen telefonda ve bilgisayarda girer, önizler, gönderir; veli bildirimden açar; düzeltme bildirimi.
+import { test, expect, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { DEMO, login, logout, service, shot } from './helpers'
+
+const svc = service()
+const OKUL = '00000000-0000-4000-8000-000000000001'
+const KONU = `E2E Kesirler ${Date.now() % 100000}`
+
+async function denetle(page: Page, ad: string) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForTimeout(300)
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${ad}: ${v.id} ${v.nodes[0]?.target}`)).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${ad}: yatay taşma`).toBeLessThanOrEqual(0)
+  await shot(page, `quiz-${ad}`)
+}
+const temizle = async () => {
+  await svc.from('quizler').delete().like('konu', 'E2E %')
+  await svc.from('notifications').delete().like('text', '%E2E Kesirler%')
+  await svc.from('school_settings').delete().eq('school_id', OKUL).eq('key', 'modul.quiz')
+}
+const satir = (page: Page, ad: string) => page.getByTestId('quiz-satir').filter({ hasText: ad })
+
+test.describe.serial('Quizler', () => {
+  test.beforeAll(async () => {
+    await temizle()
+    await svc.from('school_settings').upsert({ school_id: OKUL, key: 'modul.quiz', value: true }, { onConflict: 'school_id,key' })
+  })
+  test.afterAll(temizle)
+
+  test('öğretmen telefonda quiz açar, girer; taslak kendiliğinden kaydedilir', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await login(page, ...DEMO.matematik)
+    await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
+    await page.goto('/quizler')
+    await expect(page.getByLabel('Sınıf ve ders').locator('option')).toHaveText(['Seç', '8/A · Matematik'])
+    await denetle(page, 'tel-1-liste')
+    await page.getByLabel('Konu').fill(KONU)
+    await page.getByRole('button', { name: 'Sonuç girmeye başla' }).click()
+    const elif = satir(page, 'Elif Yıldız')
+    await elif.getByRole('button', { name: 'Elif Yıldız: Yanlış artır' }).click()
+    await elif.getByRole('button', { name: 'Elif Yıldız: Boş artır' }).click()
+    await expect(elif.getByText('8 doğru')).toBeVisible()
+    const boyut = await elif.getByRole('button', { name: 'Elif Yıldız: Yanlış artır' }).boundingBox()
+    expect(Math.min(boyut!.width, boyut!.height)).toBeGreaterThanOrEqual(44)
+    await satir(page, 'Ayşe Çelik').getByRole('button', { name: 'Ayşe Çelik: girmedi' }).click()
+    await page.getByTestId('quiz-satir').getByRole('button', { name: /hepsi doğru/ }).first().click()
+    await expect(page.getByText('✓ Taslak kaydedildi')).toBeVisible()
+    await expect(page.getByText('3 / 7')).toBeVisible()
+    await denetle(page, 'tel-2-giris')
+    await page.reload()
+    await expect(satir(page, 'Elif Yıldız').getByText('8 doğru')).toBeVisible()
+    // Beklemeden geri dönülse de son değişiklik kaybolmaz
+    await satir(page, 'Elif Yıldız').getByRole('button', { name: 'Elif Yıldız: Yanlış artır' }).click()
+    await page.getByRole('button', { name: '← Quizler' }).click()
+    const kart = page.getByTestId('quiz-kart').filter({ hasText: KONU })
+    await expect(kart).toContainText('Taslak')
+    await expect(kart).toContainText('4 öğrenci girilmedi')
+    await kart.click()
+    await expect(satir(page, 'Elif Yıldız').getByText('7 doğru')).toBeVisible()
+  })
+
+  test('bilgisayarda klavyeyle girer, hatalı toplam uyarılır, önizleyip gönderir, düzeltir', async ({ page }) => {
+    await login(page, ...DEMO.matematik)
+    await page.getByRole('link', { name: 'Quizler' }).click()
+    await page.getByTestId('quiz-kart').filter({ hasText: KONU }).click()
+    const y = page.getByLabel('Elif Yıldız: Yanlış', { exact: true })
+    await y.fill('9')
+    await page.getByLabel('Elif Yıldız: Boş', { exact: true }).fill('5')
+    await expect(page.getByText('Yanlış ve boş toplamı 10 soruyu geçemez.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Önizle ve gönder' })).toBeDisabled()
+    await y.fill('2')
+    await page.getByLabel('Elif Yıldız: Boş', { exact: true }).fill('0')
+    await y.focus()
+    await page.keyboard.press('Enter')
+    await expect(y).not.toBeFocused()
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.alan)).toBe('y')
+    await expect(page.getByText('✓ Taslak kaydedildi')).toBeVisible()
+    await denetle(page, 'pc-giris')
+    await page.getByRole('button', { name: 'Önizle ve gönder' }).click()
+    await expect(page.getByRole('heading', { name: 'Göndermeden önce bak' })).toBeVisible()
+    await expect(page.getByText('Girilmedi (velisine bildirim gitmez)')).toBeVisible()
+    await page.getByLabel('Sınıfa ortak not (isteğe bağlı)').fill('Payda eşitlemeyi tekrar edeceğiz.')
+    await denetle(page, 'pc-onizleme')
+    expect((await svc.from('notifications').select('id').like('text', `%${KONU}%`)).data).toHaveLength(0)
+    await page.getByRole('button', { name: /veliye gönder$/ }).click()
+    await expect(page.getByText(/✓ Velilere gitti/)).toBeVisible()
+    await expect(page.getByText('Sınıf ortalaması (yalnız öğretmenler görür)')).toBeVisible()
+    await expect(page.getByText('9 / 10')).toBeVisible()
+    await denetle(page, 'pc-gonderildi')
+    await page.getByRole('button', { name: 'Sonucu düzelt' }).click()
+    await page.getByLabel('Elif Yıldız: Yanlış', { exact: true }).fill('1')
+    await page.getByRole('button', { name: 'Düzeltmeyi kaydet (1)' }).click()
+    await expect(page.getByTestId('quiz-sonuc').filter({ hasText: 'Elif Yıldız' })).toContainText('9D 1Y 0B')
+  })
+
+  test('veli bildirimden açar, yalnız kendi çocuğunu görür; öğrenci de görür', async ({ page }) => {
+    // Kendi gelişimi için aynı dersten önceki bir quiz
+    const q = (await svc.from('quizler').select('*').eq('konu', KONU).single()).data!
+    const eski = (await svc.from('quizler').insert({ school_id: q.school_id, class_id: q.class_id, course_id: q.course_id, teacher_id: q.teacher_id, konu: 'E2E Doğal sayılar', soru: 10, tarih: '2026-09-10', gonderildi: q.gonderildi }).select('id').single()).data!
+    const elifId = (await svc.from('students').select('id').eq('full_name', 'Elif Yıldız').eq('school_id', OKUL).single()).data!.id
+    await svc.from('quiz_sonuclari').insert({ quiz_id: eski.id, student_id: elifId, yanlis: 4, bos: 0 })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await login(page, ...DEMO.veli)
+    await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
+    await page.goto('/bildirimler')
+    await page.getByRole('button', { name: /^Quiz sonucu · 2 bildirim/ }).click()
+    await page.getByTestId('notification').filter({ hasText: 'quizinin sonucu güncellendi' }).click()
+    await expect(page).toHaveURL(/\/quizler\?quiz=/)
+    const son = page.getByTestId('quiz-son')
+    await expect(son).toContainText('9doğru')
+    await expect(son).toContainText('Öğretmenin notu: Payda eşitlemeyi tekrar edeceğiz.')
+    await expect(page.getByTestId('quiz-gelisim')).toContainText('↑ 9 / 10')
+    await expect(page.getByTestId('quiz-onceki')).toContainText('6D 4Y 0B')
+    await expect(page.locator('.qz')).not.toContainText(/ortalama|Ayşe/)
+    await denetle(page, 'tel-3-veli')
+    await logout(page)
+    await login(page, ...DEMO.ogrenci)
+    await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
+    await page.goto('/quizler')
+    await expect(page.getByTestId('quiz-son')).toContainText('9doğru')
+    await denetle(page, 'tel-4-ogrenci')
+  })
+
+  test('öğretmen siler', async ({ page }) => {
+    await login(page, ...DEMO.matematik)
+    await page.getByRole('link', { name: 'Quizler' }).click()
+    await page.getByTestId('quiz-kart').filter({ hasText: KONU }).click()
+    await page.getByRole('button', { name: 'Sil', exact: true }).click()
+    const dlg = page.getByRole('dialog', { name: 'Quizi sil' })
+    await dlg.getByRole('textbox').fill(KONU)
+    await dlg.getByRole('button', { name: /sil/i }).last().click()
+    await expect(page.getByTestId('quiz-kart').filter({ hasText: KONU })).toHaveCount(0)
+  })
+})
