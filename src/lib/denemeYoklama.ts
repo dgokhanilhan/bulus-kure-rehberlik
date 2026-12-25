@@ -39,6 +39,14 @@ export const denemeHucresiMi = (h: { tur: string; konu?: string | null; aciklama
   (h.tur === 'etut' && (h.aciklama ?? '').startsWith(DN_YOKLAMA)) || (h.tur === 'mesgul' && (h.konu ?? '').startsWith(DN_GOZETMEN))
 export const denemeYoklamaMi = (h: { tur: string; aciklama?: string | null }) => h.tur === 'etut' && (h.aciklama ?? '').startsWith(DN_YOKLAMA)
 
+/** Meşgul hücresinin görünen metni; deneme gözetmenliğinde girilecek sınıf da yazılır ("GÖZETMEN · Sözel (09:30–10:45) · 8/A") */
+export function mesgulMetni(h: { konu?: string | null; aciklama?: string | null }): string {
+  const metin = h.aciklama?.trim() || 'Meşgul'
+  const onEk = `${DN_GOZETMEN} · `
+  const sinif = h.konu?.startsWith(onEk) ? h.konu.slice(onEk.length).trim() : ''
+  return sinif ? `${metin} · ${sinif}` : metin
+}
+
 export const oturumBitis = (o: Pick<DenemeOturum, 'bas' | 'sure'>) => addMin(o.bas, o.sure)
 export const oturumSaati = (o: Pick<DenemeOturum, 'bas' | 'sure'>) => `${o.bas}–${oturumBitis(o)}`
 /** Denemenin bütün saati: ilk oturumun başı – son oturumun sonu */

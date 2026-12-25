@@ -57,6 +57,7 @@ describe('etüt günü raporu', () => {
         h({ ders: 3, teacher_id: 't2', teacher_name: 'Can Öğretmen', tur: 'mesgul', aciklama: 'İZİNLİ' }),
         h({ ders: 4, teacher_id: 't2', teacher_name: 'Can Öğretmen', tur: 'mesgul', aciklama: 'İZİNLİ' }),
         h({ ders: 5, konu: 'DERSHANE' }),
+        h({ ders: 5, teacher_id: 't2', teacher_name: 'Can Öğretmen', tur: 'mesgul', konu: 'Deneme gözetmeni · 8/A', aciklama: 'GÖZETMEN · Sayısal (11:30–12:50)' }),
       ],
     })
     expect(r.ozet).toMatchObject({ etut: 3, ogretmen: 2, ogrenci: 3, yazilan: 5, geldi: 2, gelmedi: 2, yoklamaYok: 1, gelenOgrenci: 1, hicGelmeyen: 1, yazilmayan: 1, bekleyenTalep: 1 })
@@ -72,6 +73,7 @@ describe('etüt günü raporu', () => {
     ])
     expect(r.mesgul).toEqual([
       { ogretmen: 'Ayşe Öğretmen', dersler: [5], not: 'DERSHANE' },
+      { ogretmen: 'Can Öğretmen', dersler: [5], not: 'GÖZETMEN · Sayısal (11:30–12:50) · 8/A' },
       { ogretmen: 'Can Öğretmen', dersler: [3, 4], not: 'İZİNLİ' },
     ])
     expect(r.etutler.map((e) => [e.ders, e.saat, e.ogretmen])).toEqual([

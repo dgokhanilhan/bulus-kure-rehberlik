@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Hucre } from './etut'
-import { denemeAraligi, denemeHucresiMi, denemeUygula, dnSablon, gozetmenDoluluk, hucreImza, oturumDersleri, type EtutDeneme, hucreSaati, dersEtiketi } from './denemeYoklama'
+import { denemeAraligi, mesgulMetni, denemeHucresiMi, denemeUygula, dnSablon, gozetmenDoluluk, hucreImza, oturumDersleri, type EtutDeneme, hucreSaati, dersEtiketi } from './denemeYoklama'
 import { etutTuru } from './etutRapor'
 import { ES_OTOMATIK, ES_VARSAYILAN, etutSinifiPlani } from './etutSinifi'
 
@@ -130,6 +130,18 @@ describe('Cumartesi programında deneme', () => {
     // Programın saatleriyle örtüşmeyen oturum uyarı verir
     const gec = uygula([], [{ ...lgs([{ c8a: 'oz' }, {}]), oturumlar: [{ ad: 'Akşam', bas: '17:00', sure: 60, gozetmen: { c8a: 'oz' } }] }])
     expect(gec.uyarilar[0]).toContain('ders saatleriyle örtüşmüyor')
+  })
+
+  it('gözetmenin sınıfı görünen metinde yazar; diğer meşgul hücreleri olduğu gibi kalır', () => {
+    const r = uygula([], [lgs([{ c8a: 'oz' }, { c8a: 'oz' }], '09:30')])
+    expect(r.hucreler.filter((x) => x.tur === 'mesgul').map((x) => `${x.ders}|${mesgulMetni(x)}`)).toEqual([
+      '2|GÖZETMEN · Sözel (09:30–10:45) · 8/A',
+      '3|GÖZETMEN · Sözel (09:30–10:45) · 8/A',
+      '4|GÖZETMEN · Sayısal (11:15–12:35) · 8/A',
+      '5|GÖZETMEN · Sayısal (11:15–12:35) · 8/A',
+    ])
+    expect(mesgulMetni({ konu: null, aciklama: 'İZİNLİ' })).toBe('İZİNLİ')
+    expect(mesgulMetni({ konu: null, aciklama: ' ' })).toBe('Meşgul')
   })
 
   it('saat aralığı açıklamadan okunur; doluluk ve imza', () => {
