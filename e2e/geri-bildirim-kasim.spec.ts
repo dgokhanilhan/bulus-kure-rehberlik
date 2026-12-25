@@ -55,6 +55,7 @@ test('avatar: profil menüsünden seçilir, üst bilgide görünür', async ({ p
   await page.getByRole('radio', { name: 'Tilki' }).click()
   await expect(page.getByRole('radio', { name: 'Tilki' })).toHaveAttribute('aria-checked', 'true')
   await expect.poll(async () => (await svc.from('profiles').select('avatar').eq('email', DEMO.rehber[0]).single()).data?.avatar).toBe('tilki')
+  await page.emulateMedia({ reducedMotion: 'reduce' }) // giriş animasyonu ortasında renkler yarı saydam ölçülmesin
   const axe = await new AxeBuilder({ page }).include('#avatar-panel').withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(axe.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')).toEqual([])
   await shot(page, 'avatar-secici', false)
@@ -85,6 +86,7 @@ test('pano: haftalık lig kürsüsü (1. ortada)', async ({ page }) => {
   const h = await kursu.locator('.pn-kursu-blok').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
   expect(h[1]).toBeGreaterThan(h[0]!)
   expect(h[0]).toBeGreaterThan(h[2]!)
+  await page.emulateMedia({ reducedMotion: 'reduce' }) // giriş animasyonu ortasında renkler yarı saydam ölçülmesin
   const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(axe.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')).toEqual([])
   await kursu.scrollIntoViewIfNeeded()
@@ -134,6 +136,7 @@ test('sudoku: kalem notu, geri al, kalan rakam sayısı', async ({ page }) => {
   await expect(tahta.getByRole('gridcell', { name: new RegExp(`^${esc(bosAd.replace(/boş$/, String(dogru[no])))} \\(alınan ipucu\\)`) })).toBeVisible()
   await expect(page.getByRole('button', { name: /İpucu al, 2 hakkın var/ })).toBeVisible()
   await expect(page.getByText(/Bitişte \+30 sn eklenecek · 2 hakkın kaldı/)).toBeVisible()
+  await page.emulateMedia({ reducedMotion: 'reduce' }) // giriş animasyonu ortasında renkler yarı saydam ölçülmesin
   const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(axe.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')).toEqual([])
   await shot(page, 'sudoku-pro')

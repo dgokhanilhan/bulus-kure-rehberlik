@@ -9,6 +9,7 @@ import { ToastProvider } from '@/components/Toast'
 import { ReportProvider } from '@/components/Report'
 import App from './App'
 import { TemaUygulayici } from '@/components/Tema'
+import { Kar } from '@/components/Kar'
 import { initSentry } from '@/lib/sentry'
 import { MOBIL } from '@/lib/platform'
 import { adrestenBildirimiAl } from '@/lib/webBildirim'
@@ -71,6 +72,7 @@ createRoot(document.getElementById('root')!).render(
         <ToastProvider>
           <AuthProvider>
             <TemaUygulayici />
+            <Kar />
             <ReportProvider>
               <App />
             </ReportProvider>

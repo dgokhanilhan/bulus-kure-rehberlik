@@ -73,7 +73,8 @@ test('etüt talebi, rehber planı, yayın ve veli görünümü', async ({ page }
   await login(page, ...DEMO.veli)
   await menuSayfa(page, 'Etüt')
   await expect(page.getByRole('region', { name: /etütleri$/ }).first()).toBeVisible()
-  await expect(page.getByText(/E2E Kesirler tekrar/)).toBeVisible()
+  // Etüt günü (Cumartesi) aynı etüt hem "Sıradaki" kartında hem listede yazar
+  await expect(page.getByText(/E2E Kesirler tekrar/).first()).toBeVisible()
   await shot(page, 'etut-veli')
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
