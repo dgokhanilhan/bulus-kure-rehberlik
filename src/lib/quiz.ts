@@ -111,6 +111,16 @@ export function sinifOrtalamasi(d: Pick<QuizDetay, 'soru' | 'ogrenciler'>): { or
   if (!l.length) return null
   return { ort: l.reduce((t, o) => t + d.soru - o.yanlis! - o.bos!, 0) / l.length, n: l.length }
 }
+/** Doğru sayısı dağılımı (beş eşit aralık); yalnız öğretmen ekranında. Çok kısa quizde boş döner. */
+export function dagilim(d: Pick<QuizDetay, 'soru' | 'ogrenciler'>): { ad: string; n: number }[] {
+  if (d.soru < 5) return []
+  const dogrular = d.ogrenciler.filter((o) => o.girildi && !o.girmedi).map((o) => d.soru - o.yanlis! - o.bos!)
+  return Array.from({ length: 5 }, (_, i) => {
+    const alt = i ? Math.floor((i * d.soru) / 5) + 1 : 0
+    const ust = Math.floor(((i + 1) * d.soru) / 5)
+    return { ad: alt === ust ? String(alt) : `${alt}–${ust}`, n: dogrular.filter((x) => x >= alt && x <= ust).length }
+  })
+}
 export const ondalik = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 1 })
 
 export interface GelisimAdimi {
@@ -132,6 +142,18 @@ export function gelisim(liste: AileQuiz[], ders: string, son = 5): GelisimAdimi[
       return { id: q.id, tarih: q.tarih, dogru: q.dogru!, soru: q.soru, yuzde: (q.dogru! / q.soru) * 100, yon: fark === null ? null : fark > 0 ? 'yukselis' : fark < 0 ? 'dusus' : 'ayni' }
     })
     .slice(-son)
+}
+
+/** Aynı dersin bir önceki quizine göre değişim, tek cümle; karşılaştırılacak quiz yoksa null. Soru sayıları farklıysa sayı yazılmaz. */
+export function oncekineGore(liste: AileQuiz[], q: AileQuiz): string | null {
+  const l = gelisim(liste, q.ders, liste.length)
+  const i = l.findIndex((x) => x.id === q.id)
+  const [g, once] = [l[i], l[i - 1]]
+  if (!g || !once) return null
+  if (g.yon === 'ayni') return `Önceki ${q.ders} quiziyle aynı`
+  const ok = g.yon === 'yukselis' ? '↑' : '↓'
+  if (g.soru !== once.soru) return `Önceki ${q.ders} quizine göre ${g.yon === 'yukselis' ? 'yükseldi' : 'düştü'} ${ok}`
+  return `Önceki ${q.ders} quizine göre ${Math.abs(g.dogru - once.dogru)} doğru ${g.yon === 'yukselis' ? 'fazla' : 'az'} ${ok}`
 }
 
 /** Quiz açılabilecek sınıf + ders (0132): yalnız sınıfta okutulan dersler. */

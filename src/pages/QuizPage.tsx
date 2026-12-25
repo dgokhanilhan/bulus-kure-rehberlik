@@ -1,9 +1,10 @@
 // Quiz sonuçları (0131). Öğretmen: quizi açar, yanlış ve boşu girer (doğruyu sistem hesaplar, taslak kendiliğinden kaydedilir),
 // önizler ve velilere gönderir; gönderilmiş sonucu düzeltebilir. Veli / öğrenci: yalnız kendi sonuçları ve kendi gelişimi.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { BosDurum, Dugme, Kart, SayfaBasligi } from '@/components/ui'
+import { KisiSimge } from '@/components/Avatar'
 import { ConfirmDelete } from '@/components/ConfirmDelete'
 import { Seg } from '@/components/Indicator'
 import { Modal } from '@/components/Modal'
@@ -11,8 +12,8 @@ import { useToast } from '@/components/Toast'
 import { useStudents } from '@/lib/data'
 import { localDate, localHM, todayISO, trD } from '@/lib/format'
 import {
-  adimla, bildirilir, dogruSay, gelisim, kayitOf, ondalik, quizMesaji, rakam, satirDurum, satirOf, sinifDersleri, siniflar, sinifOrtalamasi, sonKonular,
-  type AileQuiz, type QuizDetay, type QuizOzet, type Satir, type SonucKaydi,
+  adimla, bildirilir, dagilim, dogruSay, gelisim, oncekineGore, kayitOf, ondalik, quizMesaji, rakam, satirDurum, satirOf, sinifDersleri, siniflar, sinifOrtalamasi, sonKonular,
+  type AileQuiz, type GelisimAdimi, type QuizDetay, type QuizOzet, type Satir, type SonucKaydi,
 } from '@/lib/quiz'
 import { quizGonder, quizKaydet, quizSil, quizSonucKaydet, useQuizAile, useQuizDetay, useQuizListe, useQuizSecenekler, useQuizYenile } from '@/lib/quizData'
 import './Quiz.css'
@@ -22,6 +23,47 @@ const Yukleniyor = () => (
   <p className="m" role="status">
     <span className="spinner" aria-hidden="true" /> Yükleniyor…
   </p>
+)
+
+// ---------------------------------------------------------------- Ortak görünüm parçaları
+/** Koyu özet paneli: rozetler, başlık, eylemler ve altında sayılar */
+function Ozet({ rozetler, baslik, alt, eylem, children }: { rozetler: ReactNode; baslik: ReactNode; alt?: ReactNode; eylem?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="qz-ust a">
+      <div className="qz-ust-bas">
+        <div>
+          <div className="qz-rozetler">{rozetler}</div>
+          <h1 className="hd">{baslik}</h1>
+          {alt && <p className="qz-soluk">{alt}</p>}
+        </div>
+        {eylem && <div className="btns">{eylem}</div>}
+      </div>
+      {children}
+    </header>
+  )
+}
+const Rozet = ({ children }: { children: ReactNode }) => <span className="qz-rozet">{children}</span>
+
+/** Dolan halka; ortasındaki sayı aynı bilgiyi yazıyla verir */
+function Halka({ oran, cap, kalin, children }: { oran: number; cap: number; kalin: number; children: ReactNode }) {
+  const r = (cap - kalin) / 2
+  const cevre = 2 * Math.PI * r
+  const cember = { cx: cap / 2, cy: cap / 2, r, fill: 'none', strokeWidth: kalin }
+  return (
+    <span className="qz-halka" style={{ width: cap, height: cap }}>
+      <svg width={cap} height={cap} aria-hidden="true">
+        <circle {...cember} className="iz" />
+        {oran > 0 && <circle {...cember} className="dolu" strokeLinecap="round" strokeDasharray={`${cevre * Math.min(oran, 1)} ${cevre}`} />}
+      </svg>
+      <span>{children}</span>
+    </span>
+  )
+}
+const Kutucuk = ({ sayi, children }: { sayi: ReactNode; children: ReactNode }) => (
+  <div className="qz-kutucuk">
+    <b>{sayi}</b>
+    <span>{children}</span>
+  </div>
 )
 
 export default function QuizPage() {
@@ -56,14 +98,17 @@ function Liste({ ac }: { ac: (id: string) => void }) {
         <section className="stack" aria-label="Son quizler">
           <div className="kv">
             <h2 className="label">Son quizler</h2>
-            {sinifAdlari.length > 1 && (
-              <select className="qz-suz" aria-label="Sınıfa göre süz" value={sinif} onChange={(e) => setSinif(e.target.value)}>
-                <option value="">Bütün sınıflar</option>
-                {sinifAdlari.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            )}
+            {sinifAdlari.length > 1 &&
+              (sinifAdlari.length <= 4 ? (
+                <Seg label="Sınıfa göre süz" value={sinif} onChange={setSinif} options={[['', 'Tümü'] as const, ...sinifAdlari.map((x) => [x, x] as const)]} />
+              ) : (
+                <select className="qz-suz" aria-label="Sınıfa göre süz" value={sinif} onChange={(e) => setSinif(e.target.value)}>
+                  <option value="">Bütün sınıflar</option>
+                  {sinifAdlari.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              ))}
           </div>
           {q.isLoading ? (
             <Yukleniyor />
@@ -95,15 +140,23 @@ function Liste({ ac }: { ac: (id: string) => void }) {
 function OzetKarti({ x, ac, ogretmenli }: { x: QuizOzet; ac: (id: string) => void; ogretmenli: boolean }) {
   const kalan = x.toplam - x.girilen
   return (
-    <button type="button" className="card qz-ozet" data-testid="quiz-kart" onClick={() => ac(x.id)}>
-      <span className="kv">
+    <button type="button" className={`card qz-ozet${x.gonderildi ? '' : ' taslak'}`} data-testid="quiz-kart" onClick={() => ac(x.id)}>
+      <span className="qz-sinif">{x.sinif}</span>
+      <span className="qz-ozet-orta">
         <b>{x.konu}</b>
-        {x.gonderildi ? <span className="chip up">✓ Velilere gitti</span> : <span className="chip gold">Taslak</span>}
+        <span className="m">
+          {x.ders} · {trD(x.tarih)} · {kalan > 0 ? `${kalan} öğrenci girilmedi` : `${x.soru} soru`}
+          {ogretmenli && !x.benim && x.ogretmen ? ` · ${x.ogretmen}` : ''}
+        </span>
+        {!x.gonderildi && x.toplam > 0 && (
+          <span className="qz-ilerleme">
+            <Cubuk yuzde={(x.girilen / x.toplam) * 100} />
+            <span className="mono" aria-hidden="true">{x.girilen} / {x.toplam}</span>
+          </span>
+        )}
       </span>
-      <span className="m">
-        {x.sinif} · {x.ders} · {trD(x.tarih)} · {kalan > 0 ? `${kalan} öğrenci girilmedi` : `${x.soru} soru`}
-        {ogretmenli && !x.benim && x.ogretmen ? ` · ${x.ogretmen}` : ''}
-      </span>
+      {x.gonderildi ? <span className="chip up">✓ Velilere gitti</span> : <span className="chip gold">Taslak</span>}
+      <span className="qz-ok" aria-hidden="true">›</span>
     </button>
   )
 }
@@ -131,23 +184,21 @@ function BilgiAlanlari({ v, set, konular = [] }: { v: Bilgi; set: (v: Bilgi) => 
           ))}
         </div>
       )}
-      <div className="qz-g2">
-        <label className="field">
-          Soru sayısı
-          <input value={v.soru} inputMode="numeric" required onChange={(e) => set({ ...v, soru: rakam(e.target.value) })} />
-        </label>
-        <label className="field">
-          Tarih
-          <input type="date" value={v.tarih} max={todayISO()} required onChange={(e) => set({ ...v, tarih: e.target.value })} />
-        </label>
+      <div className="qz-alan">
+        <span aria-hidden="true">Soru sayısı</span>
+        <div className="qz-sec besli" role="group" aria-label="Hazır soru sayıları">
+          {SORULAR.map((n) => (
+            <button key={n} type="button" className="qz-cip" aria-label={`${n} soru`} aria-pressed={v.soru === n} onClick={() => set({ ...v, soru: n })}>
+              {n}
+            </button>
+          ))}
+          <input aria-label="Soru sayısı" placeholder="Başka" value={v.soru} inputMode="numeric" required onChange={(e) => set({ ...v, soru: rakam(e.target.value) })} />
+        </div>
       </div>
-      <div className="qz-sec dortlu" role="group" aria-label="Hazır soru sayıları">
-        {SORULAR.map((n) => (
-          <button key={n} type="button" className="qz-cip" aria-label={`${n} soru`} aria-pressed={v.soru === n} onClick={() => set({ ...v, soru: n })}>
-            {n}
-          </button>
-        ))}
-      </div>
+      <label className="field">
+        Tarih
+        <input type="date" value={v.tarih} max={todayISO()} required onChange={(e) => set({ ...v, tarih: e.target.value })} />
+      </label>
     </>
   )
 }
@@ -184,7 +235,11 @@ function YeniQuiz({ ac, gecmis }: { ac: (id: string) => void; gecmis: QuizOzet[]
     }
   }
   return (
-    <Kart baslik="Yeni quiz" className="qz-yeni">
+    <Kart className="qz-yeni">
+      <div className="qz-yeni-bas">
+        <h2>Yeni quiz</h2>
+        <p>Sınıfı seç, konuyu yaz, başla</p>
+      </div>
       {sec.isLoading ? (
         <Yukleniyor />
       ) : sec.error ? (
@@ -424,7 +479,10 @@ function SonucSatiri({ ad, soru, s, degis, onKey }: { ad: string; soru: number; 
   )
   return (
     <li data-testid="quiz-satir" className={`qz-satir ${durum}`}>
-      <b className="qz-ad">{ad}</b>
+      <b className="qz-ad">
+        <KisiSimge ad={ad} boyut={34} />
+        {ad}
+      </b>
       {sayac('y', 'Yanlış')}
       {sayac('b', 'Boş')}
       <span className="qz-dogru">
@@ -526,7 +584,14 @@ function Giris({ d, araclar, onizle, birak }: { d: QuizDetay; araclar: React.Rea
   }
   return (
     <>
-      <SayfaBasligi baslik={`${d.sinif} · ${d.konu}`} alt={`${d.ders} · ${trD(d.tarih)} · ${d.soru} soru · yalnız yanlış ve boşu gir, doğruyu sistem hesaplar`} eylem={araclar} />
+      <Ozet
+        rozetler={<><Rozet>{d.sinif}</Rozet><Rozet>{d.ders}</Rozet><Rozet>Taslak</Rozet></>}
+        baslik={d.konu}
+        alt={`${trD(d.tarih)} · ${d.soru} soru · yalnız yanlış ve boşu gir, doğruyu sistem hesaplar`}
+        eylem={araclar}
+      >
+        {d.ogrenciler.length > 0 && <Cubuk yuzde={((girilen + girmedi) / d.ogrenciler.length) * 100} />}
+      </Ozet>
       {!d.ogrenciler.length ? (
         <BosDurum ikon="users">Bu sınıfta kayıtlı öğrenci yok.</BosDurum>
       ) : (
@@ -576,24 +641,21 @@ function Onizleme({ d, geri, birak, bitti }: { d: QuizDetay; geri: () => void; b
       setMesgul(false)
     }
   }
-  const Sayi = ({ ad, n, birim = 'öğrenci' }: { ad: string; n: number; birim?: string }) => (
-    <div className="kv">
-      <dt>{ad}</dt>
-      <dd className="mono">{n} {birim}</dd>
-    </div>
-  )
   return (
     <>
-      <SayfaBasligi baslik="Göndermeden önce bak" alt={`${d.sinif} · ${d.ders} · ${d.konu} · ${trD(d.tarih)}`} />
+      <Ozet
+        rozetler={<><Rozet>{d.sinif}</Rozet><Rozet>{d.ders}</Rozet><Rozet>Taslak</Rozet></>}
+        baslik="Göndermeden önce bak"
+        alt={`${d.konu} · ${trD(d.tarih)} · ${d.soru} soru`}
+      >
+        <div className="qz-kutucuklar">
+          <Kutucuk sayi={d.veli_sayisi}>bildirim gidecek veli</Kutucuk>
+          <Kutucuk sayi={girilen.length}>sonucu girilen öğrenci</Kutucuk>
+          {girmedi.length > 0 && <Kutucuk sayi={girmedi.length}>Girmedi (velisine bildirim gitmez)</Kutucuk>}
+          {yok.length > 0 && <Kutucuk sayi={yok.length}>Girilmedi (velisine bildirim gitmez)</Kutucuk>}
+        </div>
+      </Ozet>
       <div className="qz-onizle">
-        <Kart>
-          <dl>
-            <Sayi ad="Sonucu girilen" n={girilen.length} />
-            {girmedi.length > 0 && <Sayi ad="Girmedi (velisine bildirim gitmez)" n={girmedi.length} />}
-            {yok.length > 0 && <Sayi ad="Girilmedi (velisine bildirim gitmez)" n={yok.length} />}
-            <Sayi ad="Bildirim gidecek veli" n={d.veli_sayisi} birim="veli" />
-          </dl>
-        </Kart>
         {velisiz.length > 0 && (
           <div className="card kart qz-dikkat">
             <b>{velisiz.length} öğrencinin velisi henüz kayıtlı değil</b>
@@ -603,7 +665,7 @@ function Onizleme({ d, geri, birak, bitti }: { d: QuizDetay; geri: () => void; b
         {ornek && (
           <Kart>
             <span className="label">Veliye gidecek mesaj (örnek)</span>
-            <p data-testid="quiz-mesaj">{quizMesaji(ornek.ad, d.ders, d.soru, ornek.yanlis!, ornek.bos!, d.konu)}</p>
+            <p className="qz-balon" data-testid="quiz-mesaj">{quizMesaji(ornek.ad, d.ders, d.soru, ornek.yanlis!, ornek.bos!, d.konu)}</p>
           </Kart>
         )}
         <label className="field">
@@ -630,6 +692,7 @@ function Onizleme({ d, geri, birak, bitti }: { d: QuizDetay; geri: () => void; b
 function Gonderilen({ d, araclar, tazele }: { d: QuizDetay; araclar: React.ReactNode; tazele: () => Promise<void> }) {
   const toast = useToast()
   const [satirlar, setSatirlar] = useState<Satirlar | null>(null)
+  const [sira, setSira] = useState<'ad' | 'dogru'>('ad')
   const [mesgul, setMesgul] = useState(false)
   const ort = sinifOrtalamasi(d)
   const velisiz = d.ogrenciler.filter((o) => o.girildi && !o.girmedi && !o.veli)
@@ -657,7 +720,11 @@ function Gonderilen({ d, araclar, tazele }: { d: QuizDetay; araclar: React.React
     }
     return (
       <>
-        <SayfaBasligi baslik={eksik ? 'Eksik sonuçları gir' : 'Sonucu düzelt'} alt={`${d.sinif} · ${d.ders} · ${d.konu} · ${d.soru} soru`} />
+        <Ozet
+          rozetler={<><Rozet>{d.sinif}</Rozet><Rozet>{d.ders}</Rozet></>}
+          baslik={eksik ? 'Eksik sonuçları gir' : 'Sonucu düzelt'}
+          alt={`${d.konu} · ${trD(d.tarih)} · ${d.soru} soru`}
+        />
         <SonucListesi d={d} satirlar={satirlar} degis={(id, s) => setSatirlar({ ...satirlar, [id]: s })} />
         <div className="qz-alt">
           <p className="m">
@@ -683,70 +750,121 @@ function Gonderilen({ d, araclar, tazele }: { d: QuizDetay; araclar: React.React
       () => toast('Kopyalanamadı.', 'warn'),
     )
   }
+  const girilen = d.ogrenciler.filter((o) => o.girildi && !o.girmedi)
+  const dogruOf = (o: QuizDetay['ogrenciler'][number]) => (o.girildi && !o.girmedi ? d.soru - o.yanlis! - o.bos! : -1)
+  const sirali = sira === 'ad' ? d.ogrenciler : [...d.ogrenciler].sort((a, b) => dogruOf(b) - dogruOf(a))
+  const dag = dagilim(d)
+  const enCok = Math.max(1, ...dag.map((x) => x.n))
   return (
     <>
-      <SayfaBasligi
-        ust={d.gonderildi ? undefined : 'Taslak'}
+      <Ozet
+        rozetler={
+          <>
+            <Rozet>{d.sinif}</Rozet>
+            <Rozet>{d.ders}</Rozet>
+            <Rozet>{d.gonderildi ? `✓ Velilere gitti · ${trD(localDate(d.gonderildi))} ${localHM(d.gonderildi)}` : 'Taslak'}</Rozet>
+          </>
+        }
         baslik={d.konu}
-        alt={`${d.sinif} · ${d.ders} · ${trD(d.tarih)} · ${d.soru} soru${d.ogretmen ? ` · ${d.ogretmen}` : ''}`}
+        alt={`${trD(d.tarih)} · ${d.soru} soru${d.ogretmen ? ` · ${d.ogretmen}` : ''}`}
         eylem={araclar}
-      />
-      {d.gonderildi && (
-        <span className="chip up qz-gitti">✓ Velilere gitti · {trD(localDate(d.gonderildi))} {localHM(d.gonderildi)}</span>
-      )}
-      <div className="qz-iki">
-        <div className="stack">
-          {ort && (
-            <Kart>
-              <span className="m">Sınıf ortalaması (yalnız öğretmenler görür)</span>
-              <div className="kv">
-                <b className="mono qz-ort">{ondalik(ort.ort)} / {d.soru}</b>
-                <span className="chip n">{ort.n} öğrenci</span>
+      >
+        {ort && (
+          <div className="qz-ozet-sayi">
+            <div className="qz-ort">
+              <Halka oran={ort.ort / d.soru} cap={112} kalin={11}>
+                <b>{ondalik(ort.ort)}</b>
+                <span>/ {d.soru}</span>
+              </Halka>
+              <p>
+                <b>Sınıf ortalaması</b> <span className="qz-soluk">(yalnız öğretmenler görür)</span>
+              </p>
+            </div>
+            <div className="qz-kutucuklar">
+              <Kutucuk sayi={`${ort.n}/${d.ogrenciler.length}`}>öğrenci katıldı</Kutucuk>
+              <Kutucuk sayi={ondalik(girilen.reduce((t, o) => t + o.yanlis!, 0) / ort.n)}>ortalama yanlış</Kutucuk>
+              <Kutucuk sayi={`${ort.n - velisiz.length}/${ort.n}`}>velisi kayıtlı</Kutucuk>
+            </div>
+            {dag.length > 0 && (
+              <div className="qz-kutucuk qz-dagilim" role="img" aria-label={`Doğru sayısı dağılımı: ${dag.map((x) => `${x.ad} doğru ${x.n} öğrenci`).join(', ')}`}>
+                <span>Doğru sayısı dağılımı</span>
+                <div>
+                  {dag.map((x) => (
+                    <span key={x.ad}>
+                      <small>{x.n || ''}</small>
+                      <i className={x.n ? 'dolu' : ''} style={{ height: x.n ? 8 + (34 * x.n) / enCok : 3 }} />
+                      <small>{x.ad}</small>
+                    </span>
+                  ))}
+                </div>
               </div>
-              <Cubuk yuzde={(ort.ort / d.soru) * 100} />
-            </Kart>
-          )}
-          {d.ortak_not && (
+            )}
+          </div>
+        )}
+      </Ozet>
+      <div className="qz-sonuc-iki">
+        <Kart className="qz-ogrenciler">
+          <div className="kv">
+            <h2 className="sec">Öğrenciler</h2>
+            {girilen.length > 1 && <Seg label="Sıralama" value={sira} onChange={setSira} options={[['ad', 'Ada göre'], ['dogru', 'Doğruya göre']] as const} />}
+          </div>
+          <ul className="qz-sonuclar">
+            {sirali.map((o) => {
+              const var_ = o.girildi && !o.girmedi
+              return (
+                <li key={o.id} data-testid="quiz-sonuc" className={var_ ? '' : 'yok'}>
+                  <KisiSimge ad={o.ad} boyut={38} />
+                  <span className="qz-kisi">{o.ad}</span>
+                  {var_ ? (
+                    <>
+                      <span className="qz-dilim" aria-hidden="true">
+                        {([['d', dogruOf(o)], ['y', o.yanlis!], ['o', o.bos!]] as const).map(([k, n]) => n > 0 && <i key={k} className={k} style={{ width: `${(n / d.soru) * 100}%` }} />)}
+                      </span>
+                      <Dyb dogru={dogruOf(o)} yanlis={o.yanlis!} bos={o.bos!} />
+                      {d.gonderildi && <span className={`qz-veli${o.veli ? '' : ' eksik'}`}>{o.veli ? '✓ Velisi görür' : 'Velisi kayıtsız'}</span>}
+                    </>
+                  ) : (
+                    <span className="m">{o.girmedi ? 'Girmedi' : 'Girilmedi'}</span>
+                  )}
+                  {o.not && <span className="m qz-ogr-not">Not: {o.not}</span>}
+                </li>
+              )
+            })}
+          </ul>
+        </Kart>
+        <div className="stack">
+          {d.yaz && d.gonderildi && (
             <Kart>
-              <span className="m">Sınıfa ortak not</span>
-              <p>{d.ortak_not}</p>
+              <p className="m">
+                {eksik ? 'Yalnız yeni girdiğin ya da değiştirdiğin öğrencinin velisine bildirim gider.' : 'Düzeltirsen yalnız o öğrencinin velisine “sonuç güncellendi” bildirimi gider.'}
+              </p>
+              <Dugme tur="birincil" ikon="pen" className="qz-buyuk" onClick={() => setSatirlar(ilkSatirlar(d))}>
+                {eksik ? `Eksik ${eksik} öğrenciyi gir ve gönder` : 'Sonucu düzelt'}
+              </Dugme>
             </Kart>
           )}
           {d.gonderildi && velisiz.length > 0 && (
-            <Kart baslik="Velisi kayıtlı olmayanlar">
+            <Kart>
+              <div className="kv">
+                <h2 className="sec">Velisi kayıtlı olmayanlar</h2>
+                <span className="chip gold">{velisiz.length}</span>
+              </div>
               <p className="m">Mesajı kopyalayıp velisine WhatsApp’tan sen gönderebilirsin.</p>
               {velisiz.map((o) => (
                 <div key={o.id} className="kv">
-                  <span>{o.ad}</span>
-                  <Dugme onClick={() => kopyala(o)} aria-label={`${o.ad}: WhatsApp mesajını kopyala`}>Mesajı kopyala</Dugme>
+                  <span className="qz-ad">
+                    <KisiSimge ad={o.ad} boyut={34} />
+                    {o.ad}
+                  </span>
+                  <Dugme onClick={() => kopyala(o)} aria-label={`${o.ad}: WhatsApp mesajını kopyala`}>Kopyala</Dugme>
                 </div>
               ))}
             </Kart>
           )}
-        </div>
-        <div className="stack">
-          <Kart>
-            <ul className="qz-sonuclar">
-              {d.ogrenciler.map((o) => (
-                <li key={o.id} data-testid="quiz-sonuc">
-                  <span className="kv">
-                    <span>{o.ad}</span>
-                    {!o.girildi || o.girmedi ? <span className="m">{o.girmedi ? 'Girmedi' : 'Girilmedi'}</span> : <Dyb dogru={d.soru - o.yanlis! - o.bos!} yanlis={o.yanlis!} bos={o.bos!} />}
-                  </span>
-                  {o.not && <span className="m">Not: {o.not}</span>}
-                </li>
-              ))}
-            </ul>
-          </Kart>
-          {d.yaz && d.gonderildi && (
-            <>
-              <Dugme tur={eksik ? 'birincil' : undefined} className="qz-buyuk" onClick={() => setSatirlar(ilkSatirlar(d))}>
-                {eksik ? `Eksik ${eksik} öğrenciyi gir ve gönder` : 'Sonucu düzelt'}
-              </Dugme>
-              <p className="m">
-                {eksik ? 'Yalnız yeni girdiğin ya da değiştirdiğin öğrencinin velisine bildirim gider.' : 'Düzeltirsen yalnız o öğrencinin velisine “sonuç güncellendi” bildirimi gider.'}
-              </p>
-            </>
+          {d.ortak_not && (
+            <Kart baslik="Sınıfa ortak not">
+              <p className="qz-balon">{d.ortak_not}</p>
+            </Kart>
           )}
         </div>
       </div>
@@ -756,7 +874,7 @@ function Gonderilen({ d, araclar, tazele }: { d: QuizDetay; araclar: React.React
 
 const Dyb = ({ dogru, yanlis, bos }: { dogru: number; yanlis: number; bos: number }) => (
   <span className="mono qz-dyb" role="text" aria-label={`${dogru} doğru, ${yanlis} yanlış, ${bos} boş`}>
-    {dogru}D {yanlis}Y {bos}B
+    <span className="d">{dogru}D</span> <span className="y">{yanlis}Y</span> <span>{bos}B</span>
   </span>
 )
 const Cubuk = ({ yuzde }: { yuzde: number }) => (
@@ -790,67 +908,111 @@ function Aile({ veli, secili }: { veli: boolean; secili: string | null }) {
       ) : !one ? (
         <BosDurum ikon="task">{veli ? 'Henüz quiz sonucu yok. Öğretmen sonuç gönderdiğinde burada görürsünüz.' : 'Henüz quiz sonucun yok. Öğretmenin sonuç gönderdiğinde burada görürsün.'}</BosDurum>
       ) : (
-        <>
-          <Kart data-testid="quiz-son">
-            <div className="kv">
-              <h2 className="sec">{one.ders}</h2>
-              <span className="m">{trD(one.tarih)}</span>
-            </div>
-            <p className="m">{one.konu} · {one.soru} soru</p>
-            {one.girmedi ? (
-              <p>Bu quize katılmadı{veli ? '' : 'n'}.</p>
-            ) : (
-              <div className="qz-g3">
-                <div className="d"><b>{one.dogru}</b>doğru</div>
-                <div className="y"><b>{one.yanlis}</b>yanlış</div>
-                <div><b>{one.bos}</b>boş</div>
+        <div className="qz-aile-iki">
+          <div className="stack">
+            <section className="qz-ust a" data-testid="quiz-son">
+              <div className="kv">
+                <Rozet>{one.ders}</Rozet>
+                <span className="qz-soluk">{trD(one.tarih)}</span>
               </div>
-            )}
-            <Notlar x={one} />
-          </Kart>
-          {dersler.map((d) => (
-            <Kart key={d} baslik={`${d} · ${veli ? 'kendi gelişimi' : 'kendi gelişimin'}`} data-testid="quiz-gelisim">
-              {gelisim(l, d).map((g) => (
-                <div key={g.id} className="qz-adim">
-                  <span className="kv">
-                    <span className="m">{trD(g.tarih)}</span>
-                    <span className={`mono ${g.yon ?? ''}`}>
-                      {g.yon === 'yukselis' && <span role="img" aria-label="yükseldi">↑ </span>}
-                      {g.yon === 'dusus' && <span role="img" aria-label="düştü">↓ </span>}
-                      {g.dogru} / {g.soru}
-                    </span>
-                  </span>
-                  <Cubuk yuzde={g.yuzde} />
+              <div className="qz-ort">
+                {!one.girmedi && (
+                  <Halka oran={one.dogru! / one.soru} cap={100} kalin={10}>
+                    <b aria-hidden="true">{one.dogru}</b>
+                    <span aria-hidden="true">{one.soru} soruda</span>
+                  </Halka>
+                )}
+                <div>
+                  <h2>{one.konu}</h2>
+                  <p className="qz-soluk">{one.girmedi ? `Bu quize katılmadı${veli ? '' : 'n'}.` : (oncekineGore(l, one) ?? `${one.soru} soru`)}</p>
                 </div>
-              ))}
-            </Kart>
-          ))}
-          {digerleri.length > 0 && (
-            <section className="stack" aria-label="Diğer quizler">
-              <h2 className="label">Diğer quizler</h2>
-              {digerleri.map((x) => (
-                <Kart key={x.id} data-testid="quiz-onceki">
-                  <div className="kv">
-                    <b>{x.ders}</b>
-                    {x.girmedi ? <span className="m">Katılmadı{veli ? '' : 'n'}</span> : <Dyb dogru={x.dogru!} yanlis={x.yanlis!} bos={x.bos!} />}
-                  </div>
-                  <p className="m">{x.konu} · {trD(x.tarih)}</p>
-                  <Notlar x={x} />
-                </Kart>
-              ))}
+              </div>
+              {!one.girmedi && (
+                <div className="qz-kutucuklar uclu">
+                  <Kutucuk sayi={one.dogru}>doğru</Kutucuk>
+                  <Kutucuk sayi={one.yanlis}>yanlış</Kutucuk>
+                  <Kutucuk sayi={one.bos}>boş</Kutucuk>
+                </div>
+              )}
             </section>
-          )}
-        </>
+            {(one.ortak_not || one.not) && (
+              <Kart>
+                <Notlar x={one} balon />
+              </Kart>
+            )}
+          </div>
+          <div className="stack">
+            {dersler.map((d) => (
+              <Gelisim key={d} ders={d} adimlar={gelisim(l, d)} veli={veli} />
+            ))}
+            {digerleri.length > 0 && (
+              <section className="card kart" aria-labelledby="qz-diger">
+                <h2 className="sec" id="qz-diger">Diğer quizler</h2>
+                <ul className="qz-diger">
+                  {digerleri.map((x) => (
+                    <li key={x.id} data-testid="quiz-onceki">
+                      <Halka oran={x.girmedi ? 0 : x.dogru! / x.soru} cap={48} kalin={5}>
+                        <b aria-hidden="true">{x.girmedi ? '–' : x.dogru}</b>
+                      </Halka>
+                      <div className="qz-ozet-orta">
+                        <b>{x.konu}</b>
+                        <span className="m">{x.ders} · {trD(x.tarih)} · {x.soru} soru</span>
+                      </div>
+                      {x.girmedi ? <span className="m">Katılmadı{veli ? '' : 'n'}</span> : <Dyb dogru={x.dogru!} yanlis={x.yanlis!} bos={x.bos!} />}
+                      <Notlar x={x} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )
 }
 
-function Notlar({ x }: { x: AileQuiz }) {
+/** Yalnız öğrencinin kendi quizleri: doğru oranı, eskiden yeniye */
+function Gelisim({ ders, adimlar, veli }: { ders: string; adimlar: GelisimAdimi[]; veli: boolean }) {
+  const n = adimlar.length
+  const nokta = adimlar.map((g, i) => ({ g, x: 9 + (82 * i) / (n - 1), y: 100 - g.yuzde }))
+  const yol = nokta.map((p) => `${p.x},${p.y}`).join(' ')
+  const yon = adimlar[n - 1]!.yon
+  return (
+    <Kart data-testid="quiz-gelisim">
+      <div className="kv">
+        <h2 className="sec">{ders} · {veli ? 'kendi gelişimi' : 'kendi gelişimin'}</h2>
+        {yon === 'yukselis' && <span className="chip up">↑ yükseldi</span>}
+        {yon === 'dusus' && <span className="chip dusus">↓ düştü</span>}
+      </div>
+      <div className="qz-grafik" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          {[0, 50, 100].map((y) => <line key={y} x1="0" x2="100" y1={y} y2={y} className={y === 100 ? 'taban' : ''} />)}
+          <polygon points={`9,100 ${yol} 91,100`} />
+          <polyline points={yol} />
+        </svg>
+        {nokta.map((p) => (
+          <span key={p.g.id} style={{ left: `${p.x}%`, '--y': `${p.y}%` } as CSSProperties}>
+            <b>{p.g.dogru}/{p.g.soru}</b>
+            <i />
+            <small>{trD(p.g.tarih)}</small>
+          </span>
+        ))}
+      </div>
+      <ul className="sr-only">
+        {adimlar.map((g) => (
+          <li key={g.id}>{trD(g.tarih)}: {g.dogru} / {g.soru} doğru</li>
+        ))}
+      </ul>
+    </Kart>
+  )
+}
+
+function Notlar({ x, balon }: { x: AileQuiz; balon?: boolean }) {
   const n = [x.ortak_not, x.not].filter(Boolean)
   if (!n.length) return null
   return (
-    <p className="qz-notu">
+    <p className={`qz-notu${balon ? ' qz-balon' : ''}`}>
       <b>Öğretmenin notu:</b> {n.join(' ')}
     </p>
   )
