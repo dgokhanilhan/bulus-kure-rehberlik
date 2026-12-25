@@ -1,6 +1,7 @@
 // Ana sayfa (Faz H · 0019; ana sayfa 2 · 0097): rol başına üst özet + gruplu kartlar. Hangi kartın görüneceği ve sırası
 // Yönetim Merkezi → Ana sayfa düzeni'nden; grupların sırası düzendeki ilk kartlarına göre. Kapalı modülün kartı ve boş kart gösterilmez.
 // Veriler RLS'ten geçer: kişi yalnız görebildiğini görür.
+import { KarKutlama } from '@/components/Kar'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -167,6 +168,7 @@ export default function PanelPage() {
           </span>
           <h1 className="hd">Merhaba {first}</h1>
         </div>
+        <KarKutlama />
       </div>
       {!!settings.data?.['okul.karsilama'] && <p className="school-welcome">{String(settings.data['okul.karsilama'])}</p>}
       {role === 'veli' && list.length > 1 && s && (

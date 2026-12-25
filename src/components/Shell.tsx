@@ -13,6 +13,7 @@ import { useConversations, useFamilyTracks, useModules, useSettings } from '@/li
 import type { Notification } from '@/lib/types'
 import { ago } from '@/lib/format'
 import { Icon, SchoolLogo } from './Icon'
+import { KarSecici } from './Kar'
 import { useSchoolInfo } from '@/lib/files'
 import { hepsiniOkunduYap, ntype, useOkunmamisSayisi, useOpenNotification } from '@/lib/notifications'
 import { useIndicator } from './Indicator'
@@ -129,6 +130,7 @@ function ProfileMenu() {
             Hesap ayarları
           </Link>
           <TemaSecici />
+          <KarSecici />
           <AvatarSecici />
           {(role === 'admin' || role === 'rehber' || role === 'brans') && <ProgramimIndir kucuk menu />}
           {role === 'admin' && (
@@ -492,6 +494,7 @@ export function AppShell() {
           <Icon name="out" />
           Çıkış yap
         </button>
+        <span className="kar-manzara" aria-hidden="true" />
       </nav>
       <main className="view enter" key={enterKey}>
         <CevrimdisiKuyruk />
