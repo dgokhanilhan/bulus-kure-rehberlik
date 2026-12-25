@@ -95,6 +95,12 @@ export function kayitOf(id: string, s: Satir, soru: number): SonucKaydi | null {
   return { student_id: id, yanlis: s.g ? null : Number(s.y), bos: s.g ? null : Number(s.b), girmedi: s.g, not: s.n.trim() || null }
 }
 
+/** Gönderilmiş quizde kaydedilince velisine bildirim gidecek satır: sonucu yeni girilen ya da değişen (quiz_bildir ile aynı kural). Yalnız not değişince ve ilk kez "Girmedi" denince gitmez. */
+export function bildirilir(o: QuizOgr, s: Satir): boolean {
+  if (!o.girildi) return !s.g
+  return s.g !== o.girmedi || (!s.g && (Number(s.y) !== o.yanlis || Number(s.b) !== o.bos))
+}
+
 /** Veliye giden bildirimin metni; veritabanındaki quiz_bildir ile aynı (test kilitler). */
 export const quizMesaji = (ad: string, ders: string, soru: number, yanlis: number, bos: number, konu: string) =>
   `${ad}, ${ders} quizi: ${soru} soruda ${soru - yanlis - bos} doğru, ${yanlis} yanlış, ${bos} boş. Konu: ${konu.replace(/[. ]+$/, '')}.`

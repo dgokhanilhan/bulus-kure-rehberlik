@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adimla, dogruSay, gelisim, kayitOf, quizMesaji, rakam, satirDurum, sinifDersleri, sinifOrtalamasi, siniflar, sonKonular, type AileQuiz, type QuizOgr, type QuizOzet, type QuizSecenek, type Satir } from './quiz'
+import { adimla, bildirilir, dogruSay, gelisim, kayitOf, quizMesaji, rakam, satirDurum, sinifDersleri, sinifOrtalamasi, siniflar, sonKonular, type AileQuiz, type QuizOgr, type QuizOzet, type QuizSecenek, type Satir } from './quiz'
 import { MODULE_DEFAULTS, navItems } from './roles'
 
 const bos: Satir = { y: '', b: '', g: false, n: '' }
@@ -83,4 +83,15 @@ describe('yeni quiz: yalnız sınıf seçilir', () => {
     const g = [z('7/A', 'Kuvvet'), z('8/B', 'Periyodik'), z('8/B', 'Basınç'), z('8/C', 'Periyodik'), z('8/A', 'Basınç'), z('8/B', 'Paragraf', true, 'Türkçe'), z('8/B', 'Başkası', false)]
     expect(sonKonular(g, 'Fen', '8/A')).toEqual([{ konu: 'Periyodik', soru: 12 }, { konu: 'Kuvvet', soru: 12 }])
   })
+})
+
+it('gönderilmiş quizde bildirim yalnız yeni girilen ya da sonucu değişen öğrenciye gider', () => {
+  const o = (x: Partial<QuizOgr>): QuizOgr => ({ id: '1', ad: 'Örnek', veli: 1, girildi: true, yanlis: 1, bos: 0, girmedi: false, not: null, ...x })
+  const yeni = o({ girildi: false, yanlis: null, bos: null })
+  expect(bildirilir(yeni, { ...bos, y: '0', b: '0' })).toBe(true)
+  expect(bildirilir(yeni, { ...bos, g: true })).toBe(false)
+  expect(bildirilir(o({}), { ...bos, y: '2', b: '0' })).toBe(true)
+  expect(bildirilir(o({}), { ...bos, y: '1', b: '0', n: 'Eline sağlık' })).toBe(false)
+  expect(bildirilir(o({}), { ...bos, g: true })).toBe(true)
+  expect(bildirilir(o({ girmedi: true, yanlis: null, bos: null }), { ...bos, g: true, n: 'x' })).toBe(false)
 })

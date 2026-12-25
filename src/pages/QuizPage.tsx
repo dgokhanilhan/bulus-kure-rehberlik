@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast'
 import { useStudents } from '@/lib/data'
 import { localDate, localHM, todayISO, trD } from '@/lib/format'
 import {
-  adimla, dogruSay, gelisim, kayitOf, ondalik, quizMesaji, rakam, satirDurum, satirOf, sinifDersleri, siniflar, sinifOrtalamasi, sonKonular,
+  adimla, bildirilir, dogruSay, gelisim, kayitOf, ondalik, quizMesaji, rakam, satirDurum, satirOf, sinifDersleri, siniflar, sinifOrtalamasi, sonKonular,
   type AileQuiz, type QuizDetay, type QuizOzet, type Satir, type SonucKaydi,
 } from '@/lib/quiz'
 import { quizGonder, quizKaydet, quizSil, quizSonucKaydet, useQuizAile, useQuizDetay, useQuizListe, useQuizSecenekler, useQuizYenile } from '@/lib/quizData'
@@ -101,7 +101,7 @@ function OzetKarti({ x, ac, ogretmenli }: { x: QuizOzet; ac: (id: string) => voi
         {x.gonderildi ? <span className="chip up">✓ Velilere gitti</span> : <span className="chip gold">Taslak</span>}
       </span>
       <span className="m">
-        {x.sinif} · {x.ders} · {trD(x.tarih)} · {!x.gonderildi && kalan > 0 ? `${kalan} öğrenci girilmedi` : `${x.soru} soru`}
+        {x.sinif} · {x.ders} · {trD(x.tarih)} · {kalan > 0 ? `${kalan} öğrenci girilmedi` : `${x.soru} soru`}
         {ogretmenli && !x.benim && x.ogretmen ? ` · ${x.ogretmen}` : ''}
       </span>
     </button>
@@ -633,6 +633,7 @@ function Gonderilen({ d, araclar, tazele }: { d: QuizDetay; araclar: React.React
   const [mesgul, setMesgul] = useState(false)
   const ort = sinifOrtalamasi(d)
   const velisiz = d.ogrenciler.filter((o) => o.girildi && !o.girmedi && !o.veli)
+  const eksik = d.ogrenciler.filter((o) => !o.girildi).length
 
   if (satirlar) {
     const ilk = ilkSatirlar(d)
@@ -640,13 +641,14 @@ function Gonderilen({ d, araclar, tazele }: { d: QuizDetay; araclar: React.React
     // Gönderilmiş sonuç silinmez: boşaltılan ya da yarım bırakılan satır düzeltilmeden kaydedilmez
     const items = degisen.map((o) => kayitOf(o.id, satirlar[o.id] ?? satirOf(o), d.soru))
     const hatali = items.some((x) => !x || 'sil' in x)
+    const gidecek = degisen.filter((o) => bildirilir(o, satirlar[o.id]!)).length
     const kaydet = async () => {
       setMesgul(true)
       try {
         const n = await quizSonucKaydet(d.id, items as SonucKaydi[])
         await tazele()
         setSatirlar(null)
-        toast(n ? `Düzeltildi, ${n} veliye bildirildi` : 'Düzeltildi')
+        toast(n ? `Kaydedildi, ${n} veliye gönderildi` : 'Kaydedildi')
       } catch (e) {
         toast(hataMetni(e), 'warn')
       } finally {
@@ -655,15 +657,17 @@ function Gonderilen({ d, araclar, tazele }: { d: QuizDetay; araclar: React.React
     }
     return (
       <>
-        <SayfaBasligi baslik="Sonucu düzelt" alt={`${d.sinif} · ${d.ders} · ${d.konu} · ${d.soru} soru`} />
+        <SayfaBasligi baslik={eksik ? 'Eksik sonuçları gir' : 'Sonucu düzelt'} alt={`${d.sinif} · ${d.ders} · ${d.konu} · ${d.soru} soru`} />
         <SonucListesi d={d} satirlar={satirlar} degis={(id, s) => setSatirlar({ ...satirlar, [id]: s })} />
         <div className="qz-alt">
-          <p className="m">Yalnız sonucu değişen öğrencinin velisine “sonuç güncellendi” bildirimi gider.</p>
+          <p className="m">
+            {eksik > 0 && 'Yeni girdiğin öğrencinin velisine sonucu gider. '}Sonucunu değiştirdiğin öğrencinin velisine “sonuç güncellendi” bildirimi gider; ötekilere bir şey gitmez.
+          </p>
           {hatali && <p className="err">Değiştirdiğin bir öğrencinin sonucu eksik ya da hatalı.</p>}
           <div className="btns">
             <Dugme disabled={mesgul} onClick={() => setSatirlar(null)}>Vazgeç</Dugme>
             <Dugme tur="birincil" disabled={!degisen.length || hatali || mesgul} onClick={() => void kaydet()}>
-              {degisen.length ? `Düzeltmeyi kaydet (${degisen.length})` : 'Düzeltmeyi kaydet'}
+              {gidecek && !hatali ? `Kaydet ve velilere gönder (${gidecek} öğrenci)` : 'Kaydet'}
             </Dugme>
           </div>
         </div>
@@ -736,8 +740,12 @@ function Gonderilen({ d, araclar, tazele }: { d: QuizDetay; araclar: React.React
           </Kart>
           {d.yaz && d.gonderildi && (
             <>
-              <Dugme className="qz-buyuk" onClick={() => setSatirlar(ilkSatirlar(d))}>Sonucu düzelt</Dugme>
-              <p className="m">Düzeltirsen yalnız o öğrencinin velisine “sonuç güncellendi” bildirimi gider.</p>
+              <Dugme tur={eksik ? 'birincil' : undefined} className="qz-buyuk" onClick={() => setSatirlar(ilkSatirlar(d))}>
+                {eksik ? `Eksik ${eksik} öğrenciyi gir ve gönder` : 'Sonucu düzelt'}
+              </Dugme>
+              <p className="m">
+                {eksik ? 'Yalnız yeni girdiğin ya da değiştirdiğin öğrencinin velisine bildirim gider.' : 'Düzeltirsen yalnız o öğrencinin velisine “sonuç güncellendi” bildirimi gider.'}
+              </p>
             </>
           )}
         </div>
