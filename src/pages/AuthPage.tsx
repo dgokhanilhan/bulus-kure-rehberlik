@@ -9,6 +9,7 @@ import { useSchoolInfo } from '@/lib/files'
 import { Dropdown, Seg } from '@/components/Indicator'
 import { clearRoleChoice } from '@/auth/AuthProvider'
 import { KURUM } from '@/lib/kurum'
+import { KarManzara, KarSahne } from '@/components/Kar'
 
 export function AuthLayout({ children }: { children: ReactNode }) {
   const info = useSchoolInfo()
@@ -38,6 +39,8 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <p className="a m" style={{ ['--d' as string]: 2, position: 'relative', maxWidth: 420 }}>
           {info.data?.slogan ?? 'Her deneme, öğrenciyi biraz daha iyi tanımak için.'}
         </p>
+        <KarManzara />
+        <KarSahne />
       </section>
       <section className="login-form">
         <div className="inner">

@@ -1,37 +1,27 @@
-/* Yılbaşı kar süsü: yalnız :root[data-kar] varken (src/lib/kar.ts tarihleri belirler). Süs yazıların altında/dışında kalır, tıklamayı engellemez. */
-:root[data-kar] {
-  --kar-birik:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='16' viewBox='0 0 480 16'%3E%3Cpath d='M0 9V4.5Q37 0.6 75 4.6Q101 0.0 127 4.0Q161 0.9 195 4.3Q224 2.4 254 4.0Q286 1.9 319 5.2Q356 0.0 393 4.7Q436 2.1 480 4.5V9Q461 11.4 441 9Q426 18.9 411 9Q403 17.8 395 9Q377 14.8 359 9Q349 15.9 339 9Q326 15.9 313 9Q302 16.6 290 9Q274 12.1 258 9Q244 17.0 230 9Q211 17.4 191 9Q183 17.2 174 9Q158 11.7 142 9Q127 16.7 112 9Q100 15.3 88 9Q80 12.4 71 9Q53 11.1 35 9Q18 12.2 0 9Z' fill='%23fff'/%3E%3C/svg%3E");
-  --kar-kart:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='20' viewBox='0 0 480 20'%3E%3Cpath d='M0 13V6.5Q35 0.0 70 6.8Q101 1.7 132 7.7Q149 3.0 166 6.2Q188 3.4 211 6.6Q229 0.4 248 6.7Q280 1.1 313 6.8Q331 2.4 350 6.3Q376 2.1 403 5.9Q441 0.1 480 6.5V13Q465 18.7 450 13Q434 15.9 418 13Q410 22.3 402 13Q391 22.1 380 13Q365 19.4 349 13Q331 16.0 312 13Q295 15.5 278 13Q267 17.4 256 13Q239 21.8 221 13Q213 19.5 204 13Q190 21.0 175 13Q156 15.0 136 13Q123 20.9 109 13Q92 16.5 74 13Q60 16.5 46 13Q23 17.6 0 13Z' fill='%23fff'/%3E%3C/svg%3E");
-  --kar-manzara:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 224 110' preserveAspectRatio='xMidYMax slice'%3E%3Cpath d='M0 68Q56 40 116 66T224 55V110H0Z' fill='%2347656c'/%3E%3Cpath fill='%232f6b62' d='M31 27l9.2 14.7l-4.6 0.0l8.3 12.9l-4.6 0.0l9.2 14.7l-35.0 0.0l9.2 -14.7l-4.6 0.0l8.3 -12.9l-4.6 0.0z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M31 27l5.5 9.2q-2.8 2.3 -5.5 0q-2.8 2.3 -5.5 0z'/%3E%3Cpath fill='%232f6b62' d='M54 37l6.6 10.6l-3.3 0.0l5.9 9.2l-3.3 0.0l6.6 10.6l-25.1 0.0l6.6 -10.6l-3.3 0.0l5.9 -9.2l-3.3 0.0z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M54 37l4.0 6.6q-2.0 1.7 -4.0 0q-2.0 1.7 -4.0 0z'/%3E%3Cpath fill='%232f6b62' d='M179 18l11.0 17.6l-5.5 0.0l9.9 15.4l-5.5 0.0l11.0 17.6l-41.8 0.0l11.0 -17.6l-5.5 0.0l9.9 -15.4l-5.5 0.0z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M179 18l6.6 11.0q-3.3 2.8 -6.6 0q-3.3 2.8 -6.6 0z'/%3E%3Cpath fill='%232f6b62' d='M204 33l7.0 11.2l-3.5 0.0l6.3 9.8l-3.5 0.0l7.0 11.2l-26.6 0.0l7.0 -11.2l-3.5 0.0l6.3 -9.8l-3.5 0.0z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M204 33l4.2 7.0q-2.1 1.8 -4.2 0q-2.1 1.8 -4.2 0z'/%3E%3Cpath d='M0 86Q67 64 134 84T224 77V110H0Z' fill='%23fff'/%3E%3C/svg%3E");
-  --kar-manzara-genis:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 96' preserveAspectRatio='xMidYMax slice'%3E%3Cpath d='M0 60Q160 35 333 58T640 48V96H0Z' fill='%2347656c'/%3E%3Cpath fill='%232f6b62' d='M90 23l8.0 12.8l-4.0 0.0l7.2 11.2l-4.0 0.0l8.0 12.8l-30.4 0.0l8.0 -12.8l-4.0 0.0l7.2 -11.2l-4.0 0.0z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M90 23l4.8 8.0q-2.4 2.0 -4.8 0q-2.4 2.0 -4.8 0z'/%3E%3Cpath fill='%232f6b62' d='M154 32l5.8 9.3l-2.9 0.0l5.2 8.1l-2.9 0.0l5.8 9.3l-22.0 0.0l5.8 -9.3l-2.9 0.0l5.2 -8.1l-2.9 0.0z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M154 32l3.5 5.8q-1.7 1.5 -3.5 0q-1.7 1.5 -3.5 0z'/%3E%3Cpath fill='%232f6b62' d='M512 15l9.6 15.4l-4.8 0.0l8.6 13.4l-4.8 0.0l9.6 15.4l-36.5 0.0l9.6 -15.4l-4.8 0.0l8.6 -13.4l-4.8 0.0z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M512 15l5.8 9.6q-2.9 2.4 -5.8 0q-2.9 2.4 -5.8 0z'/%3E%3Cpath fill='%232f6b62' d='M582 29l6.2 9.9l-3.1 0.0l5.6 8.7l-3.1 0.0l6.2 9.9l-23.6 0.0l6.2 -9.9l-3.1 0.0l5.6 -8.7l-3.1 0.0z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M582 29l3.7 6.2q-1.9 1.6 -3.7 0q-1.9 1.6 -3.7 0z'/%3E%3Cpath fill='%232f6b62' d='M288 35l5.0 8.0l-2.5 0.0l4.5 7.0l-2.5 0.0l5.0 8.0l-19.0 0.0l5.0 -8.0l-2.5 0.0l4.5 -7.0l-2.5 0.0z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M288 35l3.0 5.0q-1.5 1.2 -3.0 0q-1.5 1.2 -3.0 0z'/%3E%3Cpath d='M0 75Q192 56 384 73T640 67V96H0Z' fill='%23fff'/%3E%3C/svg%3E");
-  --kar-kure:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 16'%3E%3Cpath d='M4.4 8.6Q8 .6 16 .6T27.6 8.6Q25 6.8 22.6 9.2 20 7 16.8 9.6 13.6 7 10.6 9.4 7.6 6.8 4.4 8.6Z' fill='%23fff' stroke='%239fc0cc' stroke-width='.9'/%3E%3C/svg%3E");
-  --kar-golge:drop-shadow(0 1.5px 1.5px rgba(60,100,120,.3));
-}
+/* Yılbaşı kar süsü (çizim: src/lib/karCizim.ts). Kar yazıların arkasında yağar, kartların üstünde birikir; tıklamayı engellemez. */
 .kar-manzara { display:none }
+.kar-cam { position:absolute; left:0; bottom:0 }
 .kar-kutlama { margin:0; color:var(--primary); font-weight:600; font-size:15px; white-space:nowrap; grid-column:1/-1 }
-.kar-yagis { position:fixed; inset:0; width:100%; height:100%; z-index:35; pointer-events:none; transition:opacity 2s }
+.kar-gok { position:fixed; inset:0; z-index:-1; pointer-events:none }
+.kar-ortu { position:absolute; z-index:2; max-width:none; pointer-events:none }
+.kar-yan { position:absolute; left:0; top:0; z-index:-1; pointer-events:none }
+:root[data-kar] :is(.side,.login-art) { isolation:isolate }
+/* Ana sayfa ve giriş ekranının üstünde çok hafif soğuk gökyüzü */
+:root[data-kar] body:has(.kar-sahne) { background:linear-gradient(180deg,color-mix(in srgb,var(--paper) 78%,#d3eaf4) 0,var(--paper) 900px) no-repeat var(--paper) }
 @media screen {
-  /* Üst çubuğun alt kenarı */
-  :root[data-kar] .top::after { content:""; position:absolute; left:0; right:0; top:100%; height:16px; margin-top:-5px; pointer-events:none; background:var(--kar-birik) repeat-x; filter:var(--kar-golge) }
-  /* Küre simgesinin tepesi (okul kendi logosunu yüklediyse çizilmez) */
-  :root[data-kar] .top .brandline { position:relative }
-  :root[data-kar] .top .brandline:has(> svg)::before { content:""; position:absolute; left:0; top:calc(50% - 17px); width:32px; height:16px; pointer-events:none; background:var(--kar-kure) center/contain no-repeat }
-  /* Ana sayfadaki koyu özet kartı */
-  :root[data-kar] .as-hero { position:relative }
-  :root[data-kar] .as-hero::before { content:""; position:absolute; left:10px; right:10px; top:-11px; height:20px; pointer-events:none; background:var(--kar-kart) repeat-x; filter:var(--kar-golge);
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 16px calc(100% - 16px),transparent); mask-image:linear-gradient(90deg,transparent,#000 16px calc(100% - 16px),transparent) }
   /* Giriş ekranı */
-  :root[data-kar] .login-art { padding-bottom:112px }
-  :root[data-kar] .login-art::after { content:""; position:absolute; left:0; right:0; bottom:0; height:96px; pointer-events:none; background:var(--kar-manzara-genis) bottom/cover no-repeat }
+  :root[data-kar] .login-art { padding-bottom:170px }
+  :root[data-kar] .login-art .kar-manzara { display:block; position:absolute; left:0; right:0; bottom:0; height:150px; overflow:hidden; pointer-events:none; z-index:-1 }
 }
 @media screen and (max-width:860px) {
-  :root[data-kar] .login-art { padding-bottom:62px }
-  :root[data-kar] .login-art::after { height:62px }
+  :root[data-kar] .login-art { padding-bottom:78px }
+  :root[data-kar] .login-art .kar-manzara { height:96px; -webkit-mask-image:linear-gradient(transparent,#000 45px); mask-image:linear-gradient(transparent,#000 45px) }
 }
 /* Bilgisayarda yan menünün boş kalan altı; menü uzunsa yer kaplamadan kaybolur */
 @media screen and (min-width:861px) {
-  :root[data-kar] .kar-manzara { display:block; flex:0 1 110px; min-height:0; margin:auto -12px -18px; background:var(--kar-manzara) bottom/100% 110px no-repeat; pointer-events:none }
+  :root[data-kar] .side .kar-manzara { display:block; position:relative; overflow:hidden; flex:0 1 150px; min-height:0; margin:auto -12px -18px; pointer-events:none }
 }
 @media screen and (min-width:861px) and (max-height:900px) {
-  :root[data-kar] .kar-manzara { margin-bottom:-12px } /* menünün alt boşluğu alçak pencerede 12px */
+  :root[data-kar] .side .kar-manzara { margin-bottom:-12px } /* menünün alt boşluğu alçak pencerede 12px */
 }
+@media print { .kar-gok,.kar-ortu,.kar-yan,.kar-manzara { display:none!important } }

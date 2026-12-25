@@ -1,7 +1,7 @@
 // Yılbaşı kar süsü: tarih aralığında görünür, kişi kapatabilir, süre dolunca açık sayfada da kalkar; tıklamayı engellemez.
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { DEMO, login, shot } from './helpers'
+import { DEMO, login, menuSayfa, shot } from './helpers'
 
 const kar = (page: Page) => page.locator('html[data-kar]')
 const denetle = async (page: Page, ad: string) => {
@@ -20,7 +20,16 @@ test('telefonda veli: süs ve kutlama görünür, menüden kapatılır, seçim k
   await denetle(page, 'tel-giris')
   await login(page, ...DEMO.veli)
   await expect(page.getByText('Yeni yılınız kutlu olsun')).toBeVisible()
+  await expect(page.getByTestId('kar-yagis')).toHaveCSS('z-index', '-1') // yazıların arkasında yağar
+  await expect(page.getByTestId('kar-yagis'), 'yağış kısa sürer').toHaveCount(0, { timeout: 25_000 })
+  await expect(page.locator('main .as-hero > .kar-ortu')).toHaveCount(1)
   await denetle(page, 'tel-veli')
+  // Ana sayfaya dönünce yeniden yağmaz, biriken kar durur
+  await menuSayfa(page, 'Ödevler')
+  await expect(page.locator('.kar-ortu')).toHaveCount(0)
+  await page.goBack()
+  await expect(page.locator('main .as-hero > .kar-ortu')).toHaveCount(1)
+  await expect(page.getByTestId('kar-yagis')).toHaveCount(0)
   await page.getByRole('button', { name: /^Profil:/ }).click()
   const sec = page.getByRole('menuitemcheckbox', { name: /Kar süsü/ })
   await expect(sec).toBeChecked()
@@ -31,7 +40,7 @@ test('telefonda veli: süs ve kutlama görünür, menüden kapatılır, seçim k
   await page.reload()
   await expect(page.getByRole('heading', { name: /^Merhaba/ })).toBeVisible()
   await expect(kar(page)).toHaveCount(0)
-  await expect(page.getByTestId('kar-yagis')).toHaveCount(0)
+  await expect(page.locator('.kar-ortu, .kar-gok')).toHaveCount(0)
 })
 
 test('bilgisayarda öğretmen: menü altında manzara; 3 Ocak gecesi açık sayfada kendiliğinden kalkar', async ({ page }) => {
@@ -46,8 +55,10 @@ test('bilgisayarda öğretmen: menü altında manzara; 3 Ocak gecesi açık sayf
   await expect(page.locator('.side')).not.toHaveAttribute('data-asagi')
   await page.setViewportSize({ width: 1280, height: 480 })
   expect(await page.locator('.kar-manzara').evaluate((e) => e.getBoundingClientRect().height), 'dar pencerede menüye yer bırakır').toBeLessThan(60)
+  await expect(page.locator('.kar-cam')).toHaveCount(1)
   await page.clock.fastForward('03:00')
   await expect(kar(page)).toHaveCount(0)
+  await expect(page.locator('.kar-ortu, .kar-gok, .kar-cam')).toHaveCount(0)
   await expect(page.getByText('Yeni yılın kutlu olsun')).toHaveCount(0)
   await page.getByRole('button', { name: /^Profil:/ }).click()
   await expect(page.getByRole('button', { name: /^Temalar/ })).toBeVisible()
