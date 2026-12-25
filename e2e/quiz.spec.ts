@@ -92,10 +92,17 @@ test.describe.serial('Quizler', () => {
     await expect(page.getByText('Sınıf ortalaması (yalnız öğretmenler görür)')).toBeVisible()
     await expect(page.getByText('9 / 10')).toBeVisible()
     await denetle(page, 'pc-gonderildi')
-    await page.getByRole('button', { name: 'Sonucu düzelt' }).click()
+    // Eksik öğrenci varken düğme düzeltme değil, eksikleri girip gönderme der
+    await page.getByRole('button', { name: 'Eksik 4 öğrenciyi gir ve gönder' }).click()
     await page.getByLabel('Elif Yıldız: Yanlış', { exact: true }).fill('1')
-    await page.getByRole('button', { name: 'Düzeltmeyi kaydet (1)' }).click()
+    await page.getByRole('button', { name: 'Kaydet ve velilere gönder (1 öğrenci)' }).click()
     await expect(page.getByTestId('quiz-sonuc').filter({ hasText: 'Elif Yıldız' })).toContainText('9D 1Y 0B')
+    await page.getByRole('button', { name: 'Eksik 4 öğrenciyi gir ve gönder' }).click()
+    await denetle(page, 'pc-eksik-gir')
+    const kalan = page.getByTestId('quiz-satir').getByRole('button', { name: /hepsi doğru/ })
+    for (let n = 4; n > 0; n--) await kalan.first().click()
+    await page.getByRole('button', { name: 'Kaydet ve velilere gönder (4 öğrenci)' }).click()
+    await expect(page.getByRole('button', { name: 'Sonucu düzelt' })).toBeVisible()
   })
 
   test('veli bildirimden açar, yalnız kendi çocuğunu görür; öğrenci de görür', async ({ page }) => {
