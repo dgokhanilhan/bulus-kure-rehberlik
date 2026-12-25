@@ -13,7 +13,7 @@ import { useConversations, useFamilyTracks, useModules, useSettings } from '@/li
 import type { Notification } from '@/lib/types'
 import { ago } from '@/lib/format'
 import { Icon, SchoolLogo } from './Icon'
-import { KarSecici } from './Kar'
+import { KarManzara, KarSecici } from './Kar'
 import { useSchoolInfo } from '@/lib/files'
 import { hepsiniOkunduYap, ntype, useOkunmamisSayisi, useOpenNotification } from '@/lib/notifications'
 import { useIndicator } from './Indicator'
@@ -494,7 +494,7 @@ export function AppShell() {
           <Icon name="out" />
           Çıkış yap
         </button>
-        <span className="kar-manzara" aria-hidden="true" />
+        <KarManzara />
       </nav>
       <main className="view enter" key={enterKey}>
         <CevrimdisiKuyruk />

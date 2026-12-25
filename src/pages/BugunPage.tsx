@@ -12,6 +12,7 @@ import { LEVEL_COLOR, LEVEL_INK, gun, useAttendanceWatchlist } from '@/component
 import { useModules } from '@/lib/data'
 import { useAuth } from '@/auth/AuthProvider'
 import { usePanelLayout } from './PanelPage'
+import { KarSahne } from '@/components/Kar'
 
 // Bugün: her öğrenci bir kez, en önemli nedeniyle görünür (öncelik bu sırayla); diğer nedenleri satırda "ayrıca" ile yazılır.
 // Önceliğe göre: nedene göre bölümler; sınıfa göre: şube bölümleri. Her bölümde ilk 3 satır, "Tümünü gör" ile hepsi.
@@ -312,6 +313,7 @@ export default function BugunPage() {
           </span>
           <h1 className="hd">Bugün {new Set(data.all.map((o) => o.sid)).size} öğrenciye bakmalısın.</h1>
         </div>
+        <KarSahne />
         <Link className="btn pri" to="/denemeler">
           <Icon name="up" size={18} stroke={2} />
           Deneme yükle
