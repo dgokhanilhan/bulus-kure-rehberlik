@@ -1,6 +1,7 @@
 // Cumartesi programında deneme (0121): takvimdeki deneme önerilir, programa eklenir; denemedeki öğrenciler çakışan etütlerden
 // çıkar, 1. oturumun gözetmenine yoklama listesi yazılır; gözetmen değişince alınan yoklama korunur; takvimde tarih değişince uyarı.
 // 0123: yoklamayı sınıfın bütün gözetmenleri alır (2. oturumun gözetmeni de listeyi görür), gözetmen olmayan öğretmen alamaz.
+import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { DEMO, login, menu, service } from './helpers'
@@ -13,6 +14,15 @@ const TARIH = (() => {
   d.setUTCDate(d.getUTCDate() + ((6 - d.getUTCDay() + 7) % 7) + 7 * 7)
   return d.toISOString().slice(0, 10)
 })()
+/** PDF metni (MuPDF), boşluklar tek boşluğa indirilmiş */
+async function pdfMetni(path: string) {
+  // @ts-expect-error — saf JS
+  const { default: mupdf } = await import('../public/engine/mupdf/mupdf.js')
+  const doc = mupdf.Document.openDocument(new Uint8Array(readFileSync(path)), 'application/pdf')
+  let t = ''
+  for (let i = 0; i < doc.countPages(); i++) t += doc.loadPage(i).toStructuredText().asText() + '\n'
+  return t.replace(/\s+/g, ' ')
+}
 const BASLIK = 'DNE2E Deneme LGS'
 // Seçenek metni "Ad — dolu (…)" olabilir: ada göre seç
 const sec = async (sel: import('@playwright/test').Locator, ad: string) => {
@@ -118,6 +128,24 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
       `5|etut|${esra.full_name}|Öğleden sonra|1`,
     ])
   await expect(page.getByRole('button', { name: 'Kaydet' })).toBeDisabled()
+  // Dört PDF biçiminde de gözetmenin gireceği sınıf yazar (Sözel ve Sayısal)
+  for (const [ad, ek] of [
+    ['Klasik tablo', 'klasik'],
+    ['Büyük yazılı tablo', 'tablo'],
+    ['Özet ve öğretmen sayfaları', 'ogretmen'],
+    ['Telefon sayfaları', 'telefon'],
+  ] as const) {
+    await page.getByRole('button', { name: 'PDF indir / yazdır' }).click()
+    const pencere = page.getByRole('dialog', { name: 'PDF indir' })
+    const dl = page.waitForEvent('download')
+    await pencere.getByRole('button', { name: new RegExp(`^${ad}`) }).click()
+    const yol = `test-results/deneme-gozetmen-${ek}.pdf`
+    await (await dl).saveAs(yol)
+    await expect(pencere).toBeHidden()
+    const metin = await pdfMetni(yol)
+    expect(metin, ad).toContain('GÖZETMEN · Sözel (09:00–10:15) · 8/A')
+    expect(metin, ad).toContain('GÖZETMEN · Sayısal (10:45–12:05) · 8/A')
+  }
   const dn = (await svc.from('etut_denemeler').select('takvim_id, class_ids, oturumlar').eq('tarih', TARIH).single()).data!
   expect(dn.takvim_id).toBe(ev.id)
   expect(dn.class_ids).toEqual([sinif.id])

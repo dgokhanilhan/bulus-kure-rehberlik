@@ -14,7 +14,7 @@ Nöbet Takip öğretmen ve rehber öğretmen menüsündedir. Her öğretmen yaln
 - `teacher_duties`: RLS yalnız kendi okulunda kendi onaylı öğretmen kaydını okumaya izin verir. Doğrudan yazım kapalıdır; `save_teacher_duty` sahiplik ve öğretmen rolünü kontrol eder. Değişiklikler denetim kaydına girer.
 - `teacher_duty_reminders`: Türkiye tarihine göre günlük hatırlatma. Satır kilidi ve `reminded_on` aynı nöbet için tekrar/çakışan çalıştırmalarda çift bildirimi engeller.
 - `teacher_duty_reminders_on(date)` tarihli iç yardımcı testlerde gerçek bildirim davranışını hafta sonundan bağımsız doğrular. İki bildirim fonksiyonuna anonim ve kullanıcı RPC erişimi kapalıdır; yalnız service_role ve veritabanı işi çalıştırır.
-- Cron UTC `*/15 4-14 * * 1-5`, Türkiye saati 07.00–17.45. O gün eklenen nöbet bir sonraki çalışmada hatırlatılır. Uygulama içi bildirimdir; e-posta/push değildir.
+- Cron UTC `*/15 6-14 * * 1-5` (0133), Türkiye saati 09.00–17.45. O gün eklenen nöbet bir sonraki çalışmada hatırlatılır. Uygulama içi bildirimdir; e-posta/push değildir.
 - Yönetim → Bildirim ayarları → Nöbet hatırlatması kapatılabilir. Kapalıyken o gün atlanan hatırlatma aynı gün geriye dönük gönderilmez.
 
 Canlı migration ve yayın ayrıca onay gerektirir. Yerel uygulama için kullanıcı onayı alınmıştır.

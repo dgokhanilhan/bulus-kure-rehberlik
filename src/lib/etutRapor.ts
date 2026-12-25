@@ -2,6 +2,7 @@
 // Kaynak: o günün etüt programı (etut_hucreler + etut_ogrenciler yoklaması), kademedeki öğrenciler, etüt talepleri.
 // Veri uydurulmaz: yoklaması alınmayan kayıt "yoklama yok" kalır, katılıma girmez.
 
+import { mesgulMetni } from './denemeYoklama'
 import type { Kademe, Saat } from './etut'
 
 export type EtutTuru = 'akilli' | 'grup' | 'eksik' | 'birebir' | 'talep' | 'konu' | 'sinif' | 'deneme'
@@ -240,7 +241,7 @@ export function etutRaporu(g: RaporGirdi): Rapor {
 
   const mMap = new Map<string, { ogretmen: string; dersler: number[]; not: string }>()
   for (const h of mesgulH) {
-    const not = (h.tur === 'mesgul' ? h.aciklama : h.konu)?.trim() || (h.tur === 'mesgul' ? 'Meşgul' : 'Öğrenci yazılmadı')
+    const not = h.tur === 'mesgul' ? mesgulMetni(h) : h.konu?.trim() || 'Öğrenci yazılmadı'
     const k = `${h.teacher_id ?? h.teacher_name}|${not}`
     const o = mMap.get(k) ?? { ogretmen: h.teacher_name, dersler: [], not }
     o.dersler.push(h.ders)

@@ -79,7 +79,7 @@ import { EsAyarModal, EsSaatModal } from './EtutSinifi'
 import { esAcik, esMi, esOgretmenSec, etutSinifiPlani, type DigerHucre } from '@/lib/etutSinifi'
 import { BosSaatOnerileri } from './EtutOneri'
 import { DenemeModal } from './EtutDeneme'
-import { dnSablon, oturumDersleri, oturumSaati, dersEtiketi, hucreSaati, denemeDersleri, denemeHucresiMi, denemeUygula, denemeYoklamaMi, gozetmenDoluluk, hucreImza, type EtutDeneme } from '@/lib/denemeYoklama'
+import { dnSablon, mesgulMetni, oturumDersleri, oturumSaati, dersEtiketi, hucreSaati, denemeDersleri, denemeHucresiMi, denemeUygula, denemeYoklamaMi, gozetmenDoluluk, hucreImza, type EtutDeneme } from '@/lib/denemeYoklama'
 import { etutDenemeKaydet, etutDenemeSil, useEtutDenemeleri, useEtutDenemeTakvimBaglari, useGozetmenBulOturumlari } from '@/lib/etutData'
 import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
@@ -454,7 +454,7 @@ function PlanView() {
             const h = cellOf(r, d)
             if (!h) return null
             return h.tur === 'mesgul'
-              ? { tur: 'mesgul' as const, aciklama: h.aciklama ?? '', renk: mesgulRenk(h.aciklama) }
+              ? { tur: 'mesgul' as const, aciklama: mesgulMetni(h), renk: mesgulRenk(h.aciklama) }
               : {
                   tur: 'etut' as const,
                   konu: h.konu ?? '',
@@ -736,10 +736,7 @@ function PlanView() {
                               <span className="m">Yoklama · {h.ogrenciler.length} öğrenci</span>
                             </>
                           ) : h.tur === 'mesgul' ? (
-                            <span>
-                              {h.aciklama || 'Meşgul'}
-                              {dh && h.konu ? ` · ${h.konu.replace(/^Deneme gözetmeni · /, '')}` : ''}
-                            </span>
+                            <span>{mesgulMetni(h)}</span>
                           ) : (
                             <>
                               <b>{es ? `Etüt sınıfı${h.salon ? ` · ${h.salon}` : ''}` : h.konu}</b>
@@ -1661,7 +1658,7 @@ function ProgramOku({ gun }: { gun: EtutGun }) {
                 const h = (q.data ?? []).find((x) => x.teacher_name === r && x.ders === d)
                 return (
                   <td key={d} className={h?.tur === 'mesgul' ? `et-busytd ${mesgulRenk(h.aciklama) ?? ''}` : ''}>
-                    {!h ? '—' : h.tur === 'mesgul' ? h.aciklama || 'Meşgul' : `${h.konu}${h.salon ? ` · ${h.salon}` : ''}`}
+                    {!h ? '—' : h.tur === 'mesgul' ? mesgulMetni(h) : `${h.konu}${h.salon ? ` · ${h.salon}` : ''}`}
                   </td>
                 )
               })}
