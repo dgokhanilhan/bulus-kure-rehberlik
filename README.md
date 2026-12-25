@@ -1,6 +1,6 @@
 # Buluş Küre Koleji · Rehberlik & Mentörlük
 
-8. sınıf LGS öğrencilerinin deneme sonuçlarını, konu (kazanım) hatalarını, görevlerini, görüşmelerini ve raporlarını
+8\. sınıf LGS öğrencilerinin deneme sonuçlarını, konu (kazanım) hatalarını, görevlerini, görüşmelerini ve raporlarını
 tek yerde tutan web uygulaması. Proje kuralları: [`CLAUDE.md`](CLAUDE.md) · yol haritası: [`docs/yol-haritasi.md`](docs/yol-haritasi.md).
 
 Lisans: **AGPL-3.0-or-later** ([`LICENSE`](LICENSE)). PDF motoru MuPDF (AGPL) içerir; uygulamayı kullananlara kaynak
