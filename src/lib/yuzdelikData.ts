@@ -8,7 +8,7 @@ let seq = 0
 
 export async function dereceOku(file: File): Promise<DereceDosyasi> {
   if (file.size > 30 * 1024 * 1024) throw new Error('Dosya en fazla 30 MB olabilir.')
-  worker ??= new Worker('/engine/derece-worker.mjs?v=derece-2', { type: 'module' })
+  worker ??= new Worker('/engine/derece-worker.mjs?v=derece-3', { type: 'module' })
   const w = worker
   const id = ++seq
   const bytes = new Uint8Array(await file.arrayBuffer())
