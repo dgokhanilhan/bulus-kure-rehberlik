@@ -3,14 +3,15 @@
 // Hesaplar saf modülde (lib/sinifAnalizi.ts); bu dosya yalnız gösterim.
 import { yuzdeSatiri } from '@/components/Yuzdelik'
 import { yuzdeYaz } from '@/lib/yuzdelik'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { fmt, outcomeCode, signed, type Subject } from '@/lib/analiz'
-import { useClassAttendance, useMeetings, useSchoolSettings, useStudents, useTasks } from '@/lib/data'
+import { fmt, signed, type Dataset, type Subject } from '@/lib/analiz'
+import { useClassAttendance, useClasses, useMeetings, useSchoolSettings, useStudents, useTasks } from '@/lib/data'
 import { useExamContext } from '@/lib/sinavBaglami'
-import { ISARET_TR, sinifAnalizi, type Isaret, type OgrenciSatiri } from '@/lib/sinifAnalizi'
+import { ISARET_TR, konuYazisi, ortalamayaGore, sinifAnalizi, type Isaret, type OgrenciSatiri, type SinifAnalizi as Analiz } from '@/lib/sinifAnalizi'
+import { ogretmenAnalizi, ogretmenAnaliziDosyaAdi } from '@/lib/ogretmenAnalizi'
 import { denemeKisaAd } from '@/lib/denemeAd'
-import { todayISO, trD } from '@/lib/format'
+import { todayISO, trD, trDY } from '@/lib/format'
 import { useSchoolInfo } from '@/lib/files'
 import { useAyar } from '@/lib/ayarlar'
 import { Icon } from '@/components/Icon'
@@ -31,13 +32,15 @@ export const heatStyle = (p: number | null): React.CSSProperties =>
           ? { background: 'var(--heat-3)', color: 'var(--ink-fixed)' }
           : { background: 'var(--heat-4)', color: '#fff' }
 
-type Sira = 'sira' | 'ad' | 'net' | 'degisim' | 'ort' | 'tekrar' | 'hedef' | 'gorev' | 'gorusme' | 'devamsiz'
+type Sira = 'sira' | 'ad' | 'ort' | 'sonsira' | 'net' | 'siradeg' | 'degisim' | 'tekrar' | 'hedef' | 'gorev' | 'gorusme' | 'devamsiz'
 const KOLON: [Sira, string][] = [
   ['sira', 'Sıra'],
   ['ad', 'Öğrenci'],
-  ['net', 'Son puan / net'],
-  ['degisim', 'Değişim'],
   ['ort', 'Ort. net'],
+  ['sonsira', 'Son deneme sırası'],
+  ['net', 'Son deneme puanı / neti'],
+  ['siradeg', 'Sıra değişim'],
+  ['degisim', 'Net değişim'],
   ['tekrar', 'Tekrar eden hata'],
   ['hedef', 'Hedefe göre'],
   ['gorev', 'Açık görev'],
@@ -76,27 +79,34 @@ function Degisim({ v, birim = 'net', ters = false }: { v: number | null; birim?:
   )
 }
 
-/** brans verilirse (branş öğretmeni) analiz yalnız o öğretmenin dersini kapsar: netler ve sıra o dersten, puan gösterilmez. */
-export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: string; grade: number | null; onBack: () => void; brans?: string | null }) {
-  const nav = useNavigate()
-  const toast = useToast()
-  const ayar = useAyar()
-  const info = useSchoolInfo()
+function indir(blob: Blob, ad: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = ad
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+}
+async function ogretmenPdfIndir(A: Analiz, ds: Dataset, b: Parameters<typeof ogretmenAnalizi>[2]) {
+  const { ogretmenAnaliziPdfBlob } = await import('@/lib/ogretmenAnalizPdf')
+  indir(await ogretmenAnaliziPdfBlob(ogretmenAnalizi(A, ds, b)), ogretmenAnaliziDosyaAdi(b.sinif))
+}
+
+const HIC: string[] = []
+/** Bir sınıfın analizi: yalnız kullanıcının görebildiği öğrenci ve sonuçlar (RLS) */
+function useSinifAnalizi(cls: string, grade: number | null, brans: string | null | undefined, secim?: ReturnType<typeof useDenemeSecimi>) {
   const students = useStudents()
   const tasks = useTasks()
   const meetings = useMeetings()
   const settings = useSchoolSettings()
   const dsq = useExamContext(grade)
   const bugun = todayISO()
+  const kapsam = secim?.kapsam ?? 'tum'
+  const secili = secim?.secili ?? HIC
   const sinif = useMemo(() => (students.data ?? []).filter((s) => s.class_name === cls).sort((a, b) => a.full_name.localeCompare(b.full_name, 'tr')), [students.data, cls])
   const att = useClassAttendance(
     sinif.map((s) => s.id),
     yilBasi(bugun),
   )
-  const [sira, setSira] = useState<{ k: Sira; artan: boolean }>({ k: 'sira', artan: true })
-  const [suz, setSuz] = useState<Isaret | 'hepsi'>('hepsi')
-  const [busy, setBusy] = useState(false)
-  const secim = useDenemeSecimi()
   // Branş öğretmeni: yalnız kendi dersi (eşleşen ders yoksa bütün dersler). Sonra analiz kapsamındaki denemeler.
   const kaynak = useMemo(() => {
     if (!dsq.data) return null
@@ -108,8 +118,8 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
     return { base, hepsi, dersli: codes.length > 0 }
   }, [dsq.data, brans, sinif])
   const dsSel = useMemo(
-    () => (kaynak ? denemeSuz(kaynak.base, kapsamDenemeleri(kaynak.hepsi, secim.kapsam, secim.secili)) : null),
-    [kaynak, secim.kapsam, secim.secili],
+    () => (kaynak ? denemeSuz(kaynak.base, kapsamDenemeleri(kaynak.hepsi, kapsam, secili)) : null),
+    [kaynak, kapsam, secili],
   )
 
   const A = useMemo(() => {
@@ -123,7 +133,59 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
       ayar: { netDusus },
     })
   }, [dsSel, students.data, sinif, tasks.data, meetings.data, att.data, settings.data, bugun])
+  return { A, dsSel, kaynak, sinif, dsq, bugun, students, bekliyor: [students, tasks, meetings, settings, att].some((q) => q.isLoading) || dsq.isLoading, hata: students.isError || tasks.isError || att.isError || dsq.isError }
+}
 
+/** Ekranda bir şey göstermeden tek sınıfın Öğretmen Analizi'ni indirir */
+function TopluPdf({ ad, grade, brans, bitti }: { ad: string; grade: number | null; brans?: string | null; bitti: (s: 'indi' | 'bos' | 'hata') => void }) {
+  const ayar = useAyar()
+  const info = useSchoolInfo()
+  const v = useSinifAnalizi(ad, grade, brans)
+  const basladi = useRef(false)
+  const hazir = !v.bekliyor && !info.isLoading
+  useEffect(() => {
+    if (!hazir || basladi.current) return
+    basladi.current = true
+    void (async () => {
+      if (v.hata || !v.A || !v.dsSel) return bitti(v.hata ? 'hata' : 'bos')
+      if (!v.A.denemeler.length) return bitti('bos')
+      try {
+        await ogretmenPdfIndir(v.A, v.dsSel, {
+          sinif: ad,
+          okul: info.data?.name ?? KURUM.ad,
+          logo: ayar.bool('rapor.logo'),
+          tarih: trDY(v.bugun),
+          ders: v.kaynak?.dersli ? v.dsSel.subjects.map((x) => x.ad).join(', ') : null,
+        })
+        // Tarayıcı art arda inen dosyaları birbirine karıştırmasın
+        await new Promise((r) => setTimeout(r, 400))
+        bitti('indi')
+      } catch {
+        bitti('hata')
+      }
+    })()
+  })
+  return null
+}
+
+/** brans verilirse (branş öğretmeni) analiz yalnız o öğretmenin dersini kapsar: netler ve sıra o dersten, puan gösterilmez. */
+export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: string; grade: number | null; onBack: () => void; brans?: string | null }) {
+  const nav = useNavigate()
+  const toast = useToast()
+  const ayar = useAyar()
+  const info = useSchoolInfo()
+  const [sira, setSira] = useState<{ k: Sira; artan: boolean }>({ k: 'sira', artan: true })
+  const [suz, setSuz] = useState<Isaret | 'hepsi'>('hepsi')
+  const [busy, setBusy] = useState(false)
+  const secim = useDenemeSecimi()
+  const { A, dsSel, kaynak, sinif, dsq, bugun, students } = useSinifAnalizi(cls, grade, brans, secim)
+  // "Tüm sınıflar": öğrencilerini görebildiği sınıflar (yetki veritabanında, RLS); sırayla hazırlanır
+  const siniflar = useClasses()
+  const [toplu, setToplu] = useState<{ i: number; inen: number } | null>(null)
+  const subeler = useMemo(() => {
+    const dolu = new Set((students.data ?? []).map((x) => x.class_name))
+    return (siniflar.data ?? []).filter((c) => c.name && dolu.has(c.name)).map((c) => ({ ad: c.name, grade: c.grade ?? null }))
+  }, [siniflar.data, students.data])
   if (!A)
     return (
       <p className="m">
@@ -140,22 +202,28 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
   })
   const dersAd = (c: Subject) => ds.subjects.find((x) => x.code === c)?.short ?? c
   const ad = new Map(sinif.map((s) => [s.id, s.full_name]))
+  // Son denemeye girmeyenin eski puanından hesaplanan hedef farkı gösterilmez
+  const hedef = (r: OgrenciSatiri) => (r.sonDeneme ? r.hedefFark : null)
   const val = (r: OgrenciSatiri): number | string => {
     switch (sira.k) {
       case 'sira':
-        return r.son?.rank ?? 9999
+        return r.sira ?? 9999
       case 'ad':
         return r.student.full_name
       case 'net':
-        return -(r.son?.score ?? r.son?.net ?? -9999)
+        return -(r.sonDeneme?.score ?? r.sonDeneme?.net ?? -9999)
+      case 'sonsira':
+        return r.sonDeneme?.rank ?? 9999
+      case 'siradeg':
+        return r.sonSiraDegisim ?? 9999
       case 'degisim':
-        return r.netDegisim ?? 9999
+        return r.sonNetDegisim ?? 9999
       case 'ort':
         return -(r.ortalamaNet ?? -9999)
       case 'tekrar':
         return -r.tekrarEden
       case 'hedef':
-        return r.hedefFark ?? 9999
+        return hedef(r) ?? 9999
       case 'gorev':
         return -r.acikGorev
       case 'gorusme':
@@ -170,12 +238,26 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
       const x = val(a),
         y = val(b)
       const c = typeof x === 'string' ? x.localeCompare(String(y), 'tr') : x - (y as number)
-      return sira.artan ? c : -c
+      return (sira.artan ? c : -c) || a.student.full_name.localeCompare(b.student.full_name, 'tr')
     })
   const say = (i: Isaret) => A.satirlar.filter((r) => r.isaretler.includes(i)).length
   const sonD = A.denemeler.at(-1)
   const o = A.ozet
-  const netFark = o.sonOrtNet !== null && o.oncekiOrtNet !== null ? o.sonOrtNet - o.oncekiOrtNet : null
+  const netFark = o.netDegisim?.fark ?? null
+  // "Sıra / net değişim" sütunlarının karşılaştırdığı iki deneme
+  const oncekiD = A.denemeler.at(-2)
+  const karsilastirma = sonD && oncekiD ? `${denemeKisaAd(oncekiD)} → ${denemeKisaAd(sonD)}` : ''
+
+  async function ogretmenPdf() {
+    if (!A) return
+    setBusy(true)
+    try {
+      await ogretmenPdfIndir(A, ds, { sinif: cls, okul: info.data?.name ?? KURUM.ad, logo: ayar.bool('rapor.logo'), tarih: trDY(bugun), ders: dersBaslik })
+    } catch {
+      toast('PDF oluşturulamadı.', 'warn')
+    }
+    setBusy(false)
+  }
 
   async function pdfIndir() {
     if (!A) return
@@ -190,8 +272,7 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
         netler: {
           head: ['Öğrenci', ...A.denemeler.map((e) => e.name), 'Ort. net'],
           rows: [
-            ...[...A.satirlar]
-              .sort((a, b) => a.student.full_name.localeCompare(b.student.full_name, 'tr'))
+            ...ortalamayaGore(A.satirlar)
               .map((r) => [r.student.full_name, ...r.hucreler.map((h) => (h.net === null ? 'girmedi' : fmt(h.net))), r.ortalamaNet === null ? '—' : fmt(r.ortalamaNet)]),
             ['Sınıf ortalaması', ...denemeOrt.map((n) => (n === null ? '—' : fmt(n))), ''],
           ],
@@ -202,41 +283,37 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
           ['Deneme', String(o.deneme)],
           ['Katılım', o.katilim === null ? '—' : `%${Math.round(o.katilim * 100)}`],
           ['Son ort. puan', o.sonOrtPuan === null ? '—' : fmt(o.sonOrtPuan)],
-          ['Son ort. net', o.sonOrtNet === null ? '—' : `${fmt(o.sonOrtNet)}${netFark !== null ? ` (${signed(netFark)})` : ''}`],
+          ['Son ort. net', o.sonOrtNet === null ? '—' : fmt(o.sonOrtNet)],
+          ['Net değişimi (ortak öğrenci)', netFark === null ? '—' : `${signed(netFark)} (${o.netDegisim!.kisi} kişi)`],
         ],
         bulgular: A.bulgular.map((b) => b.metin),
         table: {
-          head: ['Sıra', 'Öğrenci', 'Son puan', 'Son net', 'Net değişim', 'Sıra değişim', 'Ort. net', 'Zayıf ders', 'Tekrar', 'Hedefe göre', 'Görev', 'Son görüşme', 'Devamsız'],
-          widths: [5, 17, 7, 7, 8, 8, 7, 9, 6, 8, 5, 8, 5],
-          rows: [...A.satirlar]
-            .sort((a, b) => (a.son?.rank ?? 9999) - (b.son?.rank ?? 9999))
-            .map((r) => [
-              r.son?.rank ? `${r.son.rank}.` : '—',
+          head: ['Sıra (ort. net)', 'Öğrenci', 'Ort. net', 'Son deneme sırası', 'Son deneme puanı', 'Son deneme neti', `Sıra değişim ${karsilastirma}`, `Net değişim ${karsilastirma}`, 'Zayıf ders', 'Tekrar', 'Hedefe göre', 'Görev', 'Son görüşme', 'Devamsız'],
+          widths: [5, 14, 5, 7, 7, 7, 9, 9, 8, 5, 7, 5, 6, 6],
+          rows: ortalamayaGore(A.satirlar).map((r) => [
+              r.sira ? `${r.sira}.` : '—',
               r.student.full_name,
-              r.son?.score != null ? fmt(r.son.score) : '—',
-              r.son?.net != null ? fmt(r.son.net) : '—',
-              r.netDegisim === null ? '—' : signed(r.netDegisim),
-              r.siraDegisim === null ? '—' : r.siraDegisim > 0 ? `↑${r.siraDegisim}` : r.siraDegisim < 0 ? `↓${-r.siraDegisim}` : '±0',
               r.ortalamaNet === null ? '—' : fmt(r.ortalamaNet),
+              r.sonDeneme ? (r.sonDeneme.rank ? `${r.sonDeneme.rank}.` : '—') : 'girmedi',
+              r.sonDeneme ? (r.sonDeneme.score != null ? fmt(r.sonDeneme.score) : '—') : 'girmedi',
+              r.sonDeneme ? fmt(r.sonDeneme.net!) : 'girmedi',
+              r.sonSiraDegisim === null ? '—' : r.sonSiraDegisim > 0 ? `↑${r.sonSiraDegisim}` : r.sonSiraDegisim < 0 ? `↓${-r.sonSiraDegisim}` : '±0',
+              r.sonNetDegisim === null ? '—' : signed(r.sonNetDegisim),
               r.zayifDers ? `${dersAd(r.zayifDers.code)} %${Math.round(r.zayifDers.pct)}` : '—',
               String(r.tekrarEden),
-              r.hedefFark === null ? '—' : signed(r.hedefFark),
+              hedef(r) === null ? '—' : signed(hedef(r)!),
               r.acikGorev ? `${r.acikGorev}${r.gecikenGorev ? ` (${r.gecikenGorev} gecikmiş)` : ''}` : '0',
               r.sonGorusme ? trD(r.sonGorusme) : 'yok',
               String(r.devamsiz),
             ]),
         },
         konular: A.konular.slice(0, 10).map((k) => ({
-          konu: `${outcomeCode(k.outcome)} ${k.outcome.title}`,
+          konu: konuYazisi(k.outcome),
           oran: `${k.yanlis.length}/${k.soruldu}`,
           ogrenciler: k.yanlis.map((id) => ad.get(id) ?? '').join(', '),
         })),
       })
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = `sinif-analizi-${cls.replace(/[^\p{L}\p{N}]+/gu, '-')}.pdf`
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+      indir(blob, `sinif-analizi-${cls.replace(/[^\p{L}\p{N}]+/gu, '-')}.pdf`)
     } catch {
       toast('PDF oluşturulamadı.', 'warn')
     }
@@ -262,9 +339,31 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
           <button type="button" className="btn" onClick={pdfIndir} disabled={busy || !A.denemeler.length}>
             <Icon name="doc" size={16} /> {busy ? 'Hazırlanıyor…' : 'PDF indir'}
           </button>
+          <button type="button" className="btn pri" onClick={ogretmenPdf} disabled={busy || !!toplu || !A.denemeler.length}>
+            <Icon name="doc" size={16} /> Öğretmen Analizi
+          </button>
+          {subeler.length > 1 && (
+            <button type="button" className="btn" onClick={() => setToplu({ i: 0, inen: 0 })} disabled={busy || !!toplu} aria-label="Tüm sınıflar: her sınıf için ayrı Öğretmen Analizi PDF'i">
+              {toplu ? `Hazırlanıyor… ${toplu.i + 1}/${subeler.length}` : 'Tüm sınıflar'}
+            </button>
+          )}
         </div>
       </div>
 
+      {toplu && subeler[toplu.i] && (
+        <TopluPdf
+          key={subeler[toplu.i]!.ad}
+          {...subeler[toplu.i]!}
+          brans={brans}
+          bitti={(sonuc) => {
+            const inen = toplu.inen + (sonuc === 'indi' ? 1 : 0)
+            if (sonuc === 'hata') toast(`${subeler[toplu.i]!.ad} için PDF oluşturulamadı.`, 'warn')
+            if (toplu.i + 1 < subeler.length) return setToplu({ i: toplu.i + 1, inen })
+            setToplu(null)
+            toast(inen ? `${inen} sınıfın Öğretmen Analizi indirildi` : 'Denemesi olan sınıf bulunamadı', inen ? undefined : 'warn')
+          }}
+        />
+      )}
       {kaynak && <DenemeSecici exams={kaynak.hepsi} s={secim} />}
       {!A.denemeler.length ? (
         <div className="empty a">Bu şubenin henüz yayında denemesi yok.</div>
@@ -290,6 +389,11 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
               </div>
               <div className="big">{o.sonOrtNet === null ? '—' : fmt(o.sonOrtNet)}</div>
               <Degisim v={netFark} />
+              {o.netDegisim && (
+                <div className="m" style={{ fontSize: 12 }}>
+                  iki denemeye de giren {o.netDegisim.kisi} öğrenci
+                </div>
+              )}
             </div>
           </section>
 
@@ -327,6 +431,10 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
                           {t}
                           {sira.k === k ? (sira.artan ? ' ▲' : ' ▼') : ''}
                         </button>
+                        {(k === 'siradeg' || k === 'degisim') && karsilastirma && (
+                          <div className="m" style={{ fontSize: 11.5, fontWeight: 400, textTransform: 'none', letterSpacing: 0, minWidth: 92 }}>{karsilastirma}</div>
+                        )}
+                        {k === 'sira' && <div className="m" style={{ fontSize: 11.5, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>ortalama nete göre</div>}
                       </th>
                     ))}
                     <th>Gidişat</th>
@@ -337,12 +445,7 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
                   {satirlar.map((r) => (
                     <tr key={r.student.id} className="click" tabIndex={0} onClick={() => nav(`/ogrenciler/${r.student.id}`)} onKeyDown={(e) => e.key === 'Enter' && nav(`/ogrenciler/${r.student.id}`)} data-testid="sinif-satir">
                       <td className="num" style={{ whiteSpace: 'nowrap' }}>
-                        <b>{r.son?.rank ? `${r.son.rank}.` : '—'}</b>
-                        {r.siraDegisim ? (
-                          <div style={{ fontSize: 12 }}>
-                            <Degisim v={r.siraDegisim} birim="sıra" />
-                          </div>
-                        ) : null}
+                        <b>{r.sira ? `${r.sira}.` : '—'}</b>
                       </td>
                       <td style={{ minWidth: 230 }}>
                         <b style={{ whiteSpace: 'nowrap' }}>{r.student.full_name}</b>
@@ -359,22 +462,34 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
                         )}
                       </td>
                       <td className="num">
-                        {r.son?.score != null ? fmt(r.son.score) : '—'}
-                        <div className="m" style={{ fontSize: 12 }}>
-                          {r.son?.net != null ? `${fmt(r.son.net)} net` : ''}
-                        </div>
-                        {r.son?.derece?.tr && (
-                          <div className="m" style={{ fontSize: 12, whiteSpace: 'nowrap' }} title={yuzdeSatiri(r.son.derece)}>
-                            TR ilk %{yuzdeYaz(r.son.derece.tr.y)}
-                          </div>
+                        <b>{r.ortalamaNet === null ? '—' : fmt(r.ortalamaNet)}</b>
+                      </td>
+                      <td className="num">{!r.sonDeneme ? <span className="m">girmedi</span> : r.sonDeneme.rank ? `${r.sonDeneme.rank}.` : '—'}</td>
+                      <td className="num">
+                        {!r.sonDeneme ? (
+                          <span className="m">girmedi</span>
+                        ) : (
+                          <>
+                            {r.sonDeneme.score != null ? fmt(r.sonDeneme.score) : '—'}
+                            <div className="m" style={{ fontSize: 12 }}>
+                              {fmt(r.sonDeneme.net!)} net
+                            </div>
+                            {r.sonDeneme.derece?.tr && (
+                              <div className="m" style={{ fontSize: 12, whiteSpace: 'nowrap' }} title={yuzdeSatiri(r.sonDeneme.derece)}>
+                                TR ilk %{yuzdeYaz(r.sonDeneme.derece.tr.y)}
+                              </div>
+                            )}
+                          </>
                         )}
                       </td>
                       <td>
-                        <Degisim v={r.netDegisim} />
+                        <Degisim v={r.sonSiraDegisim} birim="sıra" />
                       </td>
-                      <td className="num">{r.ortalamaNet === null ? '—' : fmt(r.ortalamaNet)}</td>
+                      <td>
+                        <Degisim v={r.sonNetDegisim} />
+                      </td>
                       <td className="num">{r.tekrarEden}</td>
-                      <td className="num">{r.hedefFark === null ? '—' : <Degisim v={r.hedefFark} birim="puan" />}</td>
+                      <td className="num">{hedef(r) === null ? '—' : <Degisim v={hedef(r)} birim="puan" />}</td>
                       <td className="num">
                         {r.acikGorev}
                         {r.gecikenGorev ? <div style={{ fontSize: 12, color: 'var(--signal-ink, var(--signal))' }}>{r.gecikenGorev} gecikmiş</div> : null}
@@ -413,9 +528,7 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
                   </tr>
                 </thead>
                 <tbody>
-                  {[...A.satirlar]
-                    .sort((a, b) => (a.son?.rank ?? 9999) - (b.son?.rank ?? 9999))
-                    .map((r) => (
+                  {ortalamayaGore(A.satirlar).map((r) => (
                       <tr key={r.student.id}>
                         <td>
                           <b>{r.student.full_name}</b>
@@ -463,7 +576,7 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
                   </tr>
                 </thead>
                 <tbody>
-                  {A.satirlar.map((r) => (
+                  {ortalamayaGore(A.satirlar).map((r) => (
                     <tr key={r.student.id}>
                       <td>
                         <b>{r.student.full_name}</b>
@@ -498,7 +611,7 @@ export default function SinifAnalizi({ cls, grade, onBack, brans }: { cls: strin
                 {A.konular.map((k) => (
                   <li key={k.outcome.code} style={{ fontSize: 14 }}>
                     <b>
-                      {outcomeCode(k.outcome)} {k.outcome.title}
+                      {konuYazisi(k.outcome)}
                     </b>{' '}
                     <span className="chip n">
                       {k.yanlis.length}/{k.soruldu} öğrenci yanlış

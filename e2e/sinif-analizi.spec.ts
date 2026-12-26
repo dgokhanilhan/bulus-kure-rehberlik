@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { DEMO, login, service, shot } from './helpers'
 
 test('sınıf analizi: özet, sıralı öğrenci tablosu, süzgeç, deneme deneme sıra, PDF; geri tuşu Sınıflar', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(120_000)
   const svc = service()
   const { data: cls } = await svc.from('students').select('id').eq('class_name', '8/B').is('archived_at', null)
   await login(page, ...DEMO.rehber)
@@ -18,8 +18,12 @@ test('sınıf analizi: özet, sıralı öğrenci tablosu, süzgeç, deneme denem
   await expect(page.getByTestId('sinif-ozet')).toContainText('Katılım')
   const rows = page.getByTestId('sinif-satir')
   await expect(rows).toHaveCount(cls!.length)
-  // Varsayılan sıra: son denemedeki sıra (1. en üstte)
+  // Varsayılan sıra: ortalama nete göre (1. en üstte, netler azalarak)
   await expect(rows.first().locator('td').first()).toContainText('1.')
+  const ortlar = (await rows.locator('td:nth-child(3)').allInnerTexts()).map((x) => (x.trim() === '—' ? -1 : Number(x.replace(',', '.'))))
+  expect(ortlar).toEqual([...ortlar].sort((a, b) => b - a))
+  // Konu adlarında teknik kimlik yok
+  await expect(page.getByTestId('sinif-bulgular')).not.toContainText(/pdf-topic|[0-9a-f]{8}-[0-9a-f]{4}/)
   // Ada göre sırala
   await page.getByRole('button', { name: 'Öğrenci', exact: true }).click()
   const names = await rows.locator('td:nth-child(2) b').allInnerTexts()
@@ -53,16 +57,32 @@ test('sınıf analizi: özet, sıralı öğrenci tablosu, süzgeç, deneme denem
   const dl = page.waitForEvent('download')
   await page.getByRole('button', { name: 'PDF indir' }).click()
   expect((await dl).suggestedFilename()).toBe('sinif-analizi-8-B.pdf')
+  await (await dl).saveAs('e2e-artifacts/sinif-analizi.pdf')
+  // Öğretmen Analizi: iki sayfalık PDF; "Tüm sınıflar" her sınıfı ayrı dosya olarak indirir
+  const dl2 = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Öğretmen Analizi', exact: true }).click()
+  const oa = await dl2
+  expect(oa.suggestedFilename()).toBe('8-B Sinif Analizi.pdf')
+  await oa.saveAs('e2e-artifacts/ogretmen-analizi.pdf')
+  const inen: string[] = []
+  page.on('download', (x) => inen.push(x.suggestedFilename()))
+  await page.getByRole('button', { name: /^Tüm sınıflar/ }).click()
+  await expect(page.getByText(/sınıfın Öğretmen Analizi indirildi/)).toBeVisible({ timeout: 45_000 })
+  expect(inen).toContain('8-A Sinif Analizi.pdf')
+  expect(inen).toContain('8-B Sinif Analizi.pdf')
+  expect(new Set(inen).size).toBe(inen.length)
   await page.goBack()
   await expect(page.getByRole('button', { name: 'Sınıf analizi' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Sınıflar' })).toBeVisible()
 })
 
-test('veli ve öğrenci Sınıflar ve sınıf analizini görmez', async ({ page }) => {
-  await login(page, ...DEMO.veli)
+for (const kim of ['veli', 'ogrenci'] as const)
+  test(`${kim} Sınıflar ve sınıf analizini görmez`, async ({ page }) => {
+  await login(page, DEMO[kim][0], DEMO[kim][1])
   await expect(page.getByRole('link', { name: 'Sınıflar', exact: true })).toHaveCount(0)
   await page.goto('/siniflar?gorunum=analiz')
   await expect(page.getByRole('heading', { name: /Sınıf analizi/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Öğretmen Analizi' })).toHaveCount(0)
 })
 
 test('branş öğretmeni: Sınıflar yalnız derse girdiği şubeler ve kendi dersi; deneme netleri; sınıf analizi o dersten', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sinifAnalizi, siralama } from './sinifAnalizi'
+import { konuYazisi, ortalamaSirasi, sinifAnalizi, siralama } from './sinifAnalizi'
 import type { Dataset, Question, Result } from './analiz'
 
 const q = (exam_id: string, q_no: number, code: string): Question => ({ exam_id, subject: 'MAT', q_no, correct_answer: 'A', outcome_code: code, match: 'code_exact' })
@@ -111,7 +111,7 @@ describe('sınıf analizi', () => {
       ['M.1', 3, 3],
       ['M.2', 1, 3],
     ])
-    expect(A.bulgular.map((b) => b.metin)).toContain('Son denemede sınıfın yarısından fazlası (3/3) aynı konuda yanlış yaptı: M.1 Kesirler.')
+    expect(A.bulgular.map((b) => b.metin)).toContain('Son denemede sınıfın yarısından fazlası (3/3) aynı konuda yanlış yaptı: Kesirler (M.1).')
     expect(A.ozet.sonOrtNet).toBeCloseTo((22 + 32 + 16) / 3)
   })
 })
@@ -125,4 +125,49 @@ it('birleşik oturum varsa yalnız o sınavda herkes nete göre sıralanır', ()
  expect(a.satirlar.find(r=>r.student.id==='b')!.hucreler.map(h=>h.rank)).toEqual([1,3])
  expect(a.satirlar.find(r=>r.student.id==='c')!.hucreler[1]!.rank).toBe(1)
  expect(a.satirlar.find(r=>r.student.id==='a')!.hucreler[1]!.score).toBeNull()
+})
+
+describe('ortalama nete göre sıra', () => {
+  const x = (id: string, ...netler: (number | null)[]) => ({ id, ad: id, netler })
+  const bir = (n: number | null) => (n === null ? null : Number(n.toFixed(1)))
+  it('girilmeyen deneme sıfır sayılmaz; beş denemesi olan, altı denemesi olanın önüne geçebilir', () => {
+    const l = ortalamaSirasi([x('Ada', 71.7, 72, 53, 67.3, 72.7, 74.3), x('Bora', 69.6, 68.7, 62.7, 67, 76.7, null)])
+    expect(l.map((r) => [r.id, r.sira, bir(r.ortalama), r.katildigi])).toEqual([['Bora', 1, 68.9, 5], ['Ada', 2, 68.5, 6]])
+  })
+  it('gösterilen bir ondalıkla eşit olanlar aynı sırada, sonraki sıra atlanır', () => {
+    const l = ortalamaSirasi([x('a', 60), x('b', 53.84), x('c', 53.76), x('d', 53.74), x('e', 10)])
+    expect(l.map((r) => r.sira)).toEqual([1, 2, 2, 4, 5])
+  })
+  it('tek denemesi olan sıralanır; hiç denemesi olmayan sonda ve sırasızdır', () => {
+    const l = ortalamaSirasi([x('bos', null, null), x('sifir', 0, null), x('tek', null, 40)])
+    expect(l.map((r) => [r.id, r.sira, r.ortalama])).toEqual([['tek', 1, 40], ['sifir', 2, 0], ['bos', null, null]])
+  })
+})
+
+describe('son deneme alanları', () => {
+  const A = sinifAnalizi(
+    ds([res('e1', 'a', 300, 10, 10), res('e1', 'b', 400, 15, 15), res('e1', 'c', 500, 20, 20), res('e2', 'a', 350, 12, 12), res('e2', 'b', 340, 11, 11)]),
+    [...OGR, { id: 'd', full_name: 'Derya' }],
+    { bugun: '2026-10-10' },
+  )
+  const row = (id: string) => A.satirlar.find((r) => r.student.id === id)!
+  it('son denemeye girmeyenin eski sırası ve değişimi gösterilmez; ortalama sırası yine vardır', () => {
+    expect(row('c')).toMatchObject({ sira: 1, sonDeneme: null, sonSiraDegisim: null, sonNetDegisim: null })
+    expect(row('c').isaretler).not.toContain('dusus')
+    expect(row('a').sonDeneme).toMatchObject({ rank: 1, net: 24 })
+    expect(row('a').sonSiraDegisim).toBe(2)
+    expect(row('d')).toMatchObject({ sira: null, sonDeneme: null, ortalamaNet: null })
+  })
+  it('net değişimi yalnız iki denemeye de girenlerle', () => {
+    expect(A.ozet.netDegisim).toEqual({ fark: -2, kisi: 2 }) // a +4, b −8
+    expect(A.ozet.sonGiren).toBe(2)
+  })
+})
+
+it('konu adında teknik kimlik görünmez', () => {
+  const o = { subject: 'FEN' }
+  expect(konuYazisi({ ...o, code: 'FEN:a2521916-6c5b', outcomeId: 'a2521916-6c5b', title: 'Basınç', display: null })).toBe('Basınç')
+  expect(konuYazisi({ ...o, code: 'FEN:a2521916-6c5b', outcomeId: 'a2521916-6c5b', title: 'İş ve enerji', display: 'FB.7.2.1' })).toBe('İş ve enerji (FB.7.2.1)')
+  expect(konuYazisi({ ...o, code: 'pdf-topic:MAT:KAREKÖKLÜ İFADELER', isTopic: true, title: 'KAREKÖKLÜ İFADELER' })).toBe('Kareköklü ifadeler')
+  expect(konuYazisi({ ...o, code: 'pdf-topic:FEN:DNA VE GENETİK KOD', isTopic: true, title: 'DNA VE GENETİK KOD' })).toBe('DNA ve genetik kod')
 })
