@@ -1,0 +1,32 @@
+/* Yüzük Yolculuğu teması: süsler. Renkler temalar.css'te. Bu dosya yalnız tema seçilince iner (src/lib/tema.ts). */
+:root:root:root[data-skin="yuzuk"] body{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%20120%22%20width%3D%22160%22%20height%3D%22120%22%3E%3Cpath%20d%3D%22M0%2030q40%20-14%2080%200t80%200M0%2090q40%20-14%2080%200t80%200%22%20fill%3D%22none%22%20stroke%3D%22%23b99a56%22%20stroke-width%3D%221%22%20opacity%3D%22.25%22%20stroke-dasharray%3D%225%206%22%2F%3E%3Cpath%20d%3D%22M112%2058l10%20-14%2010%2014M118%2058l12%20-18%2012%2018%22%20fill%3D%22none%22%20stroke%3D%22%23a8863f%22%20stroke-width%3D%221.1%22%20opacity%3D%22.28%22%2F%3E%3Cpath%20d%3D%22M22%2062l7%207m0%20-7l-7%207%22%20fill%3D%22none%22%20stroke%3D%22%239c3a12%22%20stroke-width%3D%221.4%22%20opacity%3D%22.25%22%2F%3E%3C%2Fsvg%3E") 0 0/160px 120px,#f0e4c6}
+:where(:root[data-skin="yuzuk"]) .card,:where(:root[data-skin="yuzuk"]) .as-exp,:where(:root[data-skin="yuzuk"]) .as-hero{border-radius:4px;border:1px solid #b8924a;box-shadow:inset 0 0 0 3px #f8efd6,inset 0 0 0 4px #cdaa63}
+:where(:root[data-skin="yuzuk"]) .as-hero{background:linear-gradient(120deg,#23452c,#14301d);border-color:#c79b3f;box-shadow:inset 0 0 0 3px #14301d,inset 0 0 0 4px #b58a34}
+:where(:root[data-skin="yuzuk"]) .btn.pri{border-radius:3px}
+@media(min-width:861px){:where(:root[data-skin="yuzuk"]) .side{background:linear-gradient(#1f3d27,#132a19)}}
+:where(:root[data-skin="yuzuk"]) .top::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:linear-gradient(90deg,#8b6312,#e3b851 50%,#8b6312)}
+@media (max-width:860px){:root:root:root[data-skin="yuzuk"] .side .nav{background:#f0e4c6f0}}
+
+/* Ana sayfa sahnesi (yalnız Ana sayfa: main[data-ana]); yazıların arkasında, tıklamayı engellemez */
+:root:root:root[data-skin="yuzuk"]{--resim:url("../../assets/tema/yuzuk.webp")}
+:root:root:root[data-skin="yuzuk"] main.view[data-ana]{position:relative}
+:root:root:root[data-skin="yuzuk"] main.view[data-ana]>.head:first-child{min-height:252px;align-items:flex-start;align-content:flex-start}
+:root:root:root[data-skin="yuzuk"] main.view[data-ana] .kar-kutlama{padding:3px 12px;border-radius:99px;background:#f0e4c6db}
+:root:root:root[data-skin="yuzuk"] main.view[data-ana]::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;pointer-events:none;height:318px;background:linear-gradient(90deg,#f0e4c68c 0,#f0e4c600 42%),var(--resim) 100% 14%/cover no-repeat;-webkit-mask:linear-gradient(#000 84%,transparent);mask:linear-gradient(#000 84%,transparent)}
+@media (max-width:599px){
+:root:root:root[data-skin="yuzuk"] main.view[data-ana]>.head:first-child{min-height:268px}
+:root:root:root[data-skin="yuzuk"] main.view[data-ana]::before{height:318px;background:linear-gradient(#f0e4c6 0,#f0e4c6 18%,#f0e4c6b8 27%,#f0e4c600 45%),var(--resim) 100% 100%/auto 262px no-repeat,#f0e4c6}
+}
+/* Giriş ekranı */
+:root:root:root[data-skin="yuzuk"] .login-art{background:linear-gradient(transparent 20%,#2f3f1ce6 78%),var(--resim) 100% 50%/cover no-repeat}
+:root:root:root[data-skin="yuzuk"] .login-art .orb{display:none}
+@media (min-width:861px){:root:root:root[data-skin="yuzuk"] .login-art .madalyon{top:28px;right:auto;left:28px;width:116px}} /* okul logosu çizimin yüzünü kapatmasın */
+@media (max-width:860px){:root:root:root[data-skin="yuzuk"] .login-art{background:linear-gradient(90deg,#2f3f1ceb 25%,#2f3f1cb3 70%,#2f3f1c40),var(--resim) 100% 30%/cover no-repeat}}
+/* Bilgisayarda yan menünün boş kalan altı; menü uzunsa yer kaplamadan kaybolur */
+@media screen and (min-width:861px){
+:root:root:root[data-skin="yuzuk"] .side::after{content:"";flex:0 1000 230px;min-height:0;margin:auto -12px -18px;background:var(--resim) 88% 100%/auto 230px no-repeat;-webkit-mask:linear-gradient(transparent,#000 88px);mask:linear-gradient(transparent,#000 88px);pointer-events:none}
+}
+@media screen and (min-width:861px) and (max-height:900px){:root:root:root[data-skin="yuzuk"] .side::after{margin-bottom:-12px}} /* menünün alt boşluğu alçak pencerede 12px */
+/* Kar süsü açıkken yan menüde ve girişte temanın kendi resmi kalır */
+:root:root:root[data-skin="yuzuk"] :is(.side,.login-art) .kar-manzara{display:none}
+@media print{:root:root:root[data-skin="yuzuk"] main.view[data-ana]::before{display:none}}

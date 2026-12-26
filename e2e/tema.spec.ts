@@ -7,7 +7,15 @@ import { DEMO, login, logout, service, shot } from './helpers'
 // Giriş animasyonu ortasında renkler yarı saydam ölçülmesin
 test.use({ reducedMotion: 'reduce' })
 
-const TEMALAR = [['defter', 'Okul Defteri'], ['gece', 'Gece Mavisi'], ['uzay', 'Uzay Üssü'], ['sakura', 'Sakura']] as const
+const TEMALAR = [['defter', 'Okul Defteri'], ['gece', 'Gece Mavisi'], ['uzay', 'Uzay Üssü'], ['sakura', 'Sakura'], ['bogaz', 'İstanbul Boğazı'], ['cam', 'Sıvı Cam'], ['buyucu', 'Büyücü Okulu'], ['yuzuk', 'Yüzük Yolculuğu'],
+  ['blok', 'Blok Dünya'], ['sarikirmizi', 'Sarı Kırmızı'], ['sarilacivert', 'Sarı Lacivert'], ['siyahbeyaz', 'Siyah Beyaz'], ['bordomavi', 'Bordo Mavi']] as const
+
+/** Seçicinin yaptığı gibi temayı anında uygular, hesaba kaydetmez (sayfa başına bir açılışla bütün temalar ölçülür). */
+async function temaDene(page: Page, id: string) {
+  await page.evaluate((t) => window.dispatchEvent(new CustomEvent('bk-tema', { detail: t })), id)
+  await expect(page.locator('html')).toHaveAttribute('data-skin', id)
+  await page.waitForTimeout(250) // süs dosyası ve yazı tipi
+}
 
 async function temaSec(page: Page, ad: string) {
   await page.getByRole('button', { name: /^Profil:/ }).click()
@@ -53,49 +61,68 @@ test('tema seçimi: varsayılan Buluş Küre, seçim kaydedilir, yenilemede ve y
   await expect.poll(async () => (await service().from('profiles').select('tema').eq('email', DEMO.ogrenci[0]).single()).data?.tema ?? null).toBeNull()
 })
 
+test('resimli tema: resim ve süsler yalnız seçilince iner, sahne yalnız Ana sayfada; menü uzunsa resim yazıya binmez', async ({ page }) => {
+  const inen: string[] = []
+  page.on('request', (r) => { if (!r.url().includes('?import') && /tema\/|bogaz|buyucu|yuzuk|blok|sarikirmizi|sarilacivert|siyahbeyaz|bordomavi/.test(r.url())) inen.push(r.url()) })
+  await login(page, ...DEMO.ogrenci)
+  await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
+  await page.waitForTimeout(500)
+  // Temayı seçmemiş kişi hiçbir tema dosyası indirmez
+  expect(inen.filter((u) => /\.(webp|svg)|styles\/tema\//.test(u))).toEqual([])
+  await temaSec(page, 'Sarı Kırmızı')
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'sarikirmizi')
+  await expect.poll(() => inen.some((u) => /sarikirmizi(?!-kucuk)[^/]*\.webp/.test(u))).toBe(true)
+  expect(inen.some((u) => /(bordomavi|buyucu)(?!-kucuk)[^/]*\.webp/.test(u))).toBe(false)
+  const sahne = () => page.locator('main.view').evaluate((m) => getComputedStyle(m, '::before').backgroundImage)
+  await expect.poll(sahne).toContain('sarikirmizi')
+  await expect.poll(async () => (await service().from('profiles').select('tema').eq('email', DEMO.ogrenci[0]).single()).data?.tema).toBe('sarikirmizi')
+  // Alçak pencere: menü sığmıyorsa resim yer kaplamaz, menü maddelerini kapatmaz
+  await page.setViewportSize({ width: 1280, height: 420 })
+  expect(await page.locator('nav.side').evaluate((n) => parseFloat(getComputedStyle(n, '::after').height))).toBeLessThan(5)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/ozet')
+  await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'sarikirmizi')
+  expect(await sahne()).toBe('none')
+  await temaSec(page, 'Buluş Küre')
+  await expect(page.locator('html')).not.toHaveAttribute('data-skin')
+})
+
 test('her temada öğrenci ekranları okunur (kontrast) ve hata yok', async ({ page }) => {
-  test.setTimeout(300_000) // 4 tema × birkaç ekran
+  test.setTimeout(300_000) // 13 tema × birkaç ekran
   const hatalar: string[] = []
   page.on('pageerror', (e) => hatalar.push(e.message))
   await login(page, ...DEMO.ogrenci)
   await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
-  for (const [id, ad] of TEMALAR) {
-    await temaSec(page, ad)
-    await expect(page.locator('html')).toHaveAttribute('data-skin', id)
-    await page.goto('/')
+  for (const yol of ['/panel', '/ozet', '/gorevler', '/takvim', '/raporlar']) {
+    await page.goto(yol)
     await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
-    await page.waitForTimeout(400)
-    await shot(page, `tema-${id}-ana`, false)
-    await kontrast(page, `${id} ana`)
-    for (const yol of ['/ozet', '/gorevler', '/takvim', '/raporlar']) {
-      await page.goto(yol)
-      await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
-      await page.waitForTimeout(500)
+    await page.waitForTimeout(500)
+    for (const [id] of TEMALAR) {
+      await temaDene(page, id)
+      if (yol === '/panel') await shot(page, `tema-${id}-ana`, false)
       await kontrast(page, `${id} ${yol}`)
     }
-    await page.goto('/')
   }
   expect(hatalar).toEqual([])
 })
 
 test('her temada rehber öğretmen ekranları okunur (tablolar, sınıf analizi)', async ({ page }) => {
-  test.setTimeout(300_000) // 4 tema × birkaç ekran
+  test.setTimeout(300_000) // 13 tema × birkaç ekran
   const hatalar: string[] = []
   page.on('pageerror', (e) => hatalar.push(e.message))
   await login(page, ...DEMO.rehber)
   await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
-  for (const [id, ad] of TEMALAR) {
-    await temaSec(page, ad)
-    for (const yol of ['/ogrenciler', '/denemeler', '/siniflar']) {
-      await page.goto(yol)
-      await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
-      await page.waitForTimeout(500)
+  for (const yol of ['/ogrenciler', '/denemeler', '/siniflar']) {
+    await page.goto(yol)
+    await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
+    await page.waitForTimeout(500)
+    for (const [id] of TEMALAR) {
+      await temaDene(page, id)
+      if (yol === '/siniflar') await shot(page, `tema-${id}-siniflar`, false)
       await kontrast(page, `${id} ${yol}`)
     }
-    await shot(page, `tema-${id}-siniflar`, false)
-    await page.goto('/')
   }
-  await temaSec(page, 'Buluş Küre')
   expect(hatalar).toEqual([])
 })
 
@@ -133,10 +160,10 @@ test('kaldırılan temayı seçmiş kişi en yakın temayla açılır (koyu → 
   await login(page, ...DEMO.ogrenci)
   await expect(page.getByRole('button', { name: /^Profil:/ })).toBeVisible()
   await expect(page.locator('html')).not.toHaveAttribute('data-skin')
-  // Seçicide 5 tema var
+  // Seçicide 14 tema var
   await page.getByRole('button', { name: /^Profil:/ }).click()
   await page.getByRole('button', { name: /^Temalar/ }).click()
-  await expect(page.getByRole('radiogroup', { name: 'Temalar' }).getByRole('radio')).toHaveCount(5)
+  await expect(page.getByRole('radiogroup', { name: 'Temalar' }).getByRole('radio')).toHaveCount(14)
   await page.keyboard.press('Escape')
   await service().from('profiles').update({ tema: null }).eq('email', DEMO.ogrenci[0])
 })

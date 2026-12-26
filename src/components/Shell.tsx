@@ -496,7 +496,7 @@ export function AppShell() {
         </button>
         <KarManzara />
       </nav>
-      <main className="view enter" key={enterKey}>
+      <main className="view enter" key={enterKey} data-ana={loc.pathname === '/panel' ? '' : undefined}>
         <CevrimdisiKuyruk />
         {aktifGrup && aktifGrup.uyeler.length > 1 && (
           <nav className="alt-menu" aria-label="Bölüm sayfaları">

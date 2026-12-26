@@ -5,6 +5,11 @@ import { Icon } from '@/components/Icon'
 import { supabase } from '@/lib/supabase'
 import { TEMALAR, VARSAYILAN_TEMA, cihazTemasi, cihazTemasiYaz, temaGecerli, temaUygula } from '@/lib/tema'
 
+// Seçicideki küçük resimler: ayrı dosyalar, yalnız "Temalar" açılınca iner
+const RESIM = Object.fromEntries(
+  Object.entries(import.meta.glob<string>('../assets/tema/*-kucuk.webp', { eager: true, query: '?url&no-inline', import: 'default' })).map(([yol, url]) => [yol.replace(/^.*\/|-kucuk\.webp$/g, ''), url]),
+)
+
 const OLAY = 'bk-tema'
 
 /** Seçili temayı sayfaya uygular: oturum varsa profildeki seçim, yoksa bu cihazda son kullanılan tema. */
@@ -45,7 +50,7 @@ export function TemaSecici() {
   return (
     <>
       <button type="button" className="pitem tema-ac" aria-expanded={acik} aria-controls="tema-panel" onClick={() => setAcik(!acik)}>
-        <span className="tema-nokta" style={{ background: `linear-gradient(135deg, ${tema?.zemin} 50%, ${tema?.vurgu} 50%)` }} aria-hidden="true" />
+        <span className="tema-nokta" style={{ background: tema?.zemin.startsWith('#') ? `linear-gradient(135deg, ${tema.zemin} 50%, ${tema.vurgu} 50%)` : tema?.zemin }} aria-hidden="true" />
         <span style={{ flex: 1 }}>
           Temalar <small className="m">· {tema?.ad}</small>
         </span>
@@ -58,8 +63,8 @@ export function TemaSecici() {
           <div className="tema-grid" role="radiogroup" aria-label="Temalar">
             {TEMALAR.map((t) => (
               <button key={t.id} type="button" role="radio" aria-checked={secili === t.id} aria-label={t.ad} className="tema-k" onClick={() => void sec(t.id)}>
-                <span className="tema-ornek" style={{ background: t.zemin }} aria-hidden="true">
-                  <span style={{ background: t.vurgu }} />
+                <span className="tema-ornek" style={{ background: RESIM[t.id] ? `url("${RESIM[t.id]}") center/cover` : t.zemin }} aria-hidden="true">
+                  {!RESIM[t.id] && <span style={{ background: t.vurgu }} />}
                 </span>
                 <span className="tema-ad" aria-hidden="true">
                   {t.ad}
