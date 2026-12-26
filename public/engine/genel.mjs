@@ -5,7 +5,7 @@
 import mupdf from './mupdf/mupdf.js'
 import { sha256 } from './hashes/sha2.js'
 
-export const ENGINE = 'genel-1.3.6'
+export const ENGINE = 'genel-1.4.0'
 const num = (s) => {
   const t = String(s ?? '')
     .trim()
@@ -378,6 +378,52 @@ export const FAMILIES = {
     },
     // Kazanım tablosu soru numarası vermez: soru → kazanım bağı öğrencilerin sonuçlarından çözülür (daKazanimBagla)
     finish: (recs, pages, det) => daKazanimBagla(recs, pages, det),
+  },
+  PARAF: {
+    format: 'PARAF_SONUC_BELGESI_V1',
+    publisher: 'Paraf Yayınları',
+    wrongPerCorrect: 4,
+    title: (p) => prHeader(p)?.title ?? null,
+    student: (p) => prHeader(p),
+    ilkSayfa: (pages) => pages.find(prSonuc),
+    examType: (p) => (p.lines.some((l) => l.x < 60 && l.t === 'TYT') ? 'TYT' : null),
+    detect(pages) {
+      const p0 = pages.find(prSonuc)
+      if (!p0) return { score: 0, evidence: [] }
+      const h = prHeader(p0),
+        konu = pages.filter(prKonu).length,
+        n = pages.filter(prSonuc).length
+      const ev = ['"Ders / Test" · "Puan Türü" · "Cevap Anahtarı" sonuç sayfası']
+      if (h) ev.push('Öğrenci · Sınıf · Öğr.No başlığı')
+      if (konu) ev.push(`${konu} sayfada konu tablosu (sonuç + konu sayfa çifti; ${n} öğrenci)`)
+      return { score: 0.5 + (h ? 0.2 : 0) + (konu ? 0.25 : 0), evidence: ev }
+    },
+    parse(pages) {
+      const recs = [],
+        failed = []
+      pages.forEach((p, i) => {
+        if (prKonu(p) && (!pages[i - 1] || !prSonuc(pages[i - 1]))) failed.push({ page: p.n, error: 'Konu sayfasının öğrenci sonuç sayfası bulunamadı.' })
+        if (!prSonuc(p)) return // okul net listesi / konu sayfası
+        const h = prHeader(p),
+          secs = prSections(p)
+        if (!h?.name || !secs.length) return failed.push({ page: p.n, error: 'Öğrenci veya ders tablosu okunamadı.' })
+        const k = pages[i + 1]
+        const kz = k && prKonu(k) && prHeader(k)?.name === h.name && prHeader(k)?.number === h.number ? k : null
+        recs.push({
+          page: p.n,
+          pages: kz ? [p.n, kz.n] : [p.n],
+          student: { name: h.name, number: h.number, class: h.class, classGrade: h.classGrade },
+          exam: { title: h.title },
+          score: prScore(p),
+          sections: secs,
+          items: prItems(p, secs),
+          warnings: kz ? [] : ['KAZANIM_PAGE_MISSING'],
+        })
+      })
+      return { recs, failed }
+    },
+    // Konu tablosu soru numarası vermez: soru → konu bağı öğrencilerin sonuçlarından çözülür (prKonuBagla)
+    finish: (recs, pages, det) => prKonuBagla(recs, pages, det),
   },
   HIZ_LISE: {
     format: 'HIZ_LISE_KARNE_V1',
@@ -807,6 +853,387 @@ function daItems(p, secs) {
     })
   })
   return items
+}
+
+// ---------------------------------------------------------------- Paraf sonuç belgesi (lise; TYT düzeni)
+// Öğrenci başına iki sayfa: sonuç (ders tablosu + test başına soru no / cevap / "Cevap Anahtarı" satırları) ve konu tablosu
+// (test → ders → konu satırı: S, D, Y, B%). Konu satırında soru numarası yoktur. Cevap anahtarında "K" iptal sorudur;
+// işareti karnedeki gibi büyük/küçük harften okunur (boş bırakılan iptal soru doğru sayılmaz).
+const PR_DERS = [
+  // tablo adı, bölüm adı, test, testteki ilk soru
+  ['Türkçe', 'Türkçe', 'TYT Türkçe', 0],
+  ['Tarih-1', 'Tarih', 'TYT Sosyal', 0],
+  ['Coğrafya-1', 'Coğrafya', 'TYT Sosyal', 5],
+  ['Felsefe', 'Felsefe', 'TYT Sosyal', 10],
+  ['Din Kül. ve Ahl. Bil.', 'Din Kültürü', 'TYT Sosyal', 15],
+  ['TYT Matematik', 'Matematik', 'TYT Matematik', 0],
+  ['Fizik', 'Fizik', 'TYT Fen', 0],
+  ['Kimya', 'Kimya', 'TYT Fen', 7],
+  ['Biyoloji', 'Biyoloji', 'TYT Fen', 14],
+]
+// Konu tablosundaki ders → bölüm ve bölümdeki soru aralığı (Matematik testi: Matematik-1 + Geometri)
+const PR_KONU_DERS = {
+  Türkçe: ['Türkçe', 0],
+  'Tarih-1': ['Tarih', 0],
+  'Coğrafya-1': ['Coğrafya', 0],
+  Felsefe: ['Felsefe', 0],
+  'Din Kül. ve Ahl. Bil.': ['Din Kültürü', 0],
+  'Matematik-1': ['Matematik', 0],
+  Geometri: ['Matematik', 30],
+  Fizik: ['Fizik', 0],
+  Kimya: ['Kimya', 0],
+  Biyoloji: ['Biyoloji', 0],
+}
+const prBaslik = (p) => p.lines.some((l) => l.t === 'Öğr.No') && p.lines.some((l) => l.t === 'Öğrenci')
+const prSonuc = (p) => prBaslik(p) && p.lines.some((l) => l.t === 'Ders / Test') && p.lines.some((l) => l.t === 'Cevap Anahtarı')
+const prKonu = (p) => prBaslik(p) && !prSonuc(p) && p.lines.some((l) => l.t === 'B%')
+const prSatir = (p, y, h = 3) => p.lines.filter((l) => Math.abs(l.y - y) < h).sort((a, b) => a.x - b.x)
+function prHeader(p) {
+  const L = (t) => p.lines.find((l) => l.t === t && l.y < 90)
+  const o = L('Öğrenci'),
+    sn = L('Sınıf'),
+    no = L('Öğr.No')
+  if (!o || !sn || !no) return null
+  const row = prSatir(p, o.y),
+    at = (a, b) => clean(row.filter((l) => l.x > a && l.x < b).map((l) => l.t).join(' ')) || null
+  const cls = at(sn.x, no.x)?.replace(/\s+/g, '') ?? null,
+    m = cls?.match(/^(\d{1,2})[-/.]?([A-ZÇĞİÖŞÜ]{1,2})?$/i),
+    n = at(no.x, Infinity)
+  const t = p.lines.filter((l) => l.y < o.y - 5).sort((a, b) => b.y - a.y)[0]
+  return {
+    title: t ? clean(t.t) : null,
+    name: at(o.x, sn.x),
+    number: n && /^\d+$/.test(n) && +n > 0 ? String(+n) : null,
+    class: m ? (m[2] ? `${m[1]}/${m[2].toLocaleUpperCase('tr')}` : m[1]) : cls,
+    classGrade: m ? +m[1] : null,
+  }
+}
+function prSections(p) {
+  const bas = p.lines.find((l) => l.t === 'Ders / Test'),
+    secs = []
+  for (const [ad, label] of PR_DERS) {
+    const r = p.lines.find((l) => l.t === ad && l.x < 60 && l.y > bas.y && prSatir(p, l.y).length >= 6)
+    if (!r) continue // öğrenci o teste girmemiş: satır basılmaz
+    const [n, d, y, net] = prSatir(p, r.y).slice(1, 5).map((l) => num(l.t))
+    if ([n, d, y, net].some((v) => v === null)) continue
+    secs.push({ label, n, d, y, b: n - d - y, net })
+  }
+  return secs
+}
+function prScore(p) {
+  const pt = p.lines.find((l) => l.t === 'Puan Türü'),
+    r = pt && p.lines.filter((l) => l.x < 60 && l.y > pt.y + 8 && l.y < pt.y + 40).sort((a, b) => a.y - b.y)[0]
+  const v = r && prSatir(p, r.y)[1]
+  return v ? num(v.t) : null
+}
+function prItems(p, secs) {
+  const items = []
+  const mid = (l) => {
+    const z = p.cs.filter((c) => Math.abs(c.y0 - l.y) < 2 && c.x0 >= l.x - 0.6 && c.x0 < l.x + 14)
+    return z.length ? (z[0].x0 + z[z.length > 1 && l.t.length > 1 ? Math.min(z.length, l.t.length) - 1 : 0].x1) / 2 : l.x + 3
+  }
+  for (const key of p.lines.filter((l) => l.t === 'Cevap Anahtarı')) {
+    const ad = p.lines.filter((l) => l.x < 60 && l.y < key.y - 5 && l.y > key.y - 18)[0]
+    if (!ad) continue
+    const nolar = p.lines.filter((l) => l.y < ad.y - 6 && l.y > ad.y - 18 && l.x > 90 && /^\d{1,2}$/.test(l.t)).sort((a, b) => a.x - b.x)
+    if (!nolar.length || nolar.some((l, i) => +l.t !== i + 1)) continue
+    const cx = nolar.map(mid),
+      kit = prSatir(p, key.y).find((l) => l.x > key.x + 20 && l.x < cx[0] - 6 && /^[A-D]$/.test(l.t))?.t ?? null
+    const dizi = (y) => {
+      const out = cx.map(() => null)
+      for (const l of prSatir(p, y).filter((l) => l.x > cx[0] - 6)) {
+        const c = mid(l),
+          i = cx.reduce((k, x, j) => (Math.abs(x - c) < Math.abs(cx[k] - c) ? j : k), 0)
+        if (l.t.length !== 1 || Math.abs(cx[i] - c) > 4 || out[i]) return null // sütuna oturmayan harf: test soru düzeyinde okunmaz
+        out[i] = l.t
+      }
+      return out
+    }
+    const K = dizi(key.y),
+      A = dizi(ad.y)
+    if (!K || !A || K.some((k) => !k)) continue
+    for (const [, label, test, ilk] of PR_DERS) {
+      const s = secs.find((x) => x.label === label)
+      if (test !== ad.t || !s) continue
+      for (let i = 0; i < s.n; i++) {
+        const k = K[ilk + i],
+          a = A[ilk + i]
+        if (!k) break
+        items.push({
+          label,
+          booklet: kit,
+          q: i + 1,
+          testQ: ilk + i + 1,
+          key: /^[A-E]$/.test(k) ? k : null,
+          answer: a ? a.toUpperCase() : null,
+          mark: !a ? null : a === a.toUpperCase() ? '+' : '-',
+          rawCode: null,
+          rawText: null,
+        })
+      }
+    }
+  }
+  return items
+}
+/** Konu sayfası → ders başına satırlar: { ders: [{ text, s, d, y }] } */
+export function prKonular(p) {
+  const out = {}
+  const bas = p.lines.filter((l) => l.t === 'B%')
+  const orta = Math.min(...bas.filter((l) => l.x > 400).map((l) => l.x), 600) / 2 + 10
+  for (const sol of [true, false]) {
+    let ders = null
+    const taraf = p.lines.filter((l) => l.y > 75 && l.x < orta === sol).sort((a, b) => a.y - b.y || a.x - b.x)
+    for (const l of taraf) {
+      const row = taraf.filter((z) => Math.abs(z.y - l.y) < 2).sort((a, b) => a.x - b.x)
+      if (row[0] !== l) continue
+      if (row.at(-1).t === 'B%') {
+        ders = l.t
+        out[ders] = []
+        continue
+      }
+      const v = row.slice(1).flatMap((z) => z.t.split(' ').map(num)) // yakın basılan sayılar tek satır okunabilir ("10 9")
+      if (ders && v.length === 4 && v.every((x) => x !== null)) out[ders].push({ text: konuYazi(l.t), s: v[0], d: v[1], y: v[2] })
+    }
+  }
+  return out
+}
+/** Tamamı büyük harfli konu adını okunur yazıma çevirir (harf dışında hiçbir şey değişmez). */
+export function konuYazi(t) {
+  const s = clean(t).replace(/[’‘]/g, "'")
+  if (s !== s.toLocaleUpperCase('tr') || !/\p{L}{3}/u.test(s)) return s
+  return s
+    .toLocaleLowerCase('tr')
+    .replace(/(^|[^\p{L}'])(\p{L}+)/gu, (m, o, w) => (o && /^(ve|ile|ya|da|de)$/.test(w) ? m : o + w[0].toLocaleUpperCase('tr') + w.slice(1)))
+}
+
+// Soru → konu çözücü. Değişken: "kitapçık g'de q. soru k. satırdandır". Kısıtlar: satırın soru sayısı, her öğrencide satırın
+// D/Y'si, kitapçıklarda satırın cevap harfleri (aynı sorular, sırası farklı) ve tablonun basıldığı kitapçıkta ilk görülme sırası.
+const PR_ADIM = 60000
+export function konuTablosuCoz(gruplar, { harf = false, sira = -1 } = {}) {
+  const nk = gruplar[0].K.length
+  const bas = [] // grup → ilk değişken
+  let nv = 0
+  for (const g of gruplar) {
+    bas.push(nv)
+    nv += g.key.length * nk
+  }
+  const no = (g, q, k) => bas[g] + q * nk + k
+  const esit = [] // { v, c }: toplam = c
+  const cift = [] // { a, b }: iki kitapçıkta toplamlar eşit
+  gruplar.forEach((g, gi) => {
+    g.key.forEach((_, q) => esit.push({ v: g.K.map((_, k) => no(gi, q, k)), c: 1 }))
+    g.K.forEach((x, k) => {
+      esit.push({ v: g.key.map((_, q) => no(gi, q, k)), c: x.s })
+      g.M.forEach((m, s) => {
+        for (const [i, c] of [['+', g.T[s][k].d], ['-', g.T[s][k].y]]) esit.push({ v: m.flatMap((z, q) => (z === i ? [no(gi, q, k)] : [])), c })
+      })
+    })
+  })
+  if (harf)
+    for (const h of new Set(gruplar[0].key))
+      for (let k = 0; k < nk; k++) cift.push([0, 1].map((gi) => gruplar[gi].key.flatMap((z, q) => (z === h ? [no(gi, q, k)] : []))))
+  const deg = new Int8Array(nv).fill(-1),
+    iz = []
+  const kisit = Array.from({ length: nv }, () => [])
+  esit.forEach((e, i) => e.v.forEach((v) => kisit[v].push(i)))
+  cift.forEach((c, i) => c.forEach((t) => t.forEach((v) => kisit[v].push(esit.length + i))))
+  let adim = 0
+  const kuyruk = new Set()
+  const koy = (v, x) => {
+    if (deg[v] === x) return true
+    if (deg[v] !== -1) return false
+    deg[v] = x
+    iz.push(v)
+    for (const i of kisit[v]) kuyruk.add(i)
+    return true
+  }
+  const say = (t) => {
+    let bir = 0,
+      bos = 0
+    for (const v of t) deg[v] === 1 ? bir++ : deg[v] === -1 && bos++
+    return [bir, bos]
+  }
+  const doldur = (t, x) => t.every((v) => deg[v] !== -1 || koy(v, x))
+  const siraYay = () => {
+    if (sira < 0) return true
+    const n = gruplar[sira].key.length
+    // k. satırın ilk sorusu, k-1. satırın olası ilk sorusundan sonradır
+    let once = -1
+    for (let k = 0; k < nk; k++) {
+      let ilk = -1
+      for (let q = 0; q < n; q++) {
+        const v = no(sira, q, k)
+        if (q <= once && deg[v] !== 0 && !koy(v, 0)) return false
+        if (ilk < 0 && deg[v] !== 0) ilk = q
+      }
+      if (ilk < 0) return false
+      once = ilk
+    }
+    // Kesinleşen ilk soru: önceki satırların en az bir sorusu ondan önce olmalı
+    for (let k = 1; k < nk; k++) {
+      const son = gruplar[sira].key.findIndex((_, q) => deg[no(sira, q, k)] === 1)
+      if (son < 0) continue
+      const aday = []
+      for (let q = 0; q < son; q++) if (deg[no(sira, q, k - 1)] !== 0) aday.push(no(sira, q, k - 1))
+      if (!aday.length || (aday.length === 1 && !koy(aday[0], 1))) return false
+    }
+    return true
+  }
+  const yay = () => {
+    for (;;) {
+      while (kuyruk.size) {
+        const i = kuyruk.values().next().value
+        kuyruk.delete(i)
+        if (i < esit.length) {
+          const { v, c } = esit[i],
+            [bir, bos] = say(v)
+          if (bir > c || bir + bos < c) return false
+          if (bos && bir === c && !doldur(v, 0)) return false
+          if (bos && bir + bos === c && !doldur(v, 1)) return false
+        } else {
+          const [a, b] = cift[i - esit.length],
+            [a1, a0] = say(a),
+            [b1, b0] = say(b)
+          if (a1 > b1 + b0 || b1 > a1 + a0) return false
+          if (a0 && a1 === b1 + b0 && !doldur(a, 0)) return false
+          if (b0 && b1 === a1 + a0 && !doldur(b, 0)) return false
+          if (a0 && a1 + a0 === b1 && !doldur(a, 1)) return false
+          if (b0 && b1 + b0 === a1 && !doldur(b, 1)) return false
+        }
+      }
+      const once = iz.length
+      if (!siraYay()) return false
+      if (iz.length === once && !kuyruk.size) return true
+    }
+  }
+  const geri = (n) => {
+    while (iz.length > n) deg[iz.pop()] = -1
+    kuyruk.clear()
+  }
+  const ara = () => {
+    if (++adim > PR_ADIM) return null
+    let sec = null
+    gruplar.forEach((g, gi) =>
+      g.key.forEach((_, q) => {
+        const o = g.K.flatMap((_, k) => (deg[no(gi, q, k)] === -1 ? [no(gi, q, k)] : []))
+        if (o.length && (!sec || o.length < sec.length)) sec = o
+      }),
+    )
+    if (!sec) return true
+    for (const v of sec) {
+      const n = iz.length
+      const r = koy(v, 1) && yay() ? ara() : false
+      if (r !== false) return r // çözüm ya da adım sınırı
+      geri(n)
+    }
+    return false
+  }
+  esit.forEach((_, i) => kuyruk.add(i))
+  cift.forEach((_, i) => kuyruk.add(esit.length + i))
+  if (!yay()) return null
+  const kok = iz.length
+  const oku = () => gruplar.map((g, gi) => g.key.map((_, q) => g.K.findIndex((_, k) => deg[no(gi, q, k)] === 1)))
+  const cozumler = []
+  if (ara() !== true) return null
+  cozumler.push(oku())
+  geri(kok)
+  // Her soru için bulunan çözümlerdekinden farklı ADLI bir satır da tutarlıysa soru belirsizdir
+  const kesin = gruplar.map((g) => g.key.map(() => true))
+  gruplar.forEach((g, gi) =>
+    g.key.forEach((_, q) => {
+      const ad = g.K[cozumler[0][gi][q]].text
+      if (cozumler.some((c) => g.K[c[gi][q]].text !== ad)) return void (kesin[gi][q] = false)
+      for (let k = 0; k < nk; k++) {
+        if (g.K[k].text === ad || deg[no(gi, q, k)] === 0) continue
+        adim = 0
+        const n = iz.length
+        const r = koy(no(gi, q, k), 1) && yay() ? ara() : false
+        if (r === true) cozumler.push(oku())
+        geri(n)
+        if (r !== false) return void (kesin[gi][q] = false)
+      }
+    }),
+  )
+  return { cozumler, kesin }
+}
+const prSirali = (a) => [...new Set(a)].every((k, i) => k === i)
+function prKonuBagla(recs, pages, det) {
+  const byPage = new Map(pages.map((p) => [p.n, p])),
+    konu = new Map(recs.map((r) => [r, r.pages[1] ? prKonular(byPage.get(r.pages[1])) : {}]))
+  const qs = (r, label, ilk, n) =>
+    r.items.filter((q) => q.section === label && q.q > ilk && q.q <= ilk + n).sort((a, b) => a.q - b.q)
+  const kitler = [...new Set(recs.flatMap((r) => r.items.map((q) => q.booklet)))].sort()
+  const dersler = []
+  let toplam = 0
+  for (const [ders, [label, ilk]] of Object.entries(PR_KONU_DERS)) {
+    const gr = []
+    for (const kit of kitler) {
+      const rs = recs.filter((r) => konu.get(r)[ders]?.length && r.items.some((q) => q.section === label && q.booklet === kit))
+      if (!rs.length) continue
+      const T = rs.map((r) => konu.get(r)[ders]),
+        K = T[0],
+        n = K.reduce((a, k) => a + k.s, 0),
+        Q = rs.map((r) => qs(r, label, ilk, n))
+      toplam += n
+      // Konu listesi bütün öğrencilerde aynı, sorular tam ve toplam D/Y cevaplarla aynı olmalı
+      if (T.some((t) => t.length !== K.length || t.some((x, j) => x.text !== K[j].text || x.s !== K[j].s)) || Q.some((q) => q.length !== n)) continue
+      if (T.some((t, i) => ['d', 'y'].some((a) => t.reduce((z, x) => z + x[a], 0) !== Q[i].filter((q) => q.mark === (a === 'd' ? '+' : '-')).length))) continue
+      gr.push({ kit, K, T, Q, M: Q.map((q) => q.map((x) => x.mark)), key: Q[0].map((x) => x.key ?? '-') })
+    }
+    if (gr.length) dersler.push(gr)
+  }
+  // Hiçbir varsayım olmadan kesin çözülen dersler: tablo hangi kitapçığın soru sırasıyla basılmış, kitapçıklar aynı sorular mı
+  const yalin = dersler.map((gr) => gr.map((g) => konuTablosuCoz([g])))
+  const tam = (c) => c && c.kesin[0].every(Boolean) && c.cozumler.length === 1
+  const siraKit = kitler.filter((kit) => {
+    const l = dersler.flatMap((gr, i) => gr.flatMap((g, j) => (g.kit === kit && g.K.length >= 3 && tam(yalin[i][j]) ? [prSirali(yalin[i][j].cozumler[0][0])] : [])))
+    return l.length >= 3 && l.every(Boolean)
+  })
+  let uyan = 0,
+    aykiri = 0
+  dersler.forEach((gr, i) => {
+    if (gr.length !== 2 || !yalin[i].every(tam)) return
+    const im = yalin[i].map((c, j) => gr[0].K.map((_, k) => gr[j].key.filter((_, q) => c.cozumler[0][0][q] === k).sort().join('')))
+    im[0].forEach((x, k) => (x === im[1][k] ? uyan++ : aykiri++))
+  })
+  const harf = kitler.length === 2 && uyan >= 8 && !aykiri
+  let bagli = 0,
+    enYakin = 0
+  dersler.forEach((gr, i) => {
+    const siraNo = siraKit.length === 1 ? gr.findIndex((g) => g.kit === siraKit[0]) : -1
+    const ayni = gr.length === 2 && [...gr[0].key].sort().join() === [...gr[1].key].sort().join() && gr[0].K.every((k, j) => k.text === gr[1].K[j]?.text && k.s === gr[1].K[j].s)
+    const c = harf && ayni ? (konuTablosuCoz(gr, { harf: true, sira: siraNo }) ?? konuTablosuCoz(gr, { harf: true })) : null
+    const son = c ? gr.map((_, j) => ({ cozumler: c.cozumler.map((x) => x[j]), kesin: c.kesin[j], ilk: c })) : yalin[i].map((y) => y && { cozumler: y.cozumler.map((x) => x[0]), kesin: y.kesin[0] })
+    // Belirsiz kalan sorularda bütün çözümler her öğrencinin konu D/Y'sini aynı verir (kısıt bu); soru no ↔ konu adı için
+    // iki kitapçıkta soruların yerinin en az değiştiği çözüm seçilir.
+    let en = 0
+    if (c && c.cozumler.length > 1) {
+      const bedel = (x) => {
+        let t = 0
+        gr[0].K.forEach((_, k) => {
+          for (const h of new Set(gr[0].key)) {
+            const [a, b] = [0, 1].map((j) => gr[j].key.flatMap((z, q) => (z === h && x[j][q] === k ? [q] : [])))
+            a.forEach((q, z) => (t += Math.abs(q - b[z])))
+          }
+        })
+        return t
+      }
+      const bs = c.cozumler.map(bedel)
+      en = bs.indexOf(Math.min(...bs))
+    }
+    gr.forEach((g, j) => {
+      const z = son[j]
+      if (!z) return
+      const a = z.cozumler[c ? en : 0]
+      bagli += z.kesin.filter(Boolean).length
+      enYakin += z.kesin.filter((x) => !x).length
+      g.Q.forEach((q) => q.forEach((x, n) => (x.rawText = g.K[a[n]].text)))
+    })
+  })
+  if (toplam)
+    det.evidence.push(
+      `konular soru düzeyine öğrenci sonuçlarından bağlandı: ${bagli}/${toplam} soru kesin${enYakin ? `; ${enYakin} soruda konu adı en yakın sıraya göre (öğrencilerin konu D/Y sayıları karneyle aynı)` : ''}`,
+    )
 }
 
 // ---------------------------------------------------------------- Akbim ODS sonuç belgesi (yazılım biçimi; yayından bağımsız)
@@ -1252,6 +1679,13 @@ export function detect(pages, hints = {}) {
     tConf = 0.85
     tEv.push('puan türü "LGS"')
   }
+  if (!examType && F.examType?.(p0)) {
+    // Biçimin kendi puan türü alanı (ör. Paraf "Puan Türü: TYT"): başlıkta tür yazmasa da
+    examType = grade === 12 ? 'YKS' : F.examType(p0)
+    yksPart = grade === 12 ? F.examType(p0) : null
+    tConf = 0.95
+    tEv.push(`puan türü "${F.examType(p0)}"`)
+  }
   // Yayın: başlıkta yayın adı varsa o; yoksa biçimin varsayılan yayını (düşük güven)
   let publisher = F.publisher,
     pConf = F.publisher ? 0.6 : 0,
@@ -1280,6 +1714,7 @@ export function detect(pages, hints = {}) {
 }
 const TITLE_PUBLISHERS = [
   [/FREKANS/i, 'Frekans Yayınları'],
+  [/\bPARAF\b/i, 'Paraf Yayınları'],
   [/MOBESE/i, 'Mobese'],
   [/\bHIZ\b/i, 'Hız Yayınları'],
   [/TÖDER/i, 'TÖDER'],
