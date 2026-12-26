@@ -276,7 +276,7 @@ function GozetmenSec(p: {
           ))}
         </select>
         {secNeden && <small className="err">Bu öğretmen {secNeden}. Gözetmenlik yazılamaz.</small>}
-        {p.ikiSalon && <small className="err">Aynı oturumda iki salona yazıldı.</small>}
+        {p.ikiSalon && <small className="m">Bu oturumda birden çok sınıfın gözetmeni; öğrenciler tek yoklama listesinde birleşir.</small>}
       </span>
     </>
   )

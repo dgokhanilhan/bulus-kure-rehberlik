@@ -144,6 +144,8 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
   const yeni: Hucre[] = []
   // Deneme gözetmenliğinin kendi işaretleri: art arda iki oturuma giren öğretmen ortak derste bir kez yazılır (uyarı yok)
   const dnIsaret = new Set<string>()
+  // Aynı oturumda iki sınıfın gözetmeni aynı öğretmense (sınıflar tek salonda) listeler o öğretmenin tek hücresinde birleşir
+  const birlesik = new Map<string, Hucre>()
 
   for (const d of g.denemeler) {
     const ds = denemeSaati(d)
@@ -168,37 +170,46 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
         }
         for (const x of dersler) {
           const yoklama = oi === 0 && x === dersler[0]
+          const anahtar = `${d.id}|${oi}|${ad(t.name)}|${x}`
+          const ortak = birlesik.get(anahtar)
+          if (ortak) {
+            if (yoklama) {
+              ortak.salon = kes(`${ortak.salon}, ${s.ad}`, 40)
+              ortak.ogrenciler = [...new Set([...ortak.ogrenciler, ...s.ogrenciler])]
+            } else ortak.konu = kes(`${ortak.konu}, ${s.ad}`, 120)
+            continue
+          }
           if (dnIsaret.has(`${ad(t.name)}|${x}`)) continue
           if (dolu.get(ad(t.name))?.has(x)) {
             uyarilar.push(`${t.name} ${x}. derste başka bir işte; ${d.ad} · ${s.ad} gözetmenliği${yoklama ? ' ve yoklaması' : ''} yazılamadı.`)
             continue
           }
           dnIsaret.add(`${ad(t.name)}|${x}`)
-          yeni.push(
-            yoklama
-              ? {
-                  ders: x,
-                  teacher_id: t.id,
-                  teacher_name: t.name,
-                  tur: 'etut',
-                  konu: kes(`Deneme · ${d.ad} · ${o.ad}`, 120),
-                  salon: kes(s.ad, 40),
-                  aciklama: `${DN_YOKLAMA} (${ds!.bas}–${ds!.bit})`,
-                  talep_id: null,
-                  ogrenciler: s.ogrenciler,
-                }
-              : {
-                  ders: x,
-                  teacher_id: t.id,
-                  teacher_name: t.name,
-                  tur: 'mesgul',
-                  konu: kes(`${DN_GOZETMEN} · ${s.ad}`, 120),
-                  salon: null,
-                  aciklama: kes(`GÖZETMEN · ${o.ad} (${oturumSaati(o)})`, 200),
-                  talep_id: null,
-                  ogrenciler: [],
-                },
-          )
+          const hucre: Hucre = yoklama
+            ? {
+                ders: x,
+                teacher_id: t.id,
+                teacher_name: t.name,
+                tur: 'etut',
+                konu: kes(`Deneme · ${d.ad} · ${o.ad}`, 120),
+                salon: kes(s.ad, 40),
+                aciklama: `${DN_YOKLAMA} (${ds!.bas}–${ds!.bit})`,
+                talep_id: null,
+                ogrenciler: s.ogrenciler,
+              }
+            : {
+                ders: x,
+                teacher_id: t.id,
+                teacher_name: t.name,
+                tur: 'mesgul',
+                konu: kes(`${DN_GOZETMEN} · ${s.ad}`, 120),
+                salon: null,
+                aciklama: kes(`GÖZETMEN · ${o.ad} (${oturumSaati(o)})`, 200),
+                talep_id: null,
+                ogrenciler: [],
+              }
+          birlesik.set(anahtar, hucre)
+          yeni.push(hucre)
         }
       }
     })
