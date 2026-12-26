@@ -6,6 +6,7 @@ export const DEMO = {
   admin: ['admin@buluskure.k12.tr', 'Admin123!'],
   rehber: ['rehber@buluskure.k12.tr', 'Rehber123!'],
   matematik: ['matematik@buluskure.k12.tr', 'Mat12345!'],
+  fen: ['fen@buluskure.k12.tr', 'Fen12345!'],
   veli: ['ayse.yildiz@ornek.com', 'Veli1234!'],
   ogrenci: ['elif.yildiz@ornek.com', 'Ogrenci123!'],
   bekleyen: ['mert.demir@ornek.com', 'Ogrenci123!'],

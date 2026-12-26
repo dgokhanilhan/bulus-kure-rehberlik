@@ -102,13 +102,14 @@ test('gözetmen yazısı uyarır; sınıf seçilince iki sınıfın tek yoklama 
 
 test('sınav sabahı: listesi olmayan gözetmen sınıfını seçip listeyi açar', async ({ page }) => {
   test.skip(cumartesi(0) !== BUGUN, 'Yalnız Cumartesi günü çalışır (kural: liste sınav günü açılır)')
-  const mat = await kisi('matematik@buluskure.k12.tr')
+  // Fen: etut.spec aynı gün matematik öğretmenine de gözetmenlik yazar
+  const fen = await kisi('fen@buluskure.k12.tr')
   const var_ = (await svc.from('etut_gunler').select('id').eq('school_id', SCHOOL).eq('tarih', BUGUN).eq('kademe', 'lise')).data!
   test.skip(var_.length > 0, 'Bugünün programı dolu')
   const gun = (await svc.from('etut_gunler').insert({ school_id: SCHOOL, tarih: BUGUN, kademe: 'lise', saatler, durum: 'yayinda' }).select('id').single()).data!
   try {
-    await svc.from('etut_hucreler').insert({ gun_id: gun.id, school_id: SCHOOL, ders: 2, teacher_id: mat.id, teacher_name: mat.full_name, tur: 'mesgul', aciklama: 'Sınav gözetmeni' })
-    await login(page, ...DEMO.matematik)
+    await svc.from('etut_hucreler').insert({ gun_id: gun.id, school_id: SCHOOL, ders: 2, teacher_id: fen.id, teacher_name: fen.full_name, tur: 'mesgul', aciklama: 'Sınav gözetmeni' })
+    await login(page, ...DEMO.fen)
     await menu(page).filter({ hasText: 'Etüt' }).click()
     const kart = page.getByTestId('gozetmen-liste-ac')
     await kart.getByRole('button', { name: '8/A', exact: true }).click()
