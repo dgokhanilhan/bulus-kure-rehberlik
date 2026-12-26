@@ -94,22 +94,36 @@ const TDE: Kural[] = [
   TURKCE_SON,
 ]
 
+// Başlıklar Türkçe kurala göre küçültülür (I → ı): desenler baştaki I harfini içermez.
 const ING: Kural[] = [
+  { ad: 'Friendship', re: /friendship|accepting and refusin|simple inquiri|invitation/, siniflar: [8] },
+  { ad: 'Teen Life', re: /teenager|personal opin/, siniflar: [8] },
+  { ad: 'In the Kitchen', re: /describing simple pro/, siniflar: [8] },
   { ad: 'Appearance and Personality', re: /appearance|personalit|describing character|characters/ },
   { ad: 'Sports', re: /sport/ },
   { ad: 'Biographies', re: /biograph|past event|talking about past|was born/ },
   { ad: 'Wild Animals', re: /animal/ },
   { ad: 'Celebrations', re: /national day|celebrat|festival|party|special day/ },
   { ad: 'School Clubs', re: /school club/ },
-  { ad: 'Classroom Rules', re: /classroom rule/ },
-  { ad: 'Daily Routines', re: /routine/ },
+  { ad: 'Classroom Rules', re: /classroom rule|rules at school|school rule/ },
+  { ad: 'Clothing and Clothes', re: /clothing/ },
+  { ad: 'People at School', re: /people at school/ },
+  { ad: 'School Subjects', re: /school subject/ },
+  { ad: 'Simple Present Tense', re: /simple present/ },
+  { ad: 'Introducing Oneself', re: /ntroducing one/ },
+  { ad: 'Expressing Obligation', re: /obligat/ },
+  { ad: 'Roles and Responsibilities', re: /roles and respons/ },
+  { ad: "Family Members' Jobs", re: /family members.? job/ },
+  { ad: 'Learning Activities', re: /learning activit/ },
+  { ad: 'Places for Recreation', re: /places for recreat/ },
+  { ad: 'Daily Routines', re: /routine|frequency of/ },
   { ad: 'What People Are Doing', re: /what peop|people are doing|present continuous/ },
   { ad: 'Food and Restaurants', re: /restaurant|food|ordering|breakfast|meal|menu/ },
   { ad: 'Numbers', re: /number|cardinal/ },
   { ad: 'Time and Days', re: /telling the time|the time|days of|weekday/ },
   { ad: 'Likes and Preferences', re: /preferenc|interest|likes|dislike/ },
   { ad: 'Comparisons', re: /compar/ },
-  { ad: 'Places and Things', re: /existen|there is|there are|asking about thing|non-spec/ },
+  { ad: 'Places and Things', re: /existen|there is|there are|asking about thin|non-spec/ },
 ]
 
 const FEN: Kural[] = [
@@ -347,6 +361,12 @@ export function uniteleriBul(liste: KazanimGirdi[], katalog: KazanimGirdi[] = li
     const d = dogrudan(k)
     if (d) {
       sonuc.set(k.id, d)
+      continue
+    }
+    // İngilizce başlıklar birkaç ortak sözcükten oluşur (school, rules, talking about…): sözcük benzerliği
+    // konuyu ilgisiz üniteye taşır ("Rules at School" → "Celebrations"). Kuralı yoksa kendi adıyla kalır.
+    if (k.subject === 'ING') {
+      sonuc.set(k.id, { ad: basliktanAd(k.title), kaynak: 'baslik' })
       continue
     }
     if (!komsular) komsuHazirla()
