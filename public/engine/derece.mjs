@@ -1,7 +1,7 @@
 // Yüzdelik dilim okuyucusu: yayınevinin öğrenci karnesinde yazan Türkiye (genel) ve il sırası / katılımı. Sonuç motorlarından
 // (parser.mjs, genel.mjs) ayrıdır; D/Y/B/net/puan okumaz ve değiştirmez. Okunamayan ya da tutarsız değer null kalır (tahmin yok).
 // Çıktı: { sha256, kayitlar: [{ sayfa, ad, no, sinif, puan, tr, il, tek, kurumKatilim }] } — tr/il: { s: sıra, k: katılım, y: yüzde } | null; tek: ilden yalnız okulumuz katılmış; pt: sıra tek bir alan puanına göreyse o alan
-import { readPages, hizOgrenci, hizPuan, namedScores, daPage, daHeader, daScore, akbimPage, akbimHeader } from './genel.mjs?v=derece-1'
+import { readPages, hizOgrenci, hizPuan, namedScores, daPage, daHeader, daScore, akbimPage, akbimHeader, prSonuc, prHeader, prScore } from './genel.mjs?v=derece-3'
 import { sha256 } from './hashes/sha2.js'
 
 const tam = (t) => {
@@ -122,10 +122,32 @@ function akbim(p) {
   }
 }
 
+// ---- Paraf: "Sınıf Kurum İlçe İl Genel" başlıkları, altında puan türü satırında (TYT) sıralar, "Katılımlar" satırında katılım
+function paraf(p) {
+  const h = prHeader(p),
+    kt = p.lines.find((l) => l.t === 'Katılımlar'),
+    ilce = kt && p.lines.find((l) => l.t === 'İlçe' && l.y < kt.y && l.y > kt.y - 60)
+  if (!h || !ilce) return null
+  const bas = p.lines.filter((l) => /^(Sınıf|Kurum|İlçe|İl|Genel)$/.test(l.t) && Math.abs(l.y - ilce.y) < 3 && l.x > kt.x + 30).sort((a, b) => a.x - b.x)
+  const tur = p.lines.filter((l) => l.x < 60 && l.y > ilce.y + 5 && l.y < kt.y - 5)
+  // Tek puan türü satırı ve tam beş sütun yoksa değerin hangi başlığa ait olduğu bilinemez
+  if (bas.length !== 5 || tur.length !== 1) return null
+  const sayilar = (y) =>
+    p.lines
+      .filter((l) => Math.abs(l.y - y) < 4 && l.x > bas[0].x - 25 && tam(l.t) !== null)
+      .sort((a, b) => a.x - b.x)
+      .map((l) => tam(l.t))
+  const sira = sayilar(tur[0].y),
+    kat = sayilar(kt.y)
+  const uyum = sira.length === 5 && kat.length === 5
+  const al = (ad) => (uyum ? dilim(sira[bas.findIndex((l) => l.t === ad)], kat[bas.findIndex((l) => l.t === ad)]) : null)
+  return { ad: h.name, no: h.number, sinif: h.class, puan: prScore(p), tr: al('Genel'), il: al('İl'), kurumKatilim: uyum ? kat[1] : null }
+}
+
 export function dereceKayitlari(pages) {
   const out = []
   for (const p of pages) {
-    const r = daPage(p) ? dersAnaliz(p) : akbimPage(p) ? akbim(p) : /ÖĞRENCİ SINAV/.test(p.text) && !/^KAZANIMLAR$|Sınav Karşılaştırma Grafiği/m.test(p.text) ? hiz(p) : null
+    const r = prSonuc(p) ? paraf(p) : daPage(p) ? dersAnaliz(p) : akbimPage(p) ? akbim(p) : /ÖĞRENCİ SINAV/.test(p.text) && !/^KAZANIMLAR$|Sınav Karşılaştırma Grafiği/m.test(p.text) ? hiz(p) : null
     if (r?.ad) out.push({ sayfa: p.n, ...r })
   }
   // İlden yalnız kendi okulumuz katıldıysa il yüzdeliği okul sıralaması olur: gösterilmez, saklanmaz

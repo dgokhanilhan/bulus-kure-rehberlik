@@ -60,6 +60,23 @@ describe('yüzdelik okuyucu (saf parçalar)', () => {
     expect(dereceKayitlari([akbim(['3', '17'])])[0]).toMatchObject({ tr: { s: 4965 }, il: null, tek: true })
     expect(dereceKayitlari([akbim(['700', '687'])])[0].il).toBeNull()
   })
+  it('Paraf: Türkiye sırası okunur; ilden yalnız okulumuz katıldıysa il boş; sütun eksikse hiçbiri yazılmaz', () => {
+    const paraf = (sira: string[], il: string) => {
+      const x = [264, 332, 400, 468, 527]
+      const L: [number, number, string][] = [
+        [186, 48, 'Paraf Deneme'], [23, 63, 'Öğrenci'], [80, 63, 'ÖRNEK ÖĞRENCİ'], [298, 63, 'Sınıf'], [341, 63, '11-A'], [474, 63, 'Öğr.No'], [516, 63, '1001'],
+        [31, 177, 'Puan Türü'], [258, 184, 'Sınıf'], [321, 184, 'Kurum'], [396, 184, 'İlçe'], [468, 184, 'İl'], [527, 184, 'Genel'],
+        [26, 201, 'TYT'], [97, 201, '231,952'], [177, 201, '305,910'], ...sira.map((t, i): [number, number, string] => [x[i]!, 201, t]),
+        [183, 224, 'Katılımlar'], ...['8', '16', '16', il, '2.276'].map((t, i): [number, number, string] => [x[i]!, 224, t]),
+        [49, 263, 'Ders / Test'], [26, 614, 'Cevap Anahtarı'],
+      ]
+      return { n: 2, lines: L.map(([lx, y, t]) => ({ x: lx, y, t })), cs: [], text: L.map((l) => l[2]).join('\n') }
+    }
+    expect(dereceKayitlari([paraf(['3', '6', '6', '6', '1713'], '16')])[0]).toMatchObject({ ad: 'ÖRNEK ÖĞRENCİ', puan: 231.952, tr: { s: 1713, k: 2276, y: 75.26 }, il: null, tek: true })
+    expect(dereceKayitlari([paraf(['3', '6', '6', '9', '1713'], '40')])[0]).toMatchObject({ il: { s: 9, k: 40, y: 22.5 } })
+    expect(dereceKayitlari([paraf(['3', '6', '6', '1713'], '40')])[0]).toMatchObject({ tr: null, il: null })
+  })
+
   it('tanınmayan sayfa kayıt üretmez, hata da vermez', () => {
     expect(dereceKayitlari([karne(['1', '2', '3', '4', '5'], ['10', '20', '30', '40', '50'])])).toEqual([])
   })

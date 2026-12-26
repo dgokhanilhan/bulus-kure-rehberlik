@@ -885,10 +885,10 @@ const PR_KONU_DERS = {
   Biyoloji: ['Biyoloji', 0],
 }
 const prBaslik = (p) => p.lines.some((l) => l.t === 'Öğr.No') && p.lines.some((l) => l.t === 'Öğrenci')
-const prSonuc = (p) => prBaslik(p) && p.lines.some((l) => l.t === 'Ders / Test') && p.lines.some((l) => l.t === 'Cevap Anahtarı')
+export const prSonuc = (p) => prBaslik(p) && p.lines.some((l) => l.t === 'Ders / Test') && p.lines.some((l) => l.t === 'Cevap Anahtarı')
 const prKonu = (p) => prBaslik(p) && !prSonuc(p) && p.lines.some((l) => l.t === 'B%')
 const prSatir = (p, y, h = 3) => p.lines.filter((l) => Math.abs(l.y - y) < h).sort((a, b) => a.x - b.x)
-function prHeader(p) {
+export function prHeader(p) {
   const L = (t) => p.lines.find((l) => l.t === t && l.y < 90)
   const o = L('Öğrenci'),
     sn = L('Sınıf'),
@@ -920,7 +920,7 @@ function prSections(p) {
   }
   return secs
 }
-function prScore(p) {
+export function prScore(p) {
   const pt = p.lines.find((l) => l.t === 'Puan Türü'),
     r = pt && p.lines.filter((l) => l.x < 60 && l.y > pt.y + 8 && l.y < pt.y + 40).sort((a, b) => a.y - b.y)[0]
   const v = r && prSatir(p, r.y)[1]
