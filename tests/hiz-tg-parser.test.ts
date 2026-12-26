@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 // @ts-expect-error JS motor
-import { liseItems, namedScores, bindItems, check } from '../public/engine/genel.mjs'
+import { liseItems, namedScores, bindItems, check, ortaKonu, cevapHarfi } from '../public/engine/genel.mjs'
 const line = (x: number, y: number, t: string) => ({ x, y, t })
 const head = (label: string, y: number) => [line(18, y, 'N'), line(29, y, 'D'), line(40, y, 'Ö'), line(59, y, 'Doğru:'), line(249, y, label + '(A)')]
 const row = (q: number, y: number, code: string, answer = 'B', mark = '+') => [
@@ -49,4 +49,14 @@ it('Hız alan puanları birleşik veya ayrı hücrelerden okunur', () => {
       ],
     }),
   ).toEqual({ SAY: 312.985, EA: 263.056, SOZ: 327.917 })
+})
+it('5. sınıf İngilizce konuları harfli koduyla ayrı kalır; diğer dersler değişmez', () => {
+  expect(ortaKonu('ENG.5.1.V4. School Clubs')).toEqual({ code: null, text: 'ENG.5.1.V4. School Clubs' })
+  expect(ortaKonu('ENG.5.1.V5. Rules at School')).toEqual({ code: null, text: 'ENG.5.1.V5. Rules at School' })
+  expect(ortaKonu('ENG.6.1.6. Expressing routines')).toEqual({ code: 'ENG.6.1.6', text: 'Expressing routines' })
+  expect(ortaKonu('MAT.5.3.5.1. Çokgen Oluşturma')).toEqual({ code: 'MAT.5.3.5.1', text: 'Çokgen Oluşturma' })
+})
+it('cevap anahtarına taşan konu harfi ayıklanır', () => {
+  expect(['ğC', 'Bl', 'Ce', 'D', 'Cla'].map(cevapHarfi)).toEqual(['C', 'B', 'C', 'D', 'C'])
+  expect([cevapHarfi('AB'), cevapHarfi('')]).toEqual(['AB', null])
 })
