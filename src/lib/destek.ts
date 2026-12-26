@@ -37,20 +37,15 @@ export function defterKur(
 }
 
 // ---------- Çözemedim ----------
-export const SORU_DERSLER = [
-  'Matematik',
-  'Türkçe',
-  'Fen Bilimleri',
-  'İnkılap Tarihi',
-  'İngilizce',
-  'Din Kültürü',
-  'Sosyal Bilgiler',
-  'Fizik',
-  'Kimya',
-  'Biyoloji',
-  'Geometri',
-  'Edebiyat',
-  'Tarih',
-  'Coğrafya',
-  'Diğer',
-]
+/** Öğrencinin sınıfına giren öğretmen ve soru sorulabilecek dersi (veritabanı: soru_ogretmenleri) */
+export interface SoruOgretmeni {
+  ders: string
+  ogretmen_id: string
+  ad: string
+}
+/** Ders → öğretmenleri; dersler ve öğretmenler Türkçe alfabe sırasında. */
+export function soruDersleri(l: readonly SoruOgretmeni[]): Map<string, SoruOgretmeni[]> {
+  const m = new Map<string, SoruOgretmeni[]>()
+  for (const x of [...l].sort((a, b) => a.ders.localeCompare(b.ders, 'tr') || a.ad.localeCompare(b.ad, 'tr'))) m.set(x.ders, [...(m.get(x.ders) ?? []), x])
+  return m
+}

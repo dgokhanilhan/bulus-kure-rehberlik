@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defterKur, TEKRAR_GUN } from './destek'
+import { defterKur, TEKRAR_GUN, soruDersleri } from './destek'
 
 const r = (code: string, title: string, count: number, lastWrong = true) => ({ outcome: { code, title, subject: 'MAT' as const }, count, lastWrong })
 
@@ -28,5 +28,18 @@ describe('yanlış defteri', () => {
     expect(defterKur([r('A', 'x', 2)], new Map([['A', gunOnce(TEKRAR_GUN)]]), () => 'M', simdi)[0]!.durum).toBe('tekrar')
     expect(defterKur([r('A', 'x', 2)], new Map([['A', gunOnce(TEKRAR_GUN - 0.5)]]), () => 'M', simdi)[0]!.durum).toBe('tamam')
     expect(defterKur([], new Map([['A', gunOnce(1)]]), () => 'M', simdi)).toEqual([])
+  })
+})
+
+describe('soruDersleri', () => {
+  it('öğretmenleri derse göre toplar, Türkçe alfabe sırasıyla', () => {
+    const m = soruDersleri([
+      { ders: 'Türkçe', ogretmen_id: '3', ad: 'Zeynep' },
+      { ders: 'İngilizce', ogretmen_id: '2', ad: 'Şule' },
+      { ders: 'Türkçe', ogretmen_id: '1', ad: 'Çağla' },
+      { ders: 'Fen Bilimleri', ogretmen_id: '4', ad: 'Ali' },
+    ])
+    expect([...m.keys()]).toEqual(['Fen Bilimleri', 'İngilizce', 'Türkçe'])
+    expect(m.get('Türkçe')!.map((x) => x.ad)).toEqual(['Çağla', 'Zeynep'])
   })
 })

@@ -1,8 +1,8 @@
 // Öğrenci desteği (0076): Yanlış defteri ve Çözemedim. Öğrenci/veli özet sayfasında; öğretmen tarafı Öğretmenler Odası'nda.
 import { useMemo, useRef, useState } from 'react'
 import { repeats, subjectOf, type Dataset } from '@/lib/analiz'
-import { defterKur, SORU_DERSLER, TEKRAR_GUN } from '@/lib/destek'
-import { useKonuCalisma, useKonuIsaretle, useSoruFoto, useSoruGonder, useSoruSil, useSoruTalepler, useSoruYanitla, type SoruTalep } from '@/lib/destekData'
+import { defterKur, soruDersleri, TEKRAR_GUN } from '@/lib/destek'
+import { useKonuCalisma, useKonuIsaretle, useSoruFoto, useSoruGonder, useSoruOgretmenleri, useSoruSil, useSoruTalepler, useSoruYanitla, type SoruTalep } from '@/lib/destekData'
 import { ago } from '@/lib/format'
 import { useAuth } from '@/auth/AuthProvider'
 import { Icon } from './Icon'
@@ -124,7 +124,10 @@ export function Cozemedim({ sid, veli }: { sid: string; veli: boolean }) {
   const sil = useSoruSil()
   const toast = useToast()
   const [acik, setAcik] = useState(false)
+  const ogretmenler = useSoruOgretmenleri(sid, acik)
+  const dersler = useMemo(() => soruDersleri(ogretmenler.data ?? []), [ogretmenler.data])
   const [ders, setDers] = useState('')
+  const [ogretmenId, setOgretmenId] = useState('')
   const [aciklama, setAciklama] = useState('')
   const [dosya, setDosya] = useState<File | null>(null)
   const girdi = useRef<HTMLInputElement>(null)
@@ -138,22 +141,24 @@ export function Cozemedim({ sid, veli }: { sid: string; veli: boolean }) {
       </div>
       <p className="m" style={{ fontSize: 13, margin: 0 }}>
         {veli
-          ? 'Çözülemeyen sorunun fotoğrafını gönderin; dersin öğretmeni görür ve yanıtlar.'
-          : 'Çözemediğin sorunun fotoğrafını çek, dersini seç; öğretmenin görür ve yanıtlar.'}
+          ? 'Çözülemeyen sorunun fotoğrafını gönderin; dersi ve öğretmeni seçin. Soruyu yalnız seçtiğiniz öğretmen görür ve yanıtlar.'
+          : 'Çözemediğin sorunun fotoğrafını çek, dersini ve öğretmenini seç. Sorunu yalnız seçtiğin öğretmen görür ve yanıtlar.'}
       </p>
       {acik && (
         <form
           className="pn-form"
           onSubmit={(e) => {
             e.preventDefault()
-            if (!dosya || !ders) return
+            if (!dosya || !ders || !ogretmenId) return
             gonder.mutate(
-              { dosya, ders, aciklama },
+              { dosya, ders, ogretmenId, aciklama },
               {
                 onSuccess: () => {
                   setAcik(false)
                   setDosya(null)
                   setAciklama('')
+                  setDers('')
+                  setOgretmenId('')
                   if (girdi.current) girdi.current.value = ''
                   toast(veli ? 'Soru öğretmene iletildi' : 'Sorun öğretmenine iletildi')
                 },
@@ -164,13 +169,33 @@ export function Cozemedim({ sid, veli }: { sid: string; veli: boolean }) {
         >
           <label className="field">
             Ders
-            <select value={ders} onChange={(e) => setDers(e.target.value)} required>
-              <option value="">Ders seç…</option>
-              {SORU_DERSLER.map((d) => (
+            <select value={ders} onChange={(e) => {
+                const d = e.target.value, o = dersler.get(d) ?? []
+                setDers(d)
+                setOgretmenId(o.length === 1 ? (o[0]?.ogretmen_id ?? '') : '') // tek öğretmen varsa hazır gelir
+              }} disabled={ogretmenler.isLoading} required>
+              <option value="">{ogretmenler.isLoading ? 'Yükleniyor…' : 'Ders seç…'}</option>
+              {[...dersler.keys()].map((d) => (
                 <option key={d}>{d}</option>
               ))}
             </select>
           </label>
+          <label className="field">
+            Öğretmen
+            <select value={ogretmenId} onChange={(e) => setOgretmenId(e.target.value)} disabled={!ders} required>
+              <option value="">{ders ? 'Öğretmen seç…' : 'Önce ders seç'}</option>
+              {(dersler.get(ders) ?? []).map((o) => (
+                <option key={o.ogretmen_id} value={o.ogretmen_id}>
+                  {o.ad}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(ogretmenler.isError || (ogretmenler.data && !dersler.size)) && (
+            <p className="m" role="alert" style={{ fontSize: 13, margin: 0 }}>
+              {ogretmenler.isError ? 'Öğretmen listesi yüklenemedi. Bağlantını kontrol edip yeniden dene.' : 'Bu sınıfın öğretmenleri henüz sisteme girilmemiş. Okul yönetimine haber verebilirsin.'}
+            </p>
+          )}
           <label className="field">
             Sorunun fotoğrafı
             <input
@@ -186,7 +211,7 @@ export function Cozemedim({ sid, veli }: { sid: string; veli: boolean }) {
             Not (isteğe bağlı)
             <input maxLength={300} placeholder="Ör. Test kitabı sayfa 42, soru 7" value={aciklama} onChange={(e) => setAciklama(e.target.value)} />
           </label>
-          <button type="submit" className="btn pri" disabled={!dosya || !ders || gonder.isPending}>
+          <button type="submit" className="btn pri" disabled={!dosya || !ders || !ogretmenId || gonder.isPending}>
             {gonder.isPending ? 'Gönderiliyor…' : 'Gönder'}
           </button>
         </form>
@@ -203,6 +228,7 @@ export function Cozemedim({ sid, veli }: { sid: string; veli: boolean }) {
               <div className="ds-govde">
                 <b>{t.ders}</b>
                 <span className="m" style={{ fontSize: 13 }}>
+                  {t.ogretmen_ad ? `${t.ogretmen_ad} · ` : ''}
                   {ago(t.created_at)}
                   {t.aciklama ? ` · ${t.aciklama}` : ''}
                 </span>
@@ -212,7 +238,7 @@ export function Cozemedim({ sid, veli }: { sid: string; veli: boolean }) {
                 </span>
                 {t.yanit && (
                   <p className="ds-yanit">
-                    <b>{t.yanitlayan_p?.full_name ?? 'Öğretmen'}:</b> {t.yanit}
+                    <b>{t.yanitlayan_p?.full_name ?? t.ogretmen_ad ?? 'Öğretmen'}:</b> {t.yanit}
                   </p>
                 )}
                 {t.durum === 'yeni' && t.created_by === profile?.id && (
@@ -235,7 +261,7 @@ export function Cozemedim({ sid, veli }: { sid: string; veli: boolean }) {
   )
 }
 
-/** Öğretmen: görebildiği öğrencilerin gönderdiği sorular (Öğretmenler Odası girişi) */
+/** Öğretmen: yalnız kendisine gönderilen sorular (Öğretmenler Odası girişi) */
 export function SoruTalepleri({ adOf }: { adOf: (sid: string) => string }) {
   const q = useSoruTalepler()
   const [secili, setSecili] = useState<SoruTalep | null>(null)
