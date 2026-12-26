@@ -44,7 +44,7 @@ test.describe.serial('Profil · genel deneme entegrasyonu', () => {
     ids.s6 = (await svc.from('students').insert({ school_id: school, full_name: 'Profil Altıncı', class_id: c6, school_no: 'P601' }).select('id').single()).data!.id
     ids.s12 = (await svc.from('students').insert({ school_id: school, full_name: 'Profil Onikinci', class_id: c12, school_no: 'P1201' }).select('id').single()).data!.id
     const tpl = async (like: string) => (await svc.from('exam_templates').select('id').eq('builtin', true).like('name', like).single()).data!.id
-    const t6 = await tpl('6. Sınıf%'), tyt = await tpl('%TYT%'), ayt = await tpl('%AYT%')
+    const t6 = await tpl('6. Sınıf%'), tyt = await tpl('12. Sınıf%TYT%'), ayt = await tpl('12. Sınıf%AYT%')
     const c = await rehber()
     // 6. sınıf: iki deneme, aynı öğrenme çıktısında (MAT.6.1.1) iki kez yanlış → tekrar eden hata
     for (const [i, net] of [[1, 9], [2, 11]] as const)
