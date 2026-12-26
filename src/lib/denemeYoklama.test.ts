@@ -63,6 +63,19 @@ describe('Cumartesi programında deneme', () => {
     expect([...r.mesgulOgr].filter((k) => k.endsWith('|a1')).sort()).toEqual(['1|a1', '2|a1', '3|a1', '4|a1'])
   })
 
+  it('iki sınıf tek salondaysa (aynı gözetmen) yoklama listesi tek hücrede birleşir', () => {
+    const r = uygula([], [lgs([{ c8a: 'oz', c8b: 'oz' }, { c8a: 'do', c8b: 'do' }])])
+    expect(r.hucreler.map((x) => `${x.ders}|${x.teacher_name}|${x.tur}|${x.tur === 'etut' ? x.salon : x.konu}|${x.ogrenciler.join()}`)).toEqual([
+      '1|Öğretmen A|etut|8/A, 8/B|a1,a2,b1',
+      '2|Öğretmen A|mesgul|Deneme gözetmeni · 8/A, 8/B|',
+      '3|Öğretmen C|mesgul|Deneme gözetmeni · 8/A, 8/B|',
+      '4|Öğretmen C|mesgul|Deneme gözetmeni · 8/A, 8/B|',
+    ])
+    expect(r.uyarilar).toEqual([])
+    // Sınıfların kendi listeleri değişmez
+    expect(SINIF.c8a!.ogrenciler).toEqual(['a1', 'a2'])
+  })
+
   it('çakışan etütler: deneme öğrencisi çıkar, boş kalan hücre kalkar; 5. ders yerinde', () => {
     const r = uygula(
       [h(1, 'Öğretmen E', ['b1'], { konu: '8 - 2. Grup · İnkılap', aciklama: 'Sabit ders' }), h(2, 'Öğretmen C', ['a1', 'x7']), h(5, 'Öğretmen E', ['a1', 'a2'])],
