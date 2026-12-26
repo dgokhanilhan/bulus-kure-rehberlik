@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
 import { pages } from './sayfali'
-import type { Hucre, Kademe, Saat } from './etut'
+import { isCumartesi, type Hucre, type Kademe, type Saat } from './etut'
 import type { EtutGrubu } from './etutGruplari'
 import type { EsAyar } from './etutSinifi'
 import type { EtutDeneme } from './denemeYoklama'
@@ -413,6 +413,41 @@ export function useEtutDenemeTakvimBaglari(kademe: Kademe) {
 export async function etutDenemeKaydet(school_id: string, d: Omit<EtutDeneme, 'id'> & { id?: string }) {
   const row = { school_id, tarih: d.tarih, kademe: d.kademe, ad: d.ad.trim(), takvim_id: d.takvim_id, class_ids: d.class_ids, oturumlar: d.oturumlar, updated_at: new Date().toISOString() }
   const { error } = d.id ? await supabase.from('etut_denemeler').update(row).eq('id', d.id) : await supabase.from('etut_denemeler').insert(row)
+  if (error) throw new Error(error.message)
+}
+/** Rehber / yönetici: yaklaşan (3 gün içindeki) Cumartesinin deneme eksikleri (0134) */
+export function useDenemeEksiklerim(acik: boolean) {
+  return useQuery({
+    queryKey: ['etut', 'deneme-eksik'],
+    enabled: acik,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('etut_deneme_eksiklerim')
+      return error ? [] : ((data ?? []) as { tarih: string; tur: string; kademe: Kademe | null; metin: string }[])
+    },
+  })
+}
+/** Öğretmenin bugünkü, elle yazılmış gözetmenlik hücreleri (yoklama listesi yoksa kendisi açar) */
+export function useBugunGozetmenlik(teacherId: string | null | undefined, bugun: string) {
+  return useQuery({
+    queryKey: ['etut', 'gozetmenlik', teacherId ?? '', bugun],
+    enabled: !!teacherId && isCumartesi(bugun),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('etut_hucreler')
+        .select('id, ders, tur, konu, aciklama, etut_gunler!inner(tarih, durum)')
+        .eq('teacher_id', teacherId!)
+        .eq('tur', 'mesgul')
+        .eq('etut_gunler.tarih', bugun)
+        .eq('etut_gunler.durum', 'yayinda')
+        .order('ders')
+      if (error) throw new Error(error.message)
+      return (data ?? []) as unknown as { id: string; ders: number; tur: string; konu: string | null; aciklama: string | null }[]
+    },
+  })
+}
+export const etutGozetmenListeAc = async (hucre: string, siniflar: string[]) => {
+  const { error } = await supabase.rpc('etut_gozetmen_liste_ac', { p_hucre: hucre, p_siniflar: siniflar })
   if (error) throw new Error(error.message)
 }
 export async function etutDenemeSil(id: string) {

@@ -113,7 +113,7 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
   await expect(page.getByText(/Denemeyle çakışan 2 etütten/)).toBeVisible()
   await page.screenshot({ path: 'test-results/deneme-yoklama.png', fullPage: true })
 
-  await page.getByRole('button', { name: 'Kaydet' }).click()
+  await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
   await expect(page.getByText('Taslak kaydedildi')).toBeVisible()
   const hucreler = async () =>
     (await svc.from('etut_hucreler').select('id, ders, tur, teacher_name, konu, salon, aciklama, etut_ogrenciler(student_id, yoklama)').eq('gun_id', gun.id).order('ders')).data!
@@ -127,7 +127,7 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
       `4|mesgul|${esra.full_name}|GÖZETMEN · Sayısal (10:45–12:05)|0`,
       `5|etut|${esra.full_name}|Öğleden sonra|1`,
     ])
-  await expect(page.getByRole('button', { name: 'Kaydet' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Kaydet', exact: true })).toBeDisabled()
   // Dört PDF biçiminde de gözetmenin gireceği sınıf yazar (Sözel ve Sayısal)
   for (const [ad, ek] of [
     ['Klasik tablo', 'klasik'],
@@ -180,7 +180,7 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
   await sec(page.getByLabel('1. oturum 8/A gözetmeni'), esra.full_name)
   await page.getByTestId('deneme-kaydet').click()
   await expect(page.getByRole('button', { name: `${esra.full_name} 1. ders` })).toContainText('GÖZETMEN · Sözel (09:00–10:15) · 8/A')
-  await page.getByRole('button', { name: 'Kaydet' }).click()
+  await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
   await expect
     .poll(async () => {
       const h = (await hucreler()).find((x) => x.ders === 1 && x.tur === 'etut')!
@@ -206,6 +206,6 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
   await page.getByRole('button', { name: 'Denemeyi kaldır' }).click()
   await page.getByRole('button', { name: 'Evet, denemeyi kaldır' }).click()
   await expect(page.getByTestId('deneme-satir')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Kaydet' }).click()
+  await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
   await expect.poll(async () => (await hucreler()).filter((h) => (h.aciklama ?? '').startsWith('Deneme') || (h.konu ?? '').startsWith('Deneme')).length).toBe(0)
 })

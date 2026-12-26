@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/auth/AuthProvider'
 import { EVENT_TR, useCalendar, useConversations, useMeetings, useModules, useStudents } from '@/lib/data'
-import { useEtutBenim } from '@/lib/etutData'
+import { useDenemeEksiklerim, useEtutBenim } from '@/lib/etutData'
 import { hucreSaati } from '@/lib/denemeYoklama'
 import { useBugunNobet } from '@/lib/odaData'
 import { usePendingCount } from './Shell'
@@ -137,6 +137,8 @@ export function Yapilacaklar() {
   const bugun = todayISO()
   const bekleyen = usePendingCount(admin)
   const mesaj = useConversations(mods.mesaj)
+  // Rehber ve yönetici: yaklaşan Cumartesi denemesinde yoklama listesi eksikse (veritabanı diğer rollere boş döner)
+  const dnEksik = useDenemeEksiklerim(mods.etut && !!profile)
   const deneme = useQuery({
     queryKey: ['bugun', 'sonuc-bekleyen', bugun],
     enabled: mods.lgs,
@@ -171,6 +173,15 @@ export function Yapilacaklar() {
   })
 
   const isler: Is[] = []
+  const eksik = dnEksik.data ?? []
+  if (eksik.length)
+    isler.push({
+      key: 'dn-eksik',
+      ad: eksik[0]!.tarih === todayISO() ? 'Bugünkü deneme için eksik var' : 'Cumartesi denemesi için eksik var',
+      alt: eksik.slice(0, 2).map((e) => e.metin).join(' · ') + (eksik.length > 2 ? ` · +${eksik.length - 2}` : ''),
+      dugme: 'Tamamla',
+      git: `/etut?tarih=${eksik[0]!.tarih}&kademe=${eksik.find((e) => e.kademe)?.kademe ?? 'ortaokul'}`,
+    })
   if (admin && bekleyen > 0)
     isler.push({ key: 'onay', ad: `${bekleyen} kayıt onay bekliyor`, alt: 'Veli, öğrenci ve öğretmen kayıtları', dugme: 'Onayla', git: '/onaylar' })
   for (const d of deneme.data ?? [])

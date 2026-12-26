@@ -79,8 +79,8 @@ import { EsAyarModal, EsSaatModal } from './EtutSinifi'
 import { esAcik, esMi, esOgretmenSec, etutSinifiPlani, type DigerHucre } from '@/lib/etutSinifi'
 import { BosSaatOnerileri } from './EtutOneri'
 import { DenemeModal } from './EtutDeneme'
-import { dnSablon, mesgulMetni, oturumDersleri, oturumSaati, dersEtiketi, hucreSaati, denemeDersleri, denemeHucresiMi, denemeUygula, denemeYoklamaMi, gozetmenDoluluk, hucreImza, type EtutDeneme } from '@/lib/denemeYoklama'
-import { etutDenemeKaydet, etutDenemeSil, useEtutDenemeleri, useEtutDenemeTakvimBaglari, useGozetmenBulOturumlari } from '@/lib/etutData'
+import { dnSablon, mesgulMetni, oturumDersleri, oturumSaati, dersEtiketi, hucreSaati, denemeDersleri, denemeHucresiMi, denemeListesiMi, denemeUygula, denemeYoklamaMi, elleGozetmenMi, listesizGozetmenler, listesizSiniflar, gozetmenDoluluk, hucreImza, type EtutDeneme } from '@/lib/denemeYoklama'
+import { etutDenemeKaydet, etutDenemeSil, etutGozetmenListeAc, useBugunGozetmenlik, useEtutDenemeleri, useEtutDenemeTakvimBaglari, useGozetmenBulOturumlari } from '@/lib/etutData'
 import { Seg } from '@/components/Indicator'
 import { KURUM } from '@/lib/kurum'
 
@@ -193,11 +193,16 @@ function PlanView() {
   const [esSaat, setEsSaat] = useState<number | null>(null)
   // Deneme (0121): bu Cumartesinin denemeleri, takvim (öneri ve tarih değişikliği), sınıflar
   const denemeQ = useEtutDenemeleri(tarih, kademe)
+  const digerDenemeQ = useEtutDenemeleri(tarih, kademe === 'lise' ? 'ortaokul' : 'lise')
   const takvimBagQ = useEtutDenemeTakvimBaglari(kademe)
   const gozetmenBulQ = useGozetmenBulOturumlari(tarih, kademe)
   const classesQ = useClasses()
   const takvimQ = useCalendar(addDays(tarih, -180), addDays(tarih, 180))
   const [dnAc, setDnAc] = useState<(Omit<EtutDeneme, 'id'> & { id?: string }) | 'yeni' | null>(null)
+  // "GÖZETMEN" seçilen öğretmen: deneme penceresi onunla hazır açılır
+  const [dnGozetmen, setDnGozetmen] = useState<{ id: string; name: string; ders: number } | null>(null)
+  // Yoklama listesi eksikken kaydet (yayındaki program) / yayınla
+  const [eksikOnay, setEksikOnay] = useState<'kaydet' | 'yayinla' | null>(null)
 
   const teachers = useMemo(
     () =>
@@ -270,8 +275,9 @@ function PlanView() {
       })
     : []
   // Deneme (0121): denemeler ve sınıflar yüklenmeden uygulanmaz (yarım veriyle hücre silinmesin); tablo yoksa eskisi gibi
-  const dnHazir = denemeQ.isSuccess && classesQ.isSuccess
+  const dnHazir = denemeQ.isSuccess && digerDenemeQ.isSuccess && classesQ.isSuccess
   const denemeler = dnHazir ? denemeQ.data : []
+  const digerDenemeler = dnHazir ? digerDenemeQ.data : []
   const sinifOgr = new Map<string, string[]>()
   for (const s of students.data ?? []) if (s.class_id) sinifOgr.set(s.class_id, [...(sinifOgr.get(s.class_id) ?? []), s.id])
   const sinifAdi = new Map((classesQ.data ?? []).map((c) => [c.id, c.name]))
@@ -282,6 +288,7 @@ function PlanView() {
       saatler: draft.saatler,
       sinif: (id) => (sinifAdi.has(id) ? { ad: sinifAdi.get(id)!, ogrenciler: sinifOgr.get(id) ?? [] } : null),
       ogretmen: (id) => teachers.find((t) => t.id === id) ?? null,
+      diger: digerDenemeler,
     })
   const dn = dnHazir ? dnUygula(draft.hucreler) : null
   const temel = dn ? dn.hucreler : draft.hucreler
@@ -302,9 +309,11 @@ function PlanView() {
   const gorunen = esPlan ? esPlan.hucreler : esHazir && esAyar && !esAktif ? temel.filter((h) => !esMi(h)) : temel
   const esDegisti = hucreImza(gorunen) !== hucreImza(draft.hucreler)
   // Takvim: bu Cumartesinin denemeleri (öneri) ve takvimde tarihi değişen bağlı denemeler
-  const kademeSiniflar = (classesQ.data ?? [])
-    .filter((c) => kademeOf(c.grade) === kademe && c.active !== false && (sinifOgr.get(c.id)?.length ?? 0) > 0)
-    .map((c) => ({ id: c.id, ad: c.name, ogrenci: sinifOgr.get(c.id)!.length }))
+  const siniflarOf = (k: Kademe) =>
+    (classesQ.data ?? [])
+      .filter((c) => kademeOf(c.grade) === k && c.active !== false && (sinifOgr.get(c.id)?.length ?? 0) > 0)
+      .map((c) => ({ id: c.id, ad: c.name, ogrenci: sinifOgr.get(c.id)!.length }))
+  const kademeSiniflar = siniflarOf(kademe)
   const evSiniflar = (e: CalEvent) => {
     const hepsi = kademeSiniflar.map((c) => c.id)
     if (e.target === 'okul' || (e.target === 'kademe' && e.level === kademe)) return hepsi
@@ -314,7 +323,7 @@ function PlanView() {
   }
   const takvim = takvimQ.data ?? []
   const dnOneriler = dnHazir
-    ? takvim.filter((e) => e.type === 'deneme' && !e.taslak && e.starts_on <= tarih && e.ends_on >= tarih && evSiniflar(e).length && !denemeler.some((d) => d.takvim_id === e.id))
+    ? takvim.filter((e) => e.type === 'deneme' && !e.taslak && e.starts_on <= tarih && e.ends_on >= tarih && evSiniflar(e).length && ![...denemeler, ...digerDenemeler].some((d) => d.takvim_id === e.id))
     : []
   const dnTasinan = takvimQ.isSuccess
     ? denemeler.flatMap((d) => {
@@ -341,6 +350,35 @@ function PlanView() {
     if (!c.ogretmenler.every((o) => esAdlari(c.ders).has(o))) issues.push({ ciddi: false, text: `${c.salon} ${c.ders}. derste iki etüde yazılmış (${c.ogretmenler.join(', ')}).` })
   for (const s of esPlan?.saatler ?? [])
     if (s.eksik) issues.push({ ciddi: false, text: `Etüt sınıfı ${s.ders}. ders: ${s.ogrenciler.length} öğrenci için boş havuz öğretmeni yetmiyor (${s.eksik} eksik).` })
+  // Deneme hazırlığı: listesi olmayan gözetmen ve sınıf, kaydedilmemiş değişiklik, yayınlanmamış program
+  const dnSinif = (id: string) => (sinifAdi.has(id) ? { ad: sinifAdi.get(id)!, ogrenciler: sinifOgr.get(id) ?? [] } : null)
+  const listesizGz = dnHazir && tarih >= today ? listesizGozetmenler(gorunen, [...denemeler, ...digerDenemeler]) : []
+  const listesizSn = dnHazir && tarih >= today ? denemeler.map((d) => ({ d, sinif: listesizSiniflar(gorunen, d, dnSinif) })).filter((x) => x.sinif.length) : []
+  const eksikVar = listesizGz.length + listesizSn.length > 0
+  const gozetmenAc = (g: { teacher_name: string; ders: number }) => {
+    const id = tid(g.teacher_name)
+    if (!id) return toast(`${g.teacher_name} kayıtlı öğretmen değil; yoklama listesi açılamaz.`, 'warn')
+    // O saatte denemesi olan kayıt varsa o açılır; yoksa takvimdeki deneme; o da yoksa boş pencere
+    // Önce listesi eksik olan; sonra o saatte gözetmeni boş oturumu olan (ikinci oturumun gözetmeni) → aynı sınava ikinci kayıt açılmaz
+    const oSaatte = denemeler.filter((d) => denemeDersleri(d, draft.saatler).has(g.ders))
+    const denk =
+      oSaatte.find((d) => listesizSn.some((x) => x.d.id === d.id)) ??
+      oSaatte.find((d) => d.oturumlar.some((o) => oturumDersleri(o, draft.saatler).includes(g.ders) && d.class_ids.some((c) => !o.gozetmen[c])))
+    const oneri = dnOneriler[0]
+    setEdit(null)
+    setDnGozetmen({ id, name: g.teacher_name, ders: g.ders })
+    setDnAc(denk ?? (oneri ? { tarih, kademe, ad: oneri.title.slice(0, 80), takvim_id: oneri.id, class_ids: evSiniflar(oneri), oturumlar: sablon() } : 'yeni'))
+  }
+  const dnKapat = () => {
+    setDnAc(null)
+    setDnGozetmen(null)
+  }
+  const hazirMetni = denemeler
+    .map((d) => {
+      const l = gorunen.filter((h) => denemeYoklamaMi(h) && h.konu?.startsWith(`Deneme · ${d.ad}`))
+      return `${dnSinifAd(d)} · ${l.map((h) => `${h.teacher_name} (${h.ogrenciler.length} öğrenci)`).join(', ')}`
+    })
+    .join(' · ')
   for (const u of dn?.uyarilar ?? []) issues.push({ ciddi: false, text: u })
   if (dn?.cikarilan.length)
     issues.push({
@@ -375,8 +413,9 @@ function PlanView() {
   const serverCell = (name: string, ders: number) =>
     (hucreQ.data ?? []).find((h) => h.ders === ders && h.teacher_name.trim().toLocaleLowerCase('tr') === name.trim().toLocaleLowerCase('tr'))
 
-  async function save(onayli = false): Promise<string | null> {
+  async function save(onayli = false, eksikOk = false): Promise<string | null> {
     if (sh) return toast(sh, 'warn'), null
+    if (gun?.durum === 'yayinda' && eksikVar && !eksikOk) return setEksikOnay('kaydet'), null
     const serious = issues.filter((i) => i.ciddi)
     if (serious.length) return toast(serious[0]!.text, 'warn'), null
     if (cakisma.length && !onayli) return setOnay('kaydet'), null
@@ -394,9 +433,10 @@ function PlanView() {
       setBusy(false)
     }
   }
-  async function publish(onayli = false) {
+  async function publish(onayli = false, eksikOk = false) {
+    if (eksikVar && !eksikOk) return setEksikOnay('yayinla')
     if (cakisma.length && !onayli) return setOnay('yayinla')
-    const id = kirli || !gun ? await save(onayli) : gun.id
+    const id = kirli || !gun ? await save(onayli, true) : gun.id
     if (!id) return
     if (!onayli && !window.confirm('Program yayınlansın mı? Etüdü olan öğrenci ve velilere bildirim gider.')) return
     try {
@@ -573,6 +613,59 @@ function PlanView() {
           )}
         </div>
 
+        {dnHazir && tarih >= today && (denemeler.length > 0 || listesizGz.length > 0) && (
+          <div className={`dn-hazirlik${eksikVar || kirli || gun?.durum !== 'yayinda' ? '' : ' tamam'}`} data-testid="deneme-hazirlik" role="status">
+            <b>{eksikVar || kirli || gun?.durum !== 'yayinda' ? 'Deneme yoklaması için kalanlar' : 'Deneme yoklaması hazır'}</b>
+            <ul>
+              {listesizGz.map((g) => (
+                <li key={g.teacher_name}>
+                  <Icon name="warn" size={16} />
+                  <span>
+                    <b>{g.teacher_name}</b> gözetmen yazılmış, yoklama listesi yok.
+                  </span>
+                  <button className="btn sm pri" onClick={() => gozetmenAc(g)}>
+                    Sınıfını seç
+                  </button>
+                </li>
+              ))}
+              {listesizSn.map((x) => (
+                <li key={x.d.id}>
+                  <Icon name="warn" size={16} />
+                  <span>
+                    <b>{x.sinif.map((c) => sinifAdi.get(c)).join(', ')}</b> için {x.d.oturumlar[0]?.ad ?? 'ilk oturum'} gözetmeni yok ya da o saatte dolu.
+                  </span>
+                  <button className="btn sm pri" onClick={() => setDnAc(x.d)}>
+                    Gözetmen seç
+                  </button>
+                </li>
+              ))}
+              {!eksikVar && denemeler.length > 0 && (
+                <li>
+                  <Icon name="check" size={16} />
+                  <span>{hazirMetni}</span>
+                </li>
+              )}
+              {kirli ? (
+                <li>
+                  <Icon name="warn" size={16} />
+                  <span>Değişiklikler kaydedilmedi.</span>
+                  {!eksikVar && (
+                    <button className="btn sm pri" onClick={() => save()} disabled={busy}>
+                      Programı kaydet
+                    </button>
+                  )}
+                </li>
+              ) : (
+                gun?.durum !== 'yayinda' && (
+                  <li>
+                    <Icon name="warn" size={16} />
+                    <span>Program yayınlanmadı. Yayınlanmadan öğretmen listeyi göremez.</span>
+                  </li>
+                )
+              )}
+            </ul>
+          </div>
+        )}
         {dnOneriler.map((e) => (
           <div key={e.id} className="dn-takvim" data-testid="deneme-takvim">
             <Icon name="cal" size={20} />
@@ -883,7 +976,7 @@ function PlanView() {
         kademe={kademe}
         saatler={draft.saatler}
         hucreler={gorunen.filter((h) => !esMi(h))}
-        ogrenciler={dn?.mesgulOgr.size ? kadOgr.filter((s) => !denemeler.some((d) => s.class_id && d.class_ids.includes(s.class_id))) : kadOgr}
+        ogrenciler={dn?.mesgulOgr.size ? kadOgr.filter((s) => ![...denemeler, ...digerDenemeler].some((d) => s.class_id && d.class_ids.includes(s.class_id))) : kadOgr}
         ogretmenler={teachers}
         sinifOgretmen={kademeOgr.data?.sinif}
         onChange={(hucreler) => change((x) => ({ ...x, hucreler: [...hucreler, ...x.hucreler.filter(esMi)] }))}
@@ -891,6 +984,7 @@ function PlanView() {
 
       {dnAc && (
         <DenemeModal
+          key={typeof dnAc === 'string' ? dnAc : (dnAc.id ?? 'oneri')}
           kademe={kademe}
           tarih={tarih}
           tarihTR={trDW(tarih)}
@@ -898,6 +992,17 @@ function PlanView() {
           deneme={dnAc === 'yeni' ? null : dnAc}
           gozetmenBul={gozetmenBulQ.data ?? null}
           siniflar={kademeSiniflar}
+          digerSiniflar={siniflarOf(kademe === 'lise' ? 'ortaokul' : 'lise')}
+          baskaDeneme={(id) => digerDenemeler.find((d) => d.class_ids.includes(id))?.ad ?? null}
+          onBaska={(cid) => {
+            const d = digerDenemeler.find((x) => x.class_ids.includes(cid))
+            if (!d || (dirty && !window.confirm('Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?'))) return
+            setDirty(false)
+            setDraft(null)
+            setKademe(d.kademe)
+            setDnAc(d)
+          }}
+          onGozetmen={dnGozetmen}
           teachers={teachers}
           dolu={(aday) => {
             // Adayın çakışan etütleri çıkmış hâliyle; bu denemenin kendi gözetmenlikleri ve etüt sınıfı engel değil
@@ -905,12 +1010,12 @@ function PlanView() {
             const r = dnUygula(draft.hucreler, [...digerleri, { ...aday, id: aday.id ?? 'yeni', oturumlar: aday.oturumlar.map((o) => ({ ...o, gozetmen: {} })) }])
             return gozetmenDoluluk(r.hucreler, esDiger, draft.saatler, () => false)
           }}
-          onClose={() => setDnAc(null)}
+          onClose={dnKapat}
           onSave={async (d) => {
             try {
               await etutDenemeKaydet(profile!.school_id!, d)
               await Promise.all([denemeQ.refetch(), takvimBagQ.refetch()])
-              setDnAc(null)
+              dnKapat()
               toast(`${d.ad}: program güncellendi. Kontrol edip "Kaydet"e bas; yoklama yayındaki programda gözetmene görünür.`, 'spark')
             } catch (e) {
               toast((e as Error).message, 'warn')
@@ -922,7 +1027,7 @@ function PlanView() {
                   try {
                     await etutDenemeSil(dnAc.id!)
                     await Promise.all([denemeQ.refetch(), takvimBagQ.refetch()])
-                    setDnAc(null)
+                    dnKapat()
                     toast('Deneme kaldırıldı. "Kaydet"e basınca gözetmenlik ve deneme yoklaması programdan kalkar.', 'spark')
                   } catch (e) {
                     toast((e as Error).message, 'warn')
@@ -1044,6 +1149,51 @@ function PlanView() {
           </p>
         </Confirm>
       )}
+      {eksikOnay && (
+        <Modal
+          title="Yoklama listesi eksik"
+          sub="Bu hâliyle deneme günü yoklama alınamaz."
+          onClose={() => setEksikOnay(null)}
+          footer={
+            <>
+              <button
+                className="btn"
+                onClick={async () => {
+                  const e = eksikOnay
+                  setEksikOnay(null)
+                  if (e === 'kaydet') await save(false, true)
+                  else await publish(false, true)
+                }}
+              >
+                {eksikOnay === 'kaydet' ? 'Yine de kaydet' : 'Yine de yayınla'}
+              </button>
+              <button
+                className="btn pri"
+                onClick={() => {
+                  setEksikOnay(null)
+                  if (listesizSn[0]) setDnAc(listesizSn[0].d)
+                  else if (listesizGz[0]) gozetmenAc(listesizGz[0])
+                }}
+              >
+                Listeyi hazırla
+              </button>
+            </>
+          }
+        >
+          <ul className="dn-eksik">
+            {listesizSn.map((x) => (
+              <li key={x.d.id}>
+                <b>{x.sinif.map((c) => sinifAdi.get(c)).join(', ')}</b> denemeye giriyor, gözetmeni yok.
+              </li>
+            ))}
+            {listesizGz.map((g) => (
+              <li key={g.teacher_name}>
+                <b>{g.teacher_name}</b> gözetmen yazılmış, hangi sınıfa gireceği seçilmemiş.
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
       {onay && (
         <Confirm
           title="Aynı ders saatinde iki etüt"
@@ -1052,8 +1202,9 @@ function PlanView() {
           onConfirm={async () => {
             const e = onay
             setOnay(null)
-            if (e === 'kaydet') await save(true)
-            else await publish(true)
+            // Liste eksiği bu pencereden önce soruldu
+            if (e === 'kaydet') await save(true, true)
+            else await publish(true, true)
           }}
         >
           <p style={{ fontSize: 14 }}>
@@ -1096,7 +1247,7 @@ function PlanView() {
           ders={edit.ders}
           saat={draft.saatler[edit.ders - 1]!}
           value={editing}
-          students={kadOgr.map((s) => ({ id: s.id, name: `${s.full_name} (${s.class_name})` }))}
+          students={(editing && denemeListesiMi(editing) ? (students.data ?? []) : kadOgr).map((s) => ({ id: s.id, name: `${s.full_name} (${s.class_name})` }))}
           gruplar={gruplar}
           salonlar={salonAdlari(ayar.list('etut.salonlar'))}
           etiketler={ayar.list('etut.mesgul_etiketleri')}
@@ -1105,6 +1256,7 @@ function PlanView() {
           onYoklama={async () => {
             await refresh()
           }}
+          onGozetmen={dnHazir && tarih >= today ? () => gozetmenAc({ teacher_name: edit.teacher, ders: edit.ders }) : undefined}
           onClose={() => setEdit(null)}
           onSave={(h) => {
             change((x) => ({
@@ -1132,6 +1284,8 @@ function HucreModal(p: {
   etiketler: string[]
   server: EtutHucreRow | null
   onYoklama: () => Promise<void>
+  /** Gözetmenlik için deneme penceresini bu öğretmenle açar (yoklama listesi oluşsun) */
+  onGozetmen?: () => void
   onClose: () => void
   onSave: (h: Omit<Hucre, 'ders' | 'teacher_name' | 'teacher_id'> | null) => void
 }) {
@@ -1144,6 +1298,7 @@ function HucreModal(p: {
   const [q, setQ] = useState('')
   const found = q.trim().length >= 2 ? p.students.filter((s) => s.name.toLocaleLowerCase('tr').includes(q.trim().toLocaleLowerCase('tr'))).slice(0, 30) : []
   const name = (id: string) => p.students.find((s) => s.id === id)?.name ?? 'Öğrenci'
+  const gozetmen = !!p.onGozetmen && tur === 'mesgul' && mesgulRenk(aciklama) === 'gozetmen'
   return (
     <Modal
       title={`${p.teacher} · ${p.ders}. ders`}
@@ -1160,7 +1315,7 @@ function HucreModal(p: {
             Vazgeç
           </button>
           <button
-            className="btn pri"
+            className={gozetmen ? 'btn' : 'btn pri'}
             onClick={() => {
               if (tur === 'etut' && !konu.trim()) return toast('Etüt konusunu yaz.', 'warn')
               if (tur === 'mesgul' && aciklama === 'GÖZETMEN') return toast('Gözetmenlik oturumunu seç: Sayısal ya da Sözel.', 'warn')
@@ -1271,6 +1426,17 @@ function HucreModal(p: {
               İZİNLİ
             </button>
           </div>
+          {gozetmen && (
+            <div className="dn-oner" data-testid="gozetmen-liste">
+              <span>
+                <b>{p.teacher} yoklama alacak mı?</b>
+                Sınıfını seçersen yoklama listesi kendiliğinden açılır. Aşağıya yalnız yazı yazarsan liste açılmaz.
+              </span>
+              <button className="btn pri" onClick={p.onGozetmen}>
+                <Icon name="check" size={16} /> Sınıfını seç, yoklama listesini aç
+              </button>
+            </div>
+          )}
           {mesgulRenk(aciklama) === 'gozetmen' && (
             <div className="btns" role="group" aria-label="Gözetmen oturumu">
               <span className="m">Hangi oturum?</span>
@@ -1338,6 +1504,49 @@ function Yoklama({ hucre, onDone }: { hucre: EtutHucreRow; onDone: () => Promise
   )
 }
 
+/** Sınav sabahı yedek yol: gözetmenin listesi hazırlanmamışsa sınıfını seçip yoklama listesini kendisi açar (0134). */
+function GozetmenListeAc({ hucre, onDone }: { hucre: string; onDone: () => Promise<void> }) {
+  const toast = useToast()
+  const classes = useClasses()
+  const [sec, setSec] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="dn-hazirlik" data-testid="gozetmen-liste-ac">
+      <b>Bugün gözetmensin, yoklama listen hazırlanmamış</b>
+      <p className="m">Salonundaki sınıfı seç (birden çok olabilir), listeyi aç ve yoklamanı al.</p>
+      <div className="es-chips" role="group" aria-label="Salonundaki sınıflar">
+        {(classes.data ?? [])
+          .filter((c) => c.active !== false && kademeOf(c.grade))
+          .map((c) => {
+            const on = sec.includes(c.id)
+            return (
+              <button key={c.id} type="button" className={`es-chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => setSec(on ? sec.filter((x) => x !== c.id) : [...sec, c.id])}>
+                {on && <Icon name="check" size={13} />} {c.name}
+              </button>
+            )
+          })}
+      </div>
+      <button
+        className="btn pri"
+        disabled={busy || !sec.length}
+        onClick={async () => {
+          setBusy(true)
+          try {
+            await etutGozetmenListeAc(hucre, sec)
+            await onDone()
+            toast('Yoklama listen açıldı')
+          } catch (e) {
+            toast((e as Error).message, 'warn')
+          }
+          setBusy(false)
+        }}
+      >
+        Yoklama listesini aç
+      </button>
+    </div>
+  )
+}
+
 function EtutBaslik({ h }: { h: EtutHucreRow & { etut_gunler: EtutGun | null } }) {
   const g = h.etut_gunler!
   const sa = hucreSaati(g.saatler, h)
@@ -1366,6 +1575,10 @@ function OgretmenView() {
   const benim = useEtutBenim(profile?.id)
   const gunler = useEtutGunler()
   const today = todayISO()
+  const gozetmenlik = useBugunGozetmenlik(yoklamaAcik ? profile?.id : null, today)
+  // Gözetmen yazılmış ama listesi hazırlanmamış: öğretmen sınıfını seçip listeyi kendisi açar
+  const listesiz =
+    benim.isSuccess && !benim.data.some((h) => h.etut_gunler?.tarih === today && denemeListesiMi(h)) ? ((gozetmenlik.data ?? []).find(elleGozetmenMi) ?? null) : null
   // Bugün ve sonrası üstte (en yakın önce); geçmiş etütler kapalı sekmede, salt okunur
   const { guncel: guncelEtutler, gecmis: gecmisEtutler } = etutBolumleri(benim.data ?? [], today)
   const [konu, setKonu] = useState('')
@@ -1408,6 +1621,7 @@ function OgretmenView() {
   const etutlerimKart = (
     <section className="card et-card">
       <h2 className="sec">Etütlerim</h2>
+      {listesiz && <GozetmenListeAc hucre={listesiz.id} onDone={async () => void (await refresh())} />}
       {(benim.data ?? []).length ? (
         <>
           {guncelEtutler.length > 0 ? (
