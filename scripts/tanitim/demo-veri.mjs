@@ -899,7 +899,7 @@ const SORU = [
 ]
 SORU.forEach(([ders, ac, durum, yanit, g, t], i) => {
   const yol = `${SCHOOL}/${ELIF_ID}/${xid(23, i + 1)}.jpg`
-  sql(`insert into soru_talep (school_id, student_id, ders, aciklama, foto, durum, yanit, yanitlayan, yanit_at, created_by, created_at) values (${q(SCHOOL)}, ${q(ELIF_ID)}, ${q(ders)}, ${q(ac)}, ${q(yol)}, '${durum}', ${q(yanit)}, ${yanit ? q(P[t].id) : 'null'}, ${yanit ? q(ts(g + 1, '12:00')) : 'null'}, ${q(AYSE.id)}, ${q(ts(g, '20:40'))});`)
+  sql(`insert into soru_talep (school_id, student_id, ders, aciklama, foto, durum, yanit, yanitlayan, yanit_at, created_by, created_at, ogretmen_id, ogretmen_ad) values (${q(SCHOOL)}, ${q(ELIF_ID)}, ${q(ders)}, ${q(ac)}, ${q(yol)}, '${durum}', ${q(yanit)}, ${yanit ? q(P[t].id) : 'null'}, ${yanit ? q(ts(g + 1, '12:00')) : 'null'}, ${q(AYSE.id)}, ${q(ts(g, '20:40'))}, ${q(P[t].id)}, ${q(P[t].ad ?? P[t].full_name)});`)
   GORSELLER.push({ kova: 'soru', yol, tur: `soru-${i}`, k: i })
 })
 

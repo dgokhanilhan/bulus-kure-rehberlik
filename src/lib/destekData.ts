@@ -1,6 +1,8 @@
 // Öğrenci desteği (0076): Yanlış defteri ("çalıştım" işaretleri) ve Çözemedim (fotoğraflı soru talebi).
-// Yetki veritabanında: işareti yalnız öğrenci yazar; soruyu öğrenci ya da velisi gönderir, o öğrenciyi görebilen öğretmen yanıtlar.
+// Yetki veritabanında: işareti yalnız öğrenci yazar; soruyu öğrenci ya da velisi gönderir, yalnız seçilen öğretmen görür ve yanıtlar.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '@/auth/AuthProvider'
+import type { SoruOgretmeni } from './destek'
 import { supabase } from './supabase'
 
 // ---------- Yanlış defteri ----------
@@ -40,19 +42,39 @@ export interface SoruTalep {
   yanit_at: string | null
   created_by: string | null
   created_at: string
+  /** Sorunun gönderildiği öğretmen (0138); adı kayıtla birlikte saklanır, aile öğretmen profilini okuyamaz */
+  ogretmen_id: string | null
+  ogretmen_ad: string | null
   yanitlayan_p: { full_name: string } | null
 }
 const ALANLAR =
-  'id, student_id, ders, aciklama, foto, durum, yanit, yanit_at, created_by, created_at, yanitlayan_p:profiles!soru_talep_yanitlayan_fkey(full_name)'
+  'id, student_id, ders, aciklama, foto, durum, yanit, yanit_at, created_by, created_at, ogretmen_id, ogretmen_ad, yanitlayan_p:profiles!soru_talep_yanitlayan_fkey(full_name)'
 
-/** Bir öğrencinin soruları (öğrenci/veli) ya da görebildiğim bütün öğrencilerin açık soruları (öğretmen: sid boş) */
-export function useSoruTalepler(sid?: string, acik = true) {
+/** Öğrencinin sınıfına giren öğretmenler, derslerine göre (yalnız öğrenci ve velisi okuyabilir) */
+export function useSoruOgretmenleri(sid: string | undefined, acik = true) {
   return useQuery({
-    queryKey: ['soru_talep', sid ?? 'hepsi'],
-    enabled: acik,
+    queryKey: ['soru_ogretmenleri', sid],
+    enabled: !!sid && acik,
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('soru_ogretmenleri', { p_student: sid! })
+      if (error) throw new Error(error.message)
+      return (data ?? []) as SoruOgretmeni[]
+    },
+  })
+}
+
+/** Bir öğrencinin soruları (öğrenci/veli) ya da bana gönderilen sorular (öğretmen: sid boş) */
+export function useSoruTalepler(sid?: string, acik = true) {
+  const { profile } = useAuth()
+  const ben = profile?.id
+  return useQuery({
+    queryKey: ['soru_talep', sid ?? 'bana', ben],
+    enabled: acik && !!ben,
     queryFn: async () => {
       let q = supabase.from('soru_talep').select(ALANLAR).order('created_at', { ascending: false }).limit(60)
-      if (sid) q = q.eq('student_id', sid)
+      // Öğretmen aynı zamanda veliyse kendi çocuğunun başkasına sorduğu soru "bana gelenler"e karışmaz; sahipsiz soruyu yönetici görür
+      q = sid ? q.eq('student_id', sid) : q.or(`ogretmen_id.eq.${ben},ogretmen_id.is.null`)
       const { data, error } = await q
       if (error) throw new Error(error.message)
       return (data ?? []) as unknown as SoruTalep[]
@@ -81,7 +103,7 @@ export async function fotoKucult(f: File): Promise<{ blob: Blob; uzanti: 'jpg' |
 export function useSoruGonder(schoolId: string | undefined, sid: string | undefined) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (p: { dosya: File; ders: string; aciklama: string }) => {
+    mutationFn: async (p: { dosya: File; ders: string; ogretmenId: string; aciklama: string }) => {
       if (!schoolId || !sid) throw new Error('Öğrenci bulunamadı.')
       if (!/^image\/(jpeg|png|webp)$/.test(p.dosya.type)) throw new Error('Yalnız fotoğraf (JPEG, PNG, WebP) gönderebilirsin.')
       const { blob, uzanti } = await fotoKucult(p.dosya)
@@ -89,7 +111,7 @@ export function useSoruGonder(schoolId: string | undefined, sid: string | undefi
       const yol = `${schoolId}/${sid}/${crypto.randomUUID()}.${uzanti}`
       const up = await supabase.storage.from('soru').upload(yol, blob, { contentType: uzanti === 'jpg' ? 'image/jpeg' : `image/${uzanti}`, upsert: false })
       if (up.error) throw new Error('Fotoğraf yüklenemedi. Yeniden dene.')
-      const { error } = await supabase.from('soru_talep').insert({ student_id: sid, ders: p.ders, aciklama: p.aciklama.trim() || null, foto: yol })
+      const { error } = await supabase.from('soru_talep').insert({ student_id: sid, ders: p.ders, ogretmen_id: p.ogretmenId, aciklama: p.aciklama.trim() || null, foto: yol })
       if (error) {
         await supabase.storage.from('soru').remove([yol]) // kayıt oluşmadıysa dosya kalmasın
         throw new Error(error.message)
