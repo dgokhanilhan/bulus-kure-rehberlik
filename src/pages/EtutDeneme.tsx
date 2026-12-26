@@ -26,6 +26,13 @@ export function DenemeModal(p: {
   /** Gözetmen Bul'da aynı gün sınav varsa onun oturum saatleri */
   gozetmenBul?: { ad: string; oturumlar: Omit<DenemeOturum, 'gozetmen'>[] } | null
   siniflar: DnSinifSecenek[]
+  /** Diğer kademenin sınıfları (ör. lise öğretmeni 8'lere girerken lise programından da eklenebilir) */
+  digerSiniflar?: DnSinifSecenek[]
+  /** Bu sınıf aynı gün diğer kademenin denemesinde kayıtlıysa o denemenin adı: ikinci liste açılmasın */
+  baskaDeneme?: (classId: string) => string | null
+  onBaska?: (classId: string) => void
+  /** Programda "GÖZETMEN"den gelindi: bu öğretmen, tıklanan derse denk gelen oturuma hazır seçilir */
+  onGozetmen?: { id: string; name: string; ders: number } | null
   teachers: { id: string; name: string }[]
   /** Aday denemeye göre: öğretmen adı (küçük) → ders → dolu nedeni (bu denemenin gözetmenliği ve etüt sınıfı hariç) */
   dolu: (d: Omit<EtutDeneme, 'id'> & { id?: string }) => Map<string, Map<number, string>>
@@ -33,18 +40,36 @@ export function DenemeModal(p: {
   onSave: (d: Omit<EtutDeneme, 'id'> & { id?: string }) => Promise<void>
   onSil?: () => Promise<void>
 }) {
-  const [d, setD] = useState<Omit<EtutDeneme, 'id'> & { id?: string }>(
-    () =>
-      p.deneme ?? {
-        tarih: p.tarih,
-        kademe: p.kademe,
-        ad: '',
-        takvim_id: null,
-        class_ids: [],
-        oturumlar: (p.gozetmenBul?.oturumlar ?? dnSablon(p.kademe === 'ortaokul' ? 'lgs' : 'tyt')).map((o) => ({ ...o, gozetmen: {} })),
-      },
-  )
+  // Tek salon: bütün sınıfların gözetmeni aynı; seçim "*" anahtarında durur, kayıtta sınıflara yazılır
+  const [tek, setTek] = useState(() => {
+    const ids = p.deneme?.class_ids ?? []
+    // Daha önce seçilmiş gözetmen varsa onun yerine yazılmaz; yalnız boş sınıflar doldurulur
+    if (p.onGozetmen && !p.deneme?.oturumlar.some((o) => ids.some((c) => o.gozetmen[c]))) return true
+    return ids.length > 1 && p.deneme!.oturumlar.some((o) => ids.some((c) => o.gozetmen[c])) && p.deneme!.oturumlar.every((o) => ids.every((c) => (o.gozetmen[c] ?? '') === (o.gozetmen[ids[0]!] ?? '')))
+  })
+  const [d, setD] = useState<Omit<EtutDeneme, 'id'> & { id?: string }>(() => {
+    const x: Omit<EtutDeneme, 'id'> & { id?: string } = p.deneme ?? {
+      tarih: p.tarih,
+      kademe: p.kademe,
+      ad: '',
+      takvim_id: null,
+      class_ids: [],
+      oturumlar: (p.gozetmenBul?.oturumlar ?? dnSablon(p.kademe === 'ortaokul' ? 'lgs' : 'tyt')).map((o) => ({ ...o, gozetmen: {} })),
+    }
+    // Tıklanan derse denk gelen oturum; iki oturuma da denk geliyorsa gözetmeni boş olan
+    const denkler = p.onGozetmen ? x.oturumlar.map((o, i) => ({ o, i })).filter(({ o }) => oturumDersleri(o, p.saatler).includes(p.onGozetmen!.ders)) : []
+    const denk = (denkler.find(({ o }) => !Object.values(o.gozetmen).some(Boolean)) ?? denkler[0])?.i ?? -1
+    return {
+      ...x,
+      oturumlar: x.oturumlar.map((o, i) => {
+        const hazir = p.onGozetmen && i === Math.max(0, denk) ? p.onGozetmen.id : ''
+        const bos = hazir ? Object.fromEntries(x.class_ids.filter((c) => !o.gozetmen[c]).map((c) => [c, hazir])) : {}
+        return { ...o, gozetmen: { ...o.gozetmen, ...bos, '*': Object.values(o.gozetmen).find(Boolean) ?? hazir } }
+      }),
+    }
+  })
   const [busy, setBusy] = useState(false)
+  const [digerAc, setDigerAc] = useState(() => (p.deneme?.class_ids ?? []).some((c) => p.digerSiniflar?.some((s) => s.id === c)))
   const [silOnay, setSilOnay] = useState(false)
   const setOt = (i: number, f: (o: DenemeOturum) => DenemeOturum) => setD((x) => ({ ...x, oturumlar: x.oturumlar.map((o, j) => (j === i ? f(o) : o)) }))
   // Başlangıç değişince sonraki oturumlar da aynı kadar kayar (aradaki mola korunur)
@@ -56,11 +81,23 @@ export function DenemeModal(p: {
   const sablon = (ad: DnSablonAd) =>
     setD((x) => ({ ...x, oturumlar: dnSablon(ad, x.oturumlar[0]?.bas).map((o, i) => ({ ...o, gozetmen: x.oturumlar[i]?.gozetmen ?? x.oturumlar[0]?.gozetmen ?? {} })) }))
   const dolu = p.dolu(d)
-  const sinifAd = new Map(p.siniflar.map((s) => [s.id, s.ad]))
+  const tumSiniflar = [...p.siniflar, ...(p.digerSiniflar ?? [])]
+  const sinifAd = new Map(tumSiniflar.map((s) => [s.id, s.ad]))
   const secili = d.class_ids.filter((id) => sinifAd.has(id))
+  // Ad yazılmazsa seçilen sınıflardan: "12. sınıf denemesi"
+  const duzey = (id: string) => /^\d+/.exec(sinifAd.get(id) ?? '')?.[0] ?? ''
+  const otoAd = secili.length ? `${[...new Set(secili.map(duzey).filter(Boolean))].join(' ve ')}. sınıf denemesi` : ''
+  const sinifSec = (id: string) => {
+    const on = d.class_ids.includes(id)
+    // Lise programında ilk seçilen sınıf ortaokulsa oturumlar LGS düzenine geçer
+    if (!on && !d.id && !d.takvim_id && !d.class_ids.length && p.kademe === 'lise' && Number(duzey(id)) <= 8) sablon('lgs')
+    setD((x) => ({ ...x, class_ids: on ? x.class_ids.filter((y) => y !== id) : [...x.class_ids, id] }))
+  }
+  const baskada = tumSiniflar.filter((s) => !d.class_ids.includes(s.id) && p.baskaDeneme?.(s.id))
+  const tekSalon = tek && secili.length > 0
   // Oturumlar üst üste binmesin
   const cakisan = d.oturumlar.some((o, i) => d.oturumlar.some((x, j) => j !== i && toMin(o.bas) < toMin(x.bas) + x.sure && toMin(x.bas) < toMin(o.bas) + o.sure))
-  const hata = !d.ad.trim()
+  const hata = !d.ad.trim() && secili.length && !otoAd
     ? 'Denemenin adını yaz.'
     : !secili.length
       ? 'En az bir sınıf seç.'
@@ -71,13 +108,13 @@ export function DenemeModal(p: {
           : cakisan
             ? 'Oturumların saatleri üst üste binmesin.'
             : null
-  // Aynı oturumda bir öğretmen iki salona yazılmasın
-  const ikiSalon = (i: number, tid: string) => Object.values(d.oturumlar[i]!.gozetmen).filter((x) => x === tid).length > 1
+  // Aynı oturumda bir öğretmen iki sınıfa yazıldıysa listeler birleşir
+  const ikiSalon = (i: number, tid: string) => secili.map((c) => d.oturumlar[i]!.gozetmen[c]).filter((x) => x === tid).length > 1
 
   return (
     <Modal
       title={`Deneme · ${p.tarihTR} · ${KADEME_TR[p.kademe]}`}
-      sub="Denemedeki öğrenciler bu saatlerde meşgul sayılır. 1. oturumun gözetmeni o salonun yoklamasını alır."
+      sub="Sınıfları ve gözetmeni seç; yoklama listesi gözetmenin Etüt sayfasında kendiliğinden açılır."
       width={680}
       onClose={p.onClose}
       footer={
@@ -116,8 +153,13 @@ export function DenemeModal(p: {
                 // Seçili olmayan sınıfın gözetmeni tutulmaz
                 await p.onSave({
                   ...d,
+                  ad: d.ad.trim() || otoAd,
                   class_ids: secili,
-                  oturumlar: d.oturumlar.map((o) => ({ ...o, ad: o.ad.trim(), gozetmen: Object.fromEntries(Object.entries(o.gozetmen).filter(([c, t]) => secili.includes(c) && t)) })),
+                  oturumlar: d.oturumlar.map((o) => ({
+                    ...o,
+                    ad: o.ad.trim(),
+                    gozetmen: Object.fromEntries(secili.map((c) => [c, (tekSalon ? o.gozetmen['*'] : o.gozetmen[c]) ?? '']).filter(([, t]) => t)),
+                  })),
                 })
               } finally {
                 setBusy(false)
@@ -130,14 +172,9 @@ export function DenemeModal(p: {
       }
     >
       <div className="es-form dn-form">
-        <label className="field">
-          Deneme
-          <input value={d.ad} maxLength={80} placeholder="ör. TÖDER 1 - LGS" onChange={(e) => setD({ ...d, ad: e.target.value })} aria-label="Deneme adı" />
-          {d.takvim_id && <small className="m">Takvimdeki denemeye bağlı. Takvimde tarihi değişirse burada uyarı çıkar.</small>}
-        </label>
-        <p className="es-bas">Giren sınıflar</p>
+        <p className="es-bas">1. Sınava giren sınıflar</p>
         <div className="es-chips" role="group" aria-label="Giren sınıflar">
-          {p.siniflar.map((s) => {
+          {(digerAc ? tumSiniflar : p.siniflar).map((s) => {
             const on = d.class_ids.includes(s.id)
             return (
               <button
@@ -145,23 +182,66 @@ export function DenemeModal(p: {
                 type="button"
                 className={`es-chip${on ? ' on' : ''}`}
                 aria-pressed={on}
-                onClick={() => setD((x) => ({ ...x, class_ids: on ? x.class_ids.filter((y) => y !== s.id) : [...x.class_ids, s.id] }))}
+                disabled={!on && !!p.baskaDeneme?.(s.id)}
+                onClick={() => sinifSec(s.id)}
               >
                 {on && <Icon name="check" size={13} />} {s.ad} · {s.ogrenci}
               </button>
             )
           })}
+          {!digerAc && !!p.digerSiniflar?.length && (
+            <button type="button" className="es-chip" onClick={() => setDigerAc(true)}>
+              <Icon name="plus" size={13} /> {KADEME_TR[p.kademe === 'lise' ? 'ortaokul' : 'lise']} sınıfları
+            </button>
+          )}
         </div>
+        {baskada.length > 0 && (digerAc || baskada.some((s) => p.siniflar.includes(s))) && (
+          <p className="dn-baska" data-testid="deneme-baska">
+            <span>
+              {baskada.map((s) => s.ad).join(', ')} bugün diğer kademenin programındaki "{p.baskaDeneme!(baskada[0]!.id)}" denemesinde kayıtlı. Gözetmenini orada seç; ikinci liste açılmasın.
+            </span>
+            {p.onBaska && (
+              <button type="button" className="btn sm" onClick={() => p.onBaska!(baskada[0]!.id)}>
+                O denemeyi aç
+              </button>
+            )}
+          </p>
+        )}
+        <label className="field dn-ad">
+          Denemenin adı
+          <input value={d.ad} maxLength={80} placeholder={otoAd || 'ör. TÖDER 1 - LGS'} onChange={(e) => setD({ ...d, ad: e.target.value })} aria-label="Deneme adı" />
+          {d.takvim_id && <small className="m">Takvimdeki denemeye bağlı. Takvimde tarihi değişirse burada uyarı çıkar.</small>}
+        </label>
 
         <div className="dn-bas">
-          <p className="es-bas">Oturumlar</p>
+          <p className="es-bas">2. Oturumlar ve gözetmen</p>
           <span className="m">Hazır:</span>
-          {(p.kademe === 'ortaokul' ? (['lgs'] as DnSablonAd[]) : (['tyt', 'ayt'] as DnSablonAd[])).map((k) => (
+          {(p.kademe === 'ortaokul' ? (['lgs'] as DnSablonAd[]) : digerAc ? (['tyt', 'ayt', 'lgs'] as DnSablonAd[]) : (['tyt', 'ayt'] as DnSablonAd[])).map((k) => (
             <button key={k} type="button" className="btn sm" onClick={() => sablon(k)}>
               {DN_SABLON_AD[k]}
             </button>
           ))}
         </div>
+        {secili.length > 1 && (
+          <label className="et-check dn-tek">
+            <input
+              type="checkbox"
+              checked={tek}
+              onChange={(e) => {
+                const on = e.target.checked
+                setTek(on)
+                setD((x) => ({
+                  ...x,
+                  oturumlar: x.oturumlar.map((o) => {
+                    const ilk = secili.map((c) => o.gozetmen[c]).find(Boolean) ?? ''
+                    return { ...o, gozetmen: on ? { ...o.gozetmen, '*': ilk || (o.gozetmen['*'] ?? '') } : { ...o.gozetmen, ...Object.fromEntries(secili.map((c) => [c, o.gozetmen['*'] ?? ''])) } }
+                  }),
+                }))
+              }}
+            />
+            Sınıflar tek salonda (hepsine aynı gözetmen, tek yoklama listesi)
+          </label>
+        )}
         {p.gozetmenBul && <p className="m dn-not">Saatler Gözetmen Bul'daki "{p.gozetmenBul.ad}" sınavından geldi.</p>}
         {d.oturumlar.map((o, i) => (
           <div key={i} className="dn-ot" data-testid={`deneme-oturum-${i + 1}`}>
@@ -200,18 +280,18 @@ export function DenemeModal(p: {
               <div className="dn-gz">
                 <span className="m">Salon</span>
                 <span className="m">Gözetmen (yoklamayı alır)</span>
-                {secili.map((cid) => {
+                {(tekSalon ? ['*'] : secili).map((cid) => {
                   const tid = o.gozetmen[cid] ?? ''
                   return (
                     <GozetmenSec
                       key={cid}
-                      sinif={sinifAd.get(cid) ?? ''}
+                      sinif={cid === '*' ? secili.map((c) => sinifAd.get(c)).join(', ') : (sinifAd.get(cid) ?? '')}
                       dersler={oturumDersleri(o, p.saatler)}
                       oturumNo={i + 1}
                       value={tid}
                       teachers={p.teachers}
                       dolu={dolu}
-                      ikiSalon={!!tid && ikiSalon(i, tid)}
+                      ikiSalon={cid !== '*' && !!tid && ikiSalon(i, tid)}
                       onChange={(t) => setOt(i, (x) => ({ ...x, gozetmen: { ...x.gozetmen, [cid]: t } }))}
                     />
                   )

@@ -34,10 +34,18 @@ export interface EtutDeneme {
 
 export const DN_YOKLAMA = 'Deneme yoklaması'
 export const DN_GOZETMEN = 'Deneme gözetmeni'
+/** Gözetmenin sınav sabahı kendi açtığı liste (0134 etut_gozetmen_liste_ac) */
+export const DN_LISTE = 'Gözetmen listesi'
 /** Programın türettiği deneme hücresi mi (elle düzenlenmez, her çizimde yeniden kurulur) */
 export const denemeHucresiMi = (h: { tur: string; konu?: string | null; aciklama?: string | null }) =>
   (h.tur === 'etut' && (h.aciklama ?? '').startsWith(DN_YOKLAMA)) || (h.tur === 'mesgul' && (h.konu ?? '').startsWith(DN_GOZETMEN))
 export const denemeYoklamaMi = (h: { tur: string; aciklama?: string | null }) => h.tur === 'etut' && (h.aciklama ?? '').startsWith(DN_YOKLAMA)
+/** Programa yalnız yazı olarak girilmiş gözetmenlik ("Sınav gözetmeni"): tek başına yoklama listesi açmaz */
+export const elleGozetmenMi = (h: { tur: string; konu?: string | null; aciklama?: string | null }) =>
+  h.tur === 'mesgul' && !denemeHucresiMi(h) && (h.aciklama ?? '').toLocaleLowerCase('tr').includes('gözetmen')
+/** Yoklaması alınabilen deneme listesi (veritabanındaki etut_deneme_listesi_mi ile aynı kural) */
+export const denemeListesiMi = (h: { tur: string; konu?: string | null; aciklama?: string | null }) =>
+  denemeYoklamaMi(h) || (h.tur === 'etut' && ((h.aciklama ?? '') === DN_LISTE || /deneme.*yoklama/i.test(h.konu ?? '')))
 
 /** Meşgul hücresinin görünen metni; deneme gözetmenliğinde girilecek sınıf da yazılır ("GÖZETMEN · Sözel (09:30–10:45) · 8/A") */
 export function mesgulMetni(h: { konu?: string | null; aciklama?: string | null }): string {
@@ -96,6 +104,8 @@ export interface DnGirdi {
   saatler: Saat[]
   sinif: (classId: string) => DnSinif | null
   ogretmen: (id: string) => { id: string; name: string } | null
+  /** Aynı gün diğer kademenin programına eklenmiş denemeler: öğrencileri burada da meşgul sayılır */
+  diger?: EtutDeneme[]
 }
 export interface DnSonuc {
   hucreler: Hucre[]
@@ -108,7 +118,7 @@ export interface DnSonuc {
 
 export function denemeUygula(g: DnGirdi): DnSonuc {
   const mesgulOgr = new Set<string>()
-  for (const d of g.denemeler) {
+  for (const d of [...g.denemeler, ...(g.diger ?? [])]) {
     const ds = denemeDersleri(d, g.saatler)
     for (const cid of d.class_ids) for (const sid of g.sinif(cid)?.ogrenciler ?? []) for (const x of ds) mesgulOgr.add(`${x}|${sid}`)
   }
@@ -118,7 +128,8 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
   const temel: Hucre[] = []
   for (const h of g.hucreler) {
     if (denemeHucresiMi(h)) continue
-    if (h.tur !== 'etut' || !h.ogrenciler.length) {
+    // Deneme listesi (elle ya da gözetmenin açtığı) denemenin kendisidir: öğrencileri çıkarılmaz
+    if (h.tur !== 'etut' || !h.ogrenciler.length || denemeListesiMi(h)) {
       temel.push(h)
       continue
     }
@@ -137,7 +148,8 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
     if (!dolu.has(ad(n))) dolu.set(ad(n), new Set())
     dolu.get(ad(n))!.add(d)
   }
-  for (const h of temel) if (!esMi(h)) isaret(h.teacher_name, h.ders)
+  // Elle yazılmış gözetmenlik engel değildir: denemede gözetmen seçilince yerini liste alır
+  for (const h of temel) if (!esMi(h) && !elleGozetmenMi(h)) isaret(h.teacher_name, h.ders)
   const sonuc = temel.filter((h) => !esMi(h))
   const es = temel.filter(esMi)
   const uyarilar: string[] = []
@@ -215,7 +227,8 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
     })
   }
   // Etüt sınıfı hücreleri olduğu gibi geçer; etüt sınıfı hesabı gözetmeni dolu sayıp yeniden kurar
-  return { hucreler: [...sonuc, ...es, ...yeni], mesgulOgr, cikarilan, uyarilar }
+  const kalanSonuc = sonuc.filter((h) => !elleGozetmenMi(h) || !dnIsaret.has(`${ad(h.teacher_name)}|${h.ders}`))
+  return { hucreler: [...kalanSonuc, ...es, ...yeni], mesgulOgr, cikarilan, uyarilar }
 }
 
 /** Gözetmen seçimi: öğretmenin bu derslerde dolu olduğu saatler ve nedeni (bu deneme ve etüt sınıfı hariç) */
@@ -226,11 +239,11 @@ export function gozetmenDoluluk(hucreler: Hucre[], diger: DigerHucre[], saatler:
     if (!dolu.get(ad(n))!.has(d)) dolu.get(ad(n))!.set(d, neden)
   }
   for (const h of hucreler) {
-    if (esMi(h) || haricDeneme(h)) continue
+    if (esMi(h) || haricDeneme(h) || elleGozetmenMi(h)) continue
     isaret(h.teacher_name, h.ders, h.tur === 'mesgul' ? h.aciklama || 'meşgul' : denemeYoklamaMi(h) ? 'başka denemede' : `${h.ders}. derste etüdü var`)
   }
   for (const h of diger) {
-    if (esMi(h)) continue
+    if (esMi(h) || elleGozetmenMi(h)) continue
     if (h.tur === 'etut' && h.ogrenciSayisi === 0 && /^\s*(orta\s*)?okul\s*$/i.test(h.konu ?? '')) continue
     for (const d of DERSLER) {
       const s = saatler[d - 1]
@@ -238,6 +251,28 @@ export function gozetmenDoluluk(hucreler: Hucre[], diger: DigerHucre[], saatler:
     }
   }
   return dolu
+}
+
+/** Gözetmen yazılmış ama yoklama listesi olmayan öğretmenler (iki kademenin denemelerinde de görevi yoksa) */
+export function listesizGozetmenler(hucreler: Hucre[], denemeler: Pick<EtutDeneme, 'oturumlar'>[]): { teacher_name: string; teacher_id: string | null; ders: number }[] {
+  const gorevli = new Set(denemeler.flatMap((d) => d.oturumlar.flatMap((o) => Object.values(o.gozetmen))))
+  const listeli = new Set(hucreler.filter(denemeListesiMi).map((h) => ad(h.teacher_name)))
+  const out = new Map<string, { teacher_name: string; teacher_id: string | null; ders: number }>()
+  for (const h of [...hucreler].sort((a, b) => a.ders - b.ders)) {
+    const k = ad(h.teacher_name)
+    if (!elleGozetmenMi(h) || out.has(k) || listeli.has(k) || (h.teacher_id && gorevli.has(h.teacher_id))) continue
+    out.set(k, { teacher_name: h.teacher_name, teacher_id: h.teacher_id ?? null, ders: h.ders })
+  }
+  return [...out.values()]
+}
+
+/** Denemeye giren ama hiçbir yoklama listesinde olmayan sınıflar */
+export function listesizSiniflar(hucreler: Hucre[], d: Pick<EtutDeneme, 'class_ids'>, sinif: (id: string) => DnSinif | null): string[] {
+  const listede = new Set(hucreler.filter(denemeListesiMi).flatMap((h) => h.ogrenciler))
+  return d.class_ids.filter((c) => {
+    const o = sinif(c)?.ogrenciler ?? []
+    return o.length > 0 && !o.some((s) => listede.has(s))
+  })
 }
 
 /** Tüm hücrelerin karşılaştırma imzası (kaydedilmemiş değişiklik var mı?) */

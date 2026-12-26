@@ -46,6 +46,8 @@ test('etüt talebi, rehber planı, yayın ve veli görünümü', async ({ page }
   await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
   await expect(page.getByText('Taslak kaydedildi')).toBeVisible()
   await page.getByRole('button', { name: 'Yayınla', exact: true }).click()
+  // Gözetmen yalnız yazı olarak girildi: yoklama listesi olmadığı sorulur, yine de yayınlanabilir
+  await page.getByRole('dialog', { name: 'Yoklama listesi eksik' }).getByRole('button', { name: 'Yine de yayınla' }).click()
   await expect(page.getByText('Program yayınlandı')).toBeVisible()
   await expect(page.getByText('Yayında', { exact: true })).toBeVisible()
   await shot(page, 'etut-rehber')

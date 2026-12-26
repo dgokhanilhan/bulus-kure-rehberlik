@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Hucre } from './etut'
-import { denemeAraligi, mesgulMetni, denemeHucresiMi, denemeUygula, dnSablon, gozetmenDoluluk, hucreImza, oturumDersleri, type EtutDeneme, hucreSaati, dersEtiketi } from './denemeYoklama'
+import { listesizGozetmenler, listesizSiniflar, DN_LISTE, denemeAraligi, mesgulMetni, denemeHucresiMi, denemeUygula, dnSablon, gozetmenDoluluk, hucreImza, oturumDersleri, type EtutDeneme, hucreSaati, dersEtiketi } from './denemeYoklama'
 import { etutTuru } from './etutRapor'
 import { ES_OTOMATIK, ES_VARSAYILAN, etutSinifiPlani } from './etutSinifi'
 
@@ -74,6 +74,43 @@ describe('Cumartesi programında deneme', () => {
     expect(r.uyarilar).toEqual([])
     // Sınıfların kendi listeleri değişmez
     expect(SINIF.c8a!.ogrenciler).toEqual(['a1', 'a2'])
+  })
+
+  const elle = (ders: number, ad: string) => h(ders, ad, [], { tur: 'mesgul', konu: null, aciklama: 'Sınav gözetmeni' })
+  it('elle yazılmış gözetmenlik: listesiz sayılır; denemede seçilince engel olmaz, yerini liste alır', () => {
+    const el = [1, 2, 5].map((x) => elle(x, 'Öğretmen A'))
+    expect(listesizGozetmenler(el, [])).toEqual([{ teacher_name: 'Öğretmen A', teacher_id: 'öğretmen a', ders: 1 }])
+    const d = lgs([{ c8a: 'oz', c8b: 'oz' }, { c8a: 'do', c8b: 'do' }])
+    const r = uygula(el, [d])
+    expect(r.uyarilar).toEqual([])
+    expect(r.hucreler.filter((x) => x.teacher_name === 'Öğretmen A').map((x) => `${x.ders}|${x.tur}|${x.aciklama}`)).toEqual([
+      '5|mesgul|Sınav gözetmeni',
+      '1|etut|Deneme yoklaması (09:00–12:05)',
+      '2|mesgul|GÖZETMEN · Sözel (09:00–10:15)',
+    ])
+    expect(listesizGozetmenler(r.hucreler, [])).toEqual([])
+    expect(listesizSiniflar(r.hucreler, d, (id) => SINIF[id] ?? null)).toEqual([])
+    // Diğer işler yine engel; gözetmenlik yazısı "dolu" saymaz
+    expect([...gozetmenDoluluk([elle(1, 'Öğretmen B')], [], saatler, () => false).keys()]).toEqual([])
+  })
+
+  it('1. oturum gözetmeni seçilmeyen sınıf listesiz görünür', () => {
+    const d = lgs([{ c8a: 'oz' }, { c8a: 'do', c8b: 'do' }])
+    expect(listesizSiniflar(uygula([], [d]).hucreler, d, (id) => SINIF[id] ?? null)).toEqual(['c8b'])
+  })
+
+  it('diğer kademenin denemesi: öğrencileri burada da meşgul; gözetmenin açtığı liste korunur', () => {
+    const liste = h(1, 'Öğretmen C', ['a1', 'a2'], { aciklama: DN_LISTE })
+    const r = denemeUygula({
+      hucreler: [h(2, 'Öğretmen E', ['a1', 'x7']), liste],
+      denemeler: [],
+      diger: [lgs([{}, {}])],
+      saatler,
+      sinif: (id) => SINIF[id] ?? null,
+      ogretmen: () => null,
+    })
+    expect(r.hucreler.map((x) => `${x.ders}|${x.ogrenciler.join()}`)).toEqual(['2|x7', '1|a1,a2'])
+    expect(r.uyarilar).toEqual([])
   })
 
   it('çakışan etütler: deneme öğrencisi çıkar, boş kalan hücre kalkar; 5. ders yerinde', () => {
