@@ -5,7 +5,7 @@
 import mupdf from './mupdf/mupdf.js'
 import { sha256 } from './hashes/sha2.js'
 
-export const ENGINE = 'genel-1.3.5'
+export const ENGINE = 'genel-1.3.6'
 const num = (s) => {
   const t = String(s ?? '')
     .trim()
@@ -128,6 +128,18 @@ const lineMid = (p, l) => {
 export function splitCode(s) {
   const m = clean(s).match(/^((?:[A-ZÇĞİÖŞÜ]{1,6}\.){1,2}\d{1,2}(?:\.\d{1,2}){1,4})(?:\.?\s+|\.(?=[A-Za-zÇĞİÖŞÜçğıöşü"“(]))(.*)$/)
   return m ? { code: m[1], text: m[2] || null } : { code: null, text: clean(s) || null }
+}
+/** Ortaokul KAZANIMLAR satırı. İngilizce konularının yayınevi kodu harfli biter ("ENG.5.1.V4. School Clubs"): "ENG.5.1" tek başına kod
+ *  sayılırsa aynı ünitenin bütün konuları tek kodda birleşir (ilk denemede 7 soru bağlanamadı). Harfli kodun MEB'deki aynı kodlu maddeyle
+ *  ilgisi de olmadığından ("ENG.5.2.V1. School Subjects") kod boş bırakılır, yayınevinin satırı olduğu gibi konu metnidir. */
+export function ortaKonu(body) {
+  const r = splitCode(body)
+  return r.code && /^[A-Z]\d{1,2}\.\s/.test(r.text || '') ? { code: null, text: clean(body) } : r
+}
+/** Uzun konu metninin son harfleri DC sütununa taşabilir ("ğC", "Bl"): sütunda tek bir A–E harfi varsa cevap odur. */
+export function cevapHarfi(s) {
+  const h = (s || '').replace(/[^A-E]/g, '')
+  return h.length === 1 ? h : s || null
 }
 const examCode = (title) => {
   const t = title || '',
@@ -1061,8 +1073,8 @@ function ortaItems(p) {
       key = band(p, x0 + 93.3, x0 + 101, yc),
       ans = band(p, x0 + 108, x0 + 124, yc),
       mark = band(p, x0 + 128, x0 + 142, yc)
-    const { code, text } = splitCode(body)
-    out.push({ label: head.label, booklet: head.booklet, q: +l.t, key: key || null, answer: ans || null, mark: mark || null, rawCode: code, rawText: text })
+    const { code, text } = ortaKonu(body)
+    out.push({ label: head.label, booklet: head.booklet, q: +l.t, key: cevapHarfi(key), answer: ans || null, mark: mark || null, rawCode: code, rawText: text })
   }
   return out
 }
