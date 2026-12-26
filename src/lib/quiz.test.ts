@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adimla, bildirilir, dogruSay, gelisim, kayitOf, quizMesaji, rakam, satirDurum, sinifDersleri, sinifOrtalamasi, siniflar, sonKonular, type AileQuiz, type QuizOgr, type QuizOzet, type QuizSecenek, type Satir } from './quiz'
+import { adimla, bildirilir, dagilim, dogruSay, gelisim, kayitOf, oncekineGore, quizMesaji, rakam, satirDurum, sinifDersleri, sinifOrtalamasi, siniflar, sonKonular, type AileQuiz, type QuizOgr, type QuizOzet, type QuizSecenek, type Satir } from './quiz'
 import { MODULE_DEFAULTS, navItems } from './roles'
 
 const bos: Satir = { y: '', b: '', g: false, n: '' }
@@ -94,4 +94,25 @@ it('gönderilmiş quizde bildirim yalnız yeni girilen ya da sonucu değişen ö
   expect(bildirilir(o({}), { ...bos, y: '1', b: '0', n: 'Eline sağlık' })).toBe(false)
   expect(bildirilir(o({}), { ...bos, g: true })).toBe(true)
   expect(bildirilir(o({ girmedi: true, yanlis: null, bos: null }), { ...bos, g: true, n: 'x' })).toBe(false)
+})
+
+describe('özet görünümü', () => {
+  const o = (yanlis: number | null, girmedi = false): QuizOgr => ({ id: 'x', ad: 'x', veli: 1, girildi: yanlis !== null || girmedi, yanlis, bos: yanlis === null ? null : 0, girmedi, not: null })
+  it('dağılım: aralıklar soru sayısını boşluksuz kapsar, girmeyen ve girilmeyen sayılmaz', () => {
+    expect(dagilim({ soru: 25, ogrenciler: [o(0), o(25), o(13), o(null), o(null, true)] })).toEqual([
+      { ad: '0–5', n: 1 }, { ad: '6–10', n: 0 }, { ad: '11–15', n: 1 }, { ad: '16–20', n: 0 }, { ad: '21–25', n: 1 },
+    ])
+    for (const soru of [5, 7, 12, 40]) {
+      const hepsi = Array.from({ length: soru + 1 }, (_, y) => o(y))
+      expect(dagilim({ soru, ogrenciler: hepsi }).reduce((t, x) => t + x.n, 0)).toBe(soru + 1)
+    }
+    expect(dagilim({ soru: 4, ogrenciler: [o(1)] })).toEqual([])
+  })
+  it('önceki quize göre: yalnız aynı ders; soru sayısı farklıysa sayı yazılmaz', () => {
+    const l = [q('d', 'Mat', 9), q('c', 'Fen', 3), q('b', 'Mat', 6), q('a', 'Mat', 12, 15)]
+    expect(oncekineGore(l, l[0]!)).toBe('Önceki Mat quizine göre 3 doğru fazla ↑')
+    expect(oncekineGore(l, l[2]!)).toBe('Önceki Mat quizine göre düştü ↓')
+    expect(oncekineGore(l, l[1]!)).toBeNull()
+    expect(oncekineGore([q('y', 'Mat', 5), q('x', 'Mat', 5)], q('y', 'Mat', 5))).toBe('Önceki Mat quiziyle aynı')
+  })
 })

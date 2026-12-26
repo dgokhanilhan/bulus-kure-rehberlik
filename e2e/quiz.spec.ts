@@ -90,7 +90,8 @@ test.describe.serial('Quizler', () => {
     await page.getByRole('button', { name: /veliye gönder$/ }).click()
     await expect(page.getByText(/✓ Velilere gitti/)).toBeVisible()
     await expect(page.getByText('Sınıf ortalaması (yalnız öğretmenler görür)')).toBeVisible()
-    await expect(page.getByText('9 / 10')).toBeVisible()
+    await expect(page.locator('.qz-ort')).toContainText('9/ 10')
+    await expect(page.getByRole('img', { name: /^Doğru sayısı dağılımı/ })).toBeVisible()
     await denetle(page, 'pc-gonderildi')
     // Eksik öğrenci varken düğme düzeltme değil, eksikleri girip gönderme der
     await page.getByRole('button', { name: 'Eksik 4 öğrenciyi gir ve gönder' }).click()
@@ -103,6 +104,12 @@ test.describe.serial('Quizler', () => {
     for (let n = 4; n > 0; n--) await kalan.first().click()
     await page.getByRole('button', { name: 'Kaydet ve velilere gönder (4 öğrenci)' }).click()
     await expect(page.getByRole('button', { name: 'Sonucu düzelt' })).toBeVisible()
+    // Sıralama yalnız öğretmenin görünümünü değiştirir
+    await page.getByRole('button', { name: 'Doğruya göre' }).click()
+    await expect(page.getByTestId('quiz-sonuc').last()).toContainText('Ayşe Çelik')
+    await denetle(page, 'pc-tamam')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await denetle(page, 'tel-tamam')
   })
 
   test('veli bildirimden açar, yalnız kendi çocuğunu görür; öğrenci de görür', async ({ page }) => {
@@ -120,8 +127,10 @@ test.describe.serial('Quizler', () => {
     await expect(page).toHaveURL(/\/quizler\?quiz=/)
     const son = page.getByTestId('quiz-son')
     await expect(son).toContainText('9doğru')
-    await expect(son).toContainText('Öğretmenin notu: Payda eşitlemeyi tekrar edeceğiz.')
-    await expect(page.getByTestId('quiz-gelisim')).toContainText('↑ 9 / 10')
+    await expect(son).toContainText('Önceki Matematik quizine göre 3 doğru fazla ↑')
+    await expect(page.locator('.qz-notu').first()).toContainText('Öğretmenin notu: Payda eşitlemeyi tekrar edeceğiz.')
+    await expect(page.getByTestId('quiz-gelisim')).toContainText('9 / 10 doğru')
+    await expect(page.getByTestId('quiz-gelisim')).toContainText('↑ yükseldi')
     await expect(page.getByTestId('quiz-onceki')).toContainText('6D 4Y 0B')
     await expect(page.locator('.qz')).not.toContainText(/ortalama|Ayşe/)
     await denetle(page, 'tel-3-veli')
