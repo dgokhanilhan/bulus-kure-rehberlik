@@ -1,0 +1,39 @@
+/* Sarı Kırmızı teması: süsler. Renkler temalar.css'te. Bu dosya yalnız tema seçilince iner (src/lib/tema.ts). */
+:root:root:root[data-skin="sarikirmizi"] body{background:radial-gradient(900px 500px at 100% 40%,rgba(213,23,51,.16),transparent),radial-gradient(700px 500px at 0 90%,rgba(255,184,28,.07),transparent),#150306}
+:where(:root[data-skin="sarikirmizi"]) .card,:where(:root[data-skin="sarikirmizi"]) .as-exp{border-radius:20px;border:1px solid #ffb81c2e;background:linear-gradient(155deg,#4a0c1af2,#1d050af2 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 18px 40px rgba(0,0,0,.42)}
+:where(:root[data-skin="sarikirmizi"]) .as-hero{border-radius:20px;border:1px solid #ffb81c40;background:radial-gradient(75% 120% at 100% 0,#d5173373,transparent 62%),radial-gradient(60% 120% at 0 100%,#ffb81c1f,transparent 60%),linear-gradient(135deg,#4a0c1a,#1d050a);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 18px 40px rgba(0,0,0,.45)}
+:where(:root[data-skin="sarikirmizi"]) .btn.pri{border-radius:999px;box-shadow:0 6px 18px #ffb81c40}
+@media(min-width:861px){:where(:root[data-skin="sarikirmizi"]) .side{background:linear-gradient(#4a0c1a,#1d050a)}}
+:where(:root[data-skin="sarikirmizi"]) .side .nav .navbtn{border-radius:14px}
+:where(:root[data-skin="sarikirmizi"]) .top::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:linear-gradient(90deg,#ffb81c,#d51733 55%,transparent)}
+:where(:root[data-skin="sarikirmizi"]) .head h1,:where(:root[data-skin="sarikirmizi"]) .head .hd{letter-spacing:-.3px;font-style:italic}
+@media (max-width:860px){:root:root:root[data-skin="sarikirmizi"] .side .nav{background:#150306f0}}
+
+/* Ana sayfa sahnesi (yalnız Ana sayfa: main[data-ana]); yazıların arkasında, tıklamayı engellemez */
+:root:root:root[data-skin="sarikirmizi"]{--resim:url("../../assets/tema/sarikirmizi.webp")}
+:root:root:root[data-skin="sarikirmizi"] main.view[data-ana]{position:relative}
+:root:root:root[data-skin="sarikirmizi"] main.view[data-ana]>.head:first-child{min-height:290px;align-items:flex-start;align-content:flex-start}
+:root:root:root[data-skin="sarikirmizi"] main.view[data-ana] .kar-kutlama{padding:3px 12px;border-radius:99px;background:#150306db}
+:root:root:root[data-skin="sarikirmizi"] main.view[data-ana]::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;pointer-events:none;width:100%;aspect-ratio:3/1;max-height:430px;background:radial-gradient(44% 46% at 12% 8%,#150306e6 0,#150306b8 45%,#15030600 100%),var(--resim) 100% 22%/cover no-repeat;-webkit-mask:linear-gradient(#000 84%,transparent);mask:linear-gradient(#000 84%,transparent)}
+/* Çok geniş ekran: resim kırpılmaz; sağda tam boy durur, solu zemine karışır */
+@media (min-width:1515px){:root:root:root[data-skin="sarikirmizi"] main.view[data-ana]::before{background:linear-gradient(90deg,#150306 calc(100% - 1290px),#15030600 calc(100% - 1235px)),var(--resim) 100% 0/auto 430px no-repeat}}
+/* Tablet: resimdeki takım adı başlıkla çakışmasın diye sahne başlığın altından başlar */
+@media (min-width:600px) and (max-width:1120px){:root:root:root[data-skin="sarikirmizi"] main.view[data-ana]::before{top:84px;background:var(--resim) 100% 50%/cover no-repeat;-webkit-mask:linear-gradient(transparent,#000 14% 84%,transparent);mask:linear-gradient(transparent,#000 14% 84%,transparent)}}
+@media (max-width:599px){
+:root:root:root[data-skin="sarikirmizi"] main.view[data-ana]>.head:first-child{min-height:280px}
+:root:root:root[data-skin="sarikirmizi"] main.view[data-ana]::before{aspect-ratio:auto;height:330px;background:linear-gradient(#150306 0,#150306 37%,#15030600 43%),var(--resim) 93% 100%/auto 206px no-repeat,#150306}
+:root:root:root[data-skin="sarikirmizi"] main.view[data-ana]>.head:first-child .hd::after{content:"GALATASARAY";content:"GALATASARAY" / "";display:block;margin-top:8px;font-size:15px;letter-spacing:3px;color:var(--primary)}
+}
+/* Giriş ekranı */
+:root:root:root[data-skin="sarikirmizi"] .login-art{background:linear-gradient(transparent 20%,#5c0a1ce6 78%),var(--resim) 93% 50%/cover no-repeat}
+:root:root:root[data-skin="sarikirmizi"] .login-art .orb{display:none}
+@media (min-width:861px){:root:root:root[data-skin="sarikirmizi"] .login-art .madalyon{top:28px;right:auto;left:28px;width:116px}} /* okul logosu çizimin yüzünü kapatmasın */
+@media (max-width:860px){:root:root:root[data-skin="sarikirmizi"] .login-art{background:linear-gradient(90deg,#5c0a1ceb 25%,#5c0a1cb3 70%,#5c0a1c40),var(--resim) 93% 30%/cover no-repeat}}
+/* Bilgisayarda yan menünün boş kalan altı; menü uzunsa yer kaplamadan kaybolur */
+@media screen and (min-width:861px){
+:root:root:root[data-skin="sarikirmizi"] .side::after{content:"";flex:0 1000 230px;min-height:0;margin:auto -12px -18px;background:var(--resim) 87% 100%/auto 230px no-repeat;-webkit-mask:linear-gradient(transparent,#000 88px);mask:linear-gradient(transparent,#000 88px);pointer-events:none}
+}
+@media screen and (min-width:861px) and (max-height:900px){:root:root:root[data-skin="sarikirmizi"] .side::after{margin-bottom:-12px}} /* menünün alt boşluğu alçak pencerede 12px */
+/* Kar süsü açıkken yan menüde ve girişte temanın kendi resmi kalır */
+:root:root:root[data-skin="sarikirmizi"] :is(.side,.login-art) .kar-manzara{display:none}
+@media print{:root:root:root[data-skin="sarikirmizi"] main.view[data-ana]::before{display:none}}

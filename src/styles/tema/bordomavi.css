@@ -1,0 +1,39 @@
+/* Bordo Mavi teması: süsler. Renkler temalar.css'te. Bu dosya yalnız tema seçilince iner (src/lib/tema.ts). */
+:root:root:root[data-skin="bordomavi"] body{background:radial-gradient(900px 500px at 100% 40%,rgba(168,42,80,.2),transparent),radial-gradient(700px 500px at 0 90%,rgba(124,196,240,.08),transparent),#16050d}
+:where(:root[data-skin="bordomavi"]) .card,:where(:root[data-skin="bordomavi"]) .as-exp{border-radius:20px;border:1px solid #7cc4f02e;background:linear-gradient(155deg,#4d1029f2,#210713f2 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 18px 40px rgba(0,0,0,.42)}
+:where(:root[data-skin="bordomavi"]) .as-hero{border-radius:20px;border:1px solid #7cc4f040;background:radial-gradient(75% 120% at 100% 0,#a82a5073,transparent 62%),radial-gradient(60% 120% at 0 100%,#7cc4f01f,transparent 60%),linear-gradient(135deg,#4d1029,#210713);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 18px 40px rgba(0,0,0,.45)}
+:where(:root[data-skin="bordomavi"]) .btn.pri{border-radius:999px;box-shadow:0 6px 18px #7cc4f040}
+@media(min-width:861px){:where(:root[data-skin="bordomavi"]) .side{background:linear-gradient(#4d1029,#210713)}}
+:where(:root[data-skin="bordomavi"]) .side .nav .navbtn{border-radius:14px}
+:where(:root[data-skin="bordomavi"]) .top::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:linear-gradient(90deg,#7cc4f0,#a82a50 55%,transparent)}
+:where(:root[data-skin="bordomavi"]) .head h1,:where(:root[data-skin="bordomavi"]) .head .hd{letter-spacing:-.3px;font-style:italic}
+@media (max-width:860px){:root:root:root[data-skin="bordomavi"] .side .nav{background:#16050df0}}
+
+/* Ana sayfa sahnesi (yalnız Ana sayfa: main[data-ana]); yazıların arkasında, tıklamayı engellemez */
+:root:root:root[data-skin="bordomavi"]{--resim:url("../../assets/tema/bordomavi.webp")}
+:root:root:root[data-skin="bordomavi"] main.view[data-ana]{position:relative}
+:root:root:root[data-skin="bordomavi"] main.view[data-ana]>.head:first-child{min-height:290px;align-items:flex-start;align-content:flex-start}
+:root:root:root[data-skin="bordomavi"] main.view[data-ana] .kar-kutlama{padding:3px 12px;border-radius:99px;background:#16050ddb}
+:root:root:root[data-skin="bordomavi"] main.view[data-ana]::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;pointer-events:none;width:100%;aspect-ratio:3/1;max-height:430px;background:radial-gradient(44% 46% at 12% 8%,#16050de6 0,#16050db8 45%,#16050d00 100%),var(--resim) 100% 22%/cover no-repeat;-webkit-mask:linear-gradient(#000 84%,transparent);mask:linear-gradient(#000 84%,transparent)}
+/* Çok geniş ekran: resim kırpılmaz; sağda tam boy durur, solu zemine karışır */
+@media (min-width:1515px){:root:root:root[data-skin="bordomavi"] main.view[data-ana]::before{background:linear-gradient(90deg,#16050d calc(100% - 1290px),#16050d00 calc(100% - 1235px)),var(--resim) 100% 0/auto 430px no-repeat}}
+/* Tablet: resimdeki takım adı başlıkla çakışmasın diye sahne başlığın altından başlar */
+@media (min-width:600px) and (max-width:1120px){:root:root:root[data-skin="bordomavi"] main.view[data-ana]::before{top:84px;background:var(--resim) 100% 50%/cover no-repeat;-webkit-mask:linear-gradient(transparent,#000 14% 84%,transparent);mask:linear-gradient(transparent,#000 14% 84%,transparent)}}
+@media (max-width:599px){
+:root:root:root[data-skin="bordomavi"] main.view[data-ana]>.head:first-child{min-height:280px}
+:root:root:root[data-skin="bordomavi"] main.view[data-ana]::before{aspect-ratio:auto;height:330px;background:linear-gradient(#16050d 0,#16050d 37%,#16050d00 43%),var(--resim) 94% 100%/auto 206px no-repeat,#16050d}
+:root:root:root[data-skin="bordomavi"] main.view[data-ana]>.head:first-child .hd::after{content:"TRABZONSPOR";content:"TRABZONSPOR" / "";display:block;margin-top:8px;font-size:15px;letter-spacing:3px;color:var(--primary)}
+}
+/* Giriş ekranı */
+:root:root:root[data-skin="bordomavi"] .login-art{background:linear-gradient(transparent 20%,#4d1029e6 78%),var(--resim) 94% 50%/cover no-repeat}
+:root:root:root[data-skin="bordomavi"] .login-art .orb{display:none}
+@media (min-width:861px){:root:root:root[data-skin="bordomavi"] .login-art .madalyon{top:28px;right:auto;left:28px;width:116px}} /* okul logosu çizimin yüzünü kapatmasın */
+@media (max-width:860px){:root:root:root[data-skin="bordomavi"] .login-art{background:linear-gradient(90deg,#4d1029eb 25%,#4d1029b3 70%,#4d102940),var(--resim) 94% 30%/cover no-repeat}}
+/* Bilgisayarda yan menünün boş kalan altı; menü uzunsa yer kaplamadan kaybolur */
+@media screen and (min-width:861px){
+:root:root:root[data-skin="bordomavi"] .side::after{content:"";flex:0 1000 230px;min-height:0;margin:auto -12px -18px;background:var(--resim) 87% 100%/auto 230px no-repeat;-webkit-mask:linear-gradient(transparent,#000 88px);mask:linear-gradient(transparent,#000 88px);pointer-events:none}
+}
+@media screen and (min-width:861px) and (max-height:900px){:root:root:root[data-skin="bordomavi"] .side::after{margin-bottom:-12px}} /* menünün alt boşluğu alçak pencerede 12px */
+/* Kar süsü açıkken yan menüde ve girişte temanın kendi resmi kalır */
+:root:root:root[data-skin="bordomavi"] :is(.side,.login-art) .kar-manzara{display:none}
+@media print{:root:root:root[data-skin="bordomavi"] main.view[data-ana]::before{display:none}}

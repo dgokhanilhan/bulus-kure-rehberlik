@@ -9,8 +9,8 @@ describe('tema', () => {
     expect(temaGecerli('silinmis-tema')).toBe('buluskure')
     expect(temaGecerli('gece')).toBe('gece')
   })
-  it('5 tema var (Sakura geri geldi); kaldırılan temayı seçmiş kişi en yakın temaya geçer (koyu → koyu)', () => {
-    expect(TEMALAR.map((t) => t.id)).toEqual(['buluskure', 'defter', 'gece', 'uzay', 'sakura'])
+  it('14 tema var; kaldırılan temayı seçmiş kişi en yakın temaya geçer (koyu → koyu)', () => {
+    expect(TEMALAR.map((t) => t.id)).toEqual(['buluskure', 'defter', 'gece', 'uzay', 'sakura', 'bogaz', 'cam', 'buyucu', 'yuzuk', 'blok', 'sarikirmizi', 'sarilacivert', 'siyahbeyaz', 'bordomavi'])
     expect(temaGecerli('neon')).toBe('gece')
     expect(temaGecerli('noir')).toBe('gece')
     expect(temaGecerli('sakura')).toBe('sakura')
@@ -28,5 +28,21 @@ describe('tema', () => {
     const { readFileSync } = await import('node:fs')
     const css = readFileSync('src/styles/temalar.css', 'utf8')
     for (const t of TEMALAR.filter((t) => t.id !== VARSAYILAN_TEMA)) expect(css).toContain(`[data-skin="${t.id}"] {`)
+  })
+  it('süs dosyaları yalnız kendi temasını etkiler, ana pakete girmez ve seçilince yüklenir', async () => {
+    const { existsSync, readFileSync, readdirSync } = await import('node:fs')
+    const kod = readFileSync('src/lib/tema.ts', 'utf8'), ana = readFileSync('src/styles/app.css', 'utf8') + readFileSync('src/styles/temalar.css', 'utf8')
+    expect(ana).not.toMatch(/tema\/[a-z]+\.css|assets\/tema/)
+    for (const dosya of readdirSync('src/styles/tema')) {
+      const id = dosya.replace('.css', ''), css = readFileSync(`src/styles/tema/${dosya}`, 'utf8').replace(/\/\*.*?\*\//gs, '')
+      expect(TEMALAR.some((t) => t.id === id), dosya).toBe(true)
+      expect(kod).toContain(`import('../styles/tema/${dosya}')`)
+      // Her seçici temanın özniteliğiyle başlar
+      for (const m of css.replace(/url\("[^"]*"\)/g, '').matchAll(/([^{}]+)\{/g)) {
+        const secici = m[1]!.trim()
+        if (!secici.startsWith('@')) for (const s of secici.split(/,(?=:)/)) expect(s, dosya).toContain(`[data-skin="${id}"]`)
+      }
+      for (const m of css.matchAll(/url\("\.\.\/\.\.\/([^"]+)"\)/g)) expect(existsSync(`src/${m[1]}`), m[1]).toBe(true)
+    }
   })
 })

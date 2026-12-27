@@ -1,0 +1,23 @@
+/* İstanbul Boğazı teması: süsler. Renkler temalar.css'te. Bu dosya yalnız tema seçilince iner (src/lib/tema.ts). */
+:root:root:root[data-skin="bogaz"] body{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%20width%3D%22120%22%20height%3D%22120%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%230f5f70%22%20stroke-width%3D%221.4%22%20opacity%3D%22.1%22%3E%3Cpath%20d%3D%22M60%2022c-9%209%20-9%2024%200%2034c9%20-10%209%20-25%200%20-34ZM60%2056v24M46%2034c-4%2012%202%2021%2014%2024M74%2034c4%2012%20-2%2021%20-14%2024M60%2076q-14%20-2%20-18%20-12M60%2076q14%20-2%2018%20-12%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 0 0/120px 120px,#fdf1e7}
+:where(:root[data-skin="bogaz"]) .card,:where(:root[data-skin="bogaz"]) .as-exp{border-radius:20px}
+:where(:root[data-skin="bogaz"]) .as-hero{border-radius:20px;background:linear-gradient(120deg,#2d2550,#0f5f70)}
+@media(min-width:861px){:where(:root[data-skin="bogaz"]) .side{background:linear-gradient(#2d2550,#0d5361)}}
+:where(:root[data-skin="bogaz"]) .top::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:linear-gradient(90deg,#f5b14c,#b23a24,#6a4b82,#0f5f70);}
+@media (max-width:860px){:root:root:root[data-skin="bogaz"] .side .nav{background:#fdf1e7f0}}
+
+/* Ana sayfa sahnesi (yalnız Ana sayfa: main[data-ana]); yazıların arkasında, tıklamayı engellemez */
+:root:root:root[data-skin="bogaz"]{--resim:url("../../assets/tema/bogaz.svg")}
+:root:root:root[data-skin="bogaz"] main.view[data-ana]{position:relative}
+:root:root:root[data-skin="bogaz"] main.view[data-ana]>.head:first-child{min-height:186px;align-items:flex-start;align-content:flex-start}
+:root:root:root[data-skin="bogaz"] main.view[data-ana] .kar-kutlama{padding:3px 12px;border-radius:99px;background:#fdf1e7db}
+:root:root:root[data-skin="bogaz"] main.view[data-ana]::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;pointer-events:none;height:300px;background:var(--resim) 100% 62%/cover no-repeat;-webkit-mask:linear-gradient(#000 78%,transparent);mask:linear-gradient(#000 78%,transparent)}
+@media (max-width:599px){
+:root:root:root[data-skin="bogaz"] main.view[data-ana]>.head:first-child{min-height:152px}
+:root:root:root[data-skin="bogaz"] main.view[data-ana]::before{height:232px;background-position:right bottom}
+}
+/* Giriş ekranı */
+:root:root:root[data-skin="bogaz"] .login-art{background:linear-gradient(transparent 20%,#2d2550e6 78%),var(--resim) 100% 50%/cover no-repeat}
+:root:root:root[data-skin="bogaz"] .login-art .orb{display:none}
+@media (max-width:860px){:root:root:root[data-skin="bogaz"] .login-art{background:linear-gradient(90deg,#2d2550eb 25%,#2d2550b3 70%,#2d255040),var(--resim) 100% 30%/cover no-repeat}}
+@media print{:root:root:root[data-skin="bogaz"] main.view[data-ana]::before{display:none}}
