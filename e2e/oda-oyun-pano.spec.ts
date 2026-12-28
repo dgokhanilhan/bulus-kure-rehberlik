@@ -75,10 +75,14 @@ test('oyunlar: sudoku ve kelime sunucuda doğrulanır; skor sınırları; lig; v
   // Kelime: geçersiz tahmin reddedilir; 6 yanlışta biter ve cevap gösterilir
   await mat.rpc('oda_kelime_ac')
   expect((await mat.rpc('oda_kelime_tahmin', { p: 'abc' })).error).not.toBeNull()
-  let k = (await mat.rpc('oda_kelime_tahmin', { p: 'zzzzz' })).data as { tahminler: { r: number[] }[]; cevap: string | null; bitti: string | null }
+  // Günün kelimesi her gün değişir: tahmin, kelimede geçmeyen bir harften kurulur
+  const kelime = (await svc.rpc('oda_kelime_gunun', { g: (await svc.rpc('tr_today')).data })).data as string
+  expect(kelime).toMatch(/^.{5}$/u)
+  const yanlis = [...'zjvfhp'].find((h) => !kelime.includes(h))!.repeat(5)
+  let k = (await mat.rpc('oda_kelime_tahmin', { p: yanlis })).data as { tahminler: { r: number[] }[]; cevap: string | null; bitti: string | null }
   expect(k.tahminler[0]!.r).toEqual([0, 0, 0, 0, 0])
   expect(k.cevap).toBeNull()
-  for (let i = 0; i < 5; i++) k = (await mat.rpc('oda_kelime_tahmin', { p: 'zzzzz' })).data as typeof k
+  for (let i = 0; i < 5; i++) k = (await mat.rpc('oda_kelime_tahmin', { p: yanlis })).data as typeof k
   expect(k.bitti).not.toBeNull()
   expect(k.cevap).toMatch(/^.{5}$/u)
 

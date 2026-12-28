@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { Icon } from '@/components/Icon'
 import { karSec, useKar } from '@/lib/kar'
 import { karSahnesi, manzaraKur } from '@/lib/karCizim'
+import { sayfaOturunca } from '@/lib/sayfaOturunca'
 import '@/styles/kar.css'
 
 /** Süsü sayfaya uygular (kar.css :root[data-kar]). */
@@ -24,7 +25,14 @@ export function KarSahne() {
   const kim = profile?.id ?? 'giris'
   useEffect(() => {
     if (!acik) return
-    return karSahnesi(!yagdi.has(kim), () => yagdi.add(kim))
+    if (yagdi.has(kim)) return karSahnesi(false, () => {})
+    // İlk açılışta önce sayfa: kar, içerik yerleşip telefon boşa çıkınca başlar
+    let kaldir: (() => void) | undefined
+    const vazgec = sayfaOturunca(() => (kaldir = karSahnesi(true, () => yagdi.add(kim))))
+    return () => {
+      vazgec()
+      kaldir?.()
+    }
   }, [acik, kim])
   return acik ? <span hidden className="kar-sahne" /> : null
 }
@@ -34,7 +42,15 @@ export function KarManzara() {
   const acik = useKar() === 'acik'
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    if (acik && ref.current) return manzaraKur(ref.current)
+    if (!acik) return
+    let kaldir: (() => void) | undefined
+    const vazgec = sayfaOturunca(() => {
+      if (ref.current) kaldir = manzaraKur(ref.current)
+    })
+    return () => {
+      vazgec()
+      kaldir?.()
+    }
   }, [acik])
   return acik ? <span ref={ref} className="kar-manzara" aria-hidden="true" /> : null
 }
