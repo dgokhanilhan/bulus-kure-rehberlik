@@ -24,7 +24,8 @@ const DuyurularPage = lazy(() => import('@/pages/IletisimPage').then((m) => ({ d
 const GaleriPage = lazy(() => import('@/pages/GaleriPage'))
 const OdevlerPage = lazy(() => import('@/pages/OdevlerPage'))
 const NobetTakipPage = lazy(() => import('@/pages/NobetTakipPage'))
-const PanelPage = lazy(() => import('@/pages/PanelPage'))
+const panel = () => import('@/pages/PanelPage')
+const PanelPage = lazy(panel)
 const TakvimPage = lazy(() => import('@/pages/TakvimPage'))
 const BildirimlerPage = lazy(() => import('@/pages/BildirimlerPage'))
 const BugunPage = lazy(() => import('@/pages/BugunPage'))
@@ -106,6 +107,10 @@ export default function App() {
   const uid = auth.session?.user.id
   const lastSignIn = auth.session?.user.last_sign_in_at
   const yonetici = auth.roles.includes('admin')
+  // Ana sayfa, kişinin bilgileri beklenirken indirilmeye başlar (indirilemezse sayfa açılırken yeniden denenir)
+  useEffect(() => {
+    if (uid && /^\/(panel)?$/.test(window.location.pathname)) void panel().catch(() => {})
+  }, [uid])
   const { mfaAt } = auth
   useEffect(() => {
     if (!uid) return

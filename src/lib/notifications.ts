@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from './supabase'
-import { useOpenReport } from '@/components/Report'
+import { useOpenReport } from '@/components/RaporAc'
 import { useToast } from '@/components/Toast'
 import { useAuth } from '@/auth/AuthProvider'
 import { useSayfaIzinli } from './izinliSayfalar'

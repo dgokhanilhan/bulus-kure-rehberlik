@@ -4,7 +4,7 @@ import { Component, type ReactNode } from 'react'
 import { hataBildir } from '@/lib/hataKaydi'
 import { parcaHatasi, parcaYenile } from '@/lib/parcaYenile'
 
-export class HataSiniri extends Component<{ children: ReactNode }, { hata: Error | null }> {
+export class HataSiniri extends Component<{ children: ReactNode; sar?: (ileti: ReactNode) => ReactNode }, { hata: Error | null }> {
   state = { hata: null as Error | null }
   static getDerivedStateFromError(hata: Error) {
     return { hata }
@@ -14,10 +14,14 @@ export class HataSiniri extends Component<{ children: ReactNode }, { hata: Error
   }
   render() {
     if (!this.state.hata) return this.props.children
+    const ileti = this.ileti(this.state.hata)
+    return this.props.sar ? this.props.sar(ileti) : ileti
+  }
+  ileti(hata: Error) {
     // Yüklenemeyen sayfa parçası aynı sekmede yeniden denenemez (tarayıcı başarısız içe aktarmayı saklar): iki düğme de
     // parçayı önbelleği atlayarak indirip sayfayı yeniler.
-    const parca = parcaHatasi(this.state.hata)
-    const yenile = () => (parca ? void parcaYenile(this.state.hata) : location.reload())
+    const parca = parcaHatasi(hata)
+    const yenile = () => (parca ? void parcaYenile(hata) : location.reload())
     // Yeni yayından sonra eksik sayfa parçası: sayfa kendiliğinden yenileniyor
     if (window.__bkYenileniyor)
       return (
