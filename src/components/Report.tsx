@@ -2,15 +2,11 @@ import { scoreText } from '@/lib/examScores'
 // Rapor ekranı (veli / öğretmen): prototipteki tam ekran "kâğıt" görünümü.
 // Tam yetkili düzenler, yapay zekâyla yazdırır, kaydeder, gönderir; alıcılar yalnız okur ve PDF indirir.
 import {
-  createContext,
-  useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -29,6 +25,7 @@ import { veliPdfDosyaAdi, veliPdfVerisi, yuzdelikBilgi, whatsappPaylas } from '@
 import { fold, todayISO, trD, trDY } from '@/lib/format'
 import type { Student } from '@/lib/types'
 import { Icon } from './Icon'
+import type { RaporHedefi } from './RaporAc'
 import { useAyar } from '@/lib/ayarlar'
 import okulLogo from '@/assets/okul-logo.jpg'
 import { useToast } from './Toast'
@@ -37,23 +34,6 @@ import { KURUM } from '@/lib/kurum'
 import { OgretmenIlkSayfa } from './OgretmenIlkSayfa'
 import { ogretmenDegerlendirme } from '@/lib/ogretmenDegerlendirme'
 import { bransDersleri } from '@/lib/denemeSecimi'
-
-// kendi: öğretmenin kendi değerlendirme raporu (ilk sayfa öğretmene özel, ayrıntılar veli raporuyla aynı). Veritabanına
-// yazılmaz, rehberin veli/öğrenci raporlarıyla karışmaz, gönderilemez. pdf: açmadan PDF indirir (Raporlar listesindeki PDF düğmesi).
-type Target = { id: string } | { type: 'veli' | 'ogretmen'; sid: string; eid: string } | { kendi: true; sid: string; eid: string; pdf?: boolean }
-const Ctx = createContext<(t: Target) => void>(() => {})
-export const useOpenReport = () => useContext(Ctx)
-
-export function ReportProvider({ children }: { children: ReactNode }) {
-  const [t, setT] = useState<Target | null>(null)
-  const open = useCallback((x: Target) => setT(x), [])
-  return (
-    <Ctx.Provider value={open}>
-      {children}
-      {t && <ReportLoader target={t} onClose={() => setT(null)} />}
-    </Ctx.Provider>
-  )
-}
 
 interface Row {
   id: string
@@ -69,7 +49,7 @@ interface Row {
   sent_at: string | null
 }
 
-function ReportLoader({ target, onClose }: { target: Target; onClose: () => void }) {
+export default function ReportLoader({ target, onClose }: { target: RaporHedefi; onClose: () => void }) {
   const kendi = 'kendi' in target
   const q = useQuery({
     queryKey: ['report', target],

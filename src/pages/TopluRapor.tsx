@@ -14,7 +14,8 @@ import { veliPdfDosyaAdi, veliPdfVerisi, whatsappPaylas } from '@/lib/raporPdfVe
 import { useAyar } from '@/lib/ayarlar'
 import { trD } from '@/lib/format'
 import { Icon } from '@/components/Icon'
-import { Check, useOpenReport } from '@/components/Report'
+import { Check } from '@/components/Report'
+import { useOpenReport } from '@/components/RaporAc'
 import { useToast } from '@/components/Toast'
 import { KURUM } from '@/lib/kurum'
 

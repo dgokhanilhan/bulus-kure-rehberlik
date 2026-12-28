@@ -460,7 +460,7 @@ function LgsCard({ s, d }: { s: Student; d: number }) {
           {ex.length > 1 && <Spark v={ex.slice(-6).map((x) => totalNet(x.result))} />}
         </>
       ) : (
-        <Empty>Henüz deneme sonucu yok.</Empty>
+        <Empty>{ds.data ? 'Henüz deneme sonucu yok.' : ds.isError ? 'Deneme sonucu şu an yüklenemedi.' : 'Yükleniyor…'}</Empty>
       )}
     </Card>
   )
