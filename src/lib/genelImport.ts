@@ -98,6 +98,44 @@ export function mapSections(tpl: ExamTemplate, labels: string[]) {
   return { map, unmapped, ambiguous: [...ambiguous, ...labels.filter((l) => dup.includes(map[l]!))] }
 }
 
+// ---------------------------------------------------------------- lise: TYT mi AYT mi (soru sayısından)
+/** Karnelerin tamamındaki soru sayısı. Tek öğrenciye bakılmaz: yalnız bir oturuma giren öğrencinin karnesi eksik bölümlü olur. */
+export function toplamSoru(records: Pick<GenelRecord, 'sections'>[]): number {
+  const enCok = new Map<string, number>()
+  for (const r of records) for (const s of r.sections) enCok.set(s.label, Math.max(enCok.get(s.label) ?? 0, s.d + s.y + s.b))
+  return [...enCok.values()].reduce((a, n) => a + n, 0)
+}
+/** TYT 120, AYT 160 soru. Seçmeli Din ↔ Felsefe-2 birlikte basılınca 125 / 166 görünür. Başka sayıda tahmin yok (null). */
+export const soruSayisiTuru = (n: number): YksPart | null => (n === 120 || n === 125 ? 'TYT' : n === 160 || n === 166 ? 'AYT' : null)
+
+export interface LiseTuru {
+  soru: number
+  sayidan: YksPart | null
+  /** Karnenin üstünde yazan tür ile soru sayısı birbirini tutmuyor: tür boş bırakılır, kullanıcı seçer. */
+  celiski: boolean
+  examType: ExamType | null
+  yksPart: YksPart | null
+}
+/** 9–12. sınıf PDF'inde önerilecek tür: belgede yazan (güvenliyse) ya da soru sayısı; ikisi de yoksa boş. Sınıfa göre varsayılmaz. */
+export function liseTuru(pack: GenelPack, grade: number | null, sure: number): LiseTuru | null {
+  if (grade == null || grade < 9 || grade > 12) return null
+  const soru = toplamSoru(pack.records),
+    sayidan = soruSayisiTuru(soru)
+  const d = pack.detection.examType
+  const yazan = d && d.confidence >= sure ? (d.value === 'YKS' ? d.yksPart : d.value === 'TYT' || d.value === 'AYT' ? d.value : null) : null
+  const celiski = !!yazan && !!sayidan && yazan !== sayidan
+  const tur = celiski ? null : (yazan ?? sayidan)
+  return { soru, sayidan, celiski, examType: tur && (grade === 12 ? 'YKS' : tur), yksPart: grade === 12 ? tur : null }
+}
+/** Karnedeki bölümler ve soru sayıları bu şablonla birebir uyuşuyor mu? Aynı türde birden çok şablon varsa uyan önerilir. */
+export function sablonUyar(tpl: ExamTemplate, records: Pick<GenelRecord, 'sections'>[]): boolean {
+  const enCok = new Map<string, number>()
+  for (const r of records) for (const s of r.sections) enCok.set(s.label, Math.max(enCok.get(s.label) ?? 0, s.d + s.y + s.b))
+  if (!enCok.size) return false
+  const { map, unmapped, ambiguous } = mapSections(tpl, [...enCok.keys()])
+  return !unmapped.length && !ambiguous.length && [...enCok].every(([l, n]) => tpl.sections.find((s) => s.key === map[l])?.question_count === n)
+}
+
 // ---------------------------------------------------------------- kontrol ekranı modeli
 export type Choice = { kind: 'student'; id: string } | { kind: 'new'; class_id: string } | { kind: 'skip' }
 export interface GenelRow {

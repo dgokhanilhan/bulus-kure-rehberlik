@@ -26,7 +26,9 @@ async function aile(u: typeof V12, grade: number) {
   return s.id
 }
 async function deneme(sid: string, grade: number, part: 'TYT' | 'AYT', tarih: string, score: number | null, scores: object, y: number, pt?: string) {
-  const t = (await svc.from('exam_templates').select('id').eq('grade', grade).eq('builtin', true).contains('exam_types', [part]).limit(1).single()).data!
+  // 11. sınıfın yerleşik AYT şablonu yok (120 soruluk şablon yalnız TYT); burada bölüm dağılımı önemsiz
+  const sablon = () => svc.from('exam_templates').select('id').eq('grade', grade).eq('builtin', true)
+  const t = (await sablon().contains('exam_types', [part]).limit(1).maybeSingle()).data ?? (await sablon().limit(1).single()).data!
   const e = await svc.from('exams').insert({ school_id: SCHOOL, name: `E2E ${part} ${tarih}`, exam_date: tarih, grade, exam_type: grade === 12 ? 'YKS' : part, yks_part: grade === 12 ? part : null, exam_template_id: t.id, status: 'yayinda', published_at: new Date().toISOString() }).select('id').single()
   if (e.error) throw e.error
   sil.e.push(e.data.id)

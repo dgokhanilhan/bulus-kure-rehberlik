@@ -11,7 +11,7 @@ import { Toggle } from '@/components/Tasks'
 import { useToast } from '@/components/Toast'
 import { EXAM_TYPE_TR, defaultExamType, isScore, totals, type ExamType, type YksPart } from '@/lib/denemeGenel'
 import { usePublishers, useExamTemplates, useTypeDefaults, type TemplateRow } from '@/lib/denemeData'
-import { buildGenelReview, genelPending, sessionGroups, toImportPayload, type Choice, type GenelPack, type GenelReview } from '@/lib/genelImport'
+import { buildGenelReview, genelPending, liseTuru, sablonUyar, sessionGroups, toImportPayload, type Choice, type GenelPack, type GenelReview } from '@/lib/genelImport'
 import { manualToPack, sha256Hex, tableTemplate, tableToPack, type ManualEntry } from '@/lib/genelTablo'
 import { parseCsv, toCsv } from '@/lib/aktarim'
 import { yuklemeyeDereceEkle } from '@/lib/yuzdelikData'
@@ -48,8 +48,8 @@ export function GenelSihirbaz({ source, onCancel }: { source: GenelSource; onCan
   const det = source.kind === 'pdf' ? source.pack.detection : null
   const [meta, setMeta] = useState<Meta>(() => ({
     grade: det?.grade && det.grade.confidence >= SURE ? det.grade.value : null,
-    examType: det?.examType && det.examType.confidence >= SURE ? det.examType.value : null,
-    yksPart: det?.examType && det.examType.confidence >= SURE ? det.examType.yksPart : null,
+    examType: null, // yalnız elle seçim; öneri aşağıda hesaplanır
+    yksPart: null,
     publisherId: '',
     templateId: '',
     name: det?.exam?.title ?? '',
@@ -72,10 +72,14 @@ export function GenelSihirbaz({ source, onCancel }: { source: GenelSource; onCan
   // Yayın: tanınan ad yayın listesinde varsa ve güven yeterliyse önerilir
   const detPub = det?.publisher && det.publisher.confidence >= SURE ? pubs.data?.find((p) => p.name === det.publisher!.value) : undefined
   const publisherId = meta.publisherId || detPub?.id || ''
-  // Sınav türü: tanınmadıysa sınıfın varsayılanı
+  // Sınav türü: lise PDF'inde belgede yazan ya da soru sayısı (120 TYT, 160 AYT); çıkarılamazsa boş kalır, kullanıcı seçer.
+  // Ortaokul PDF'i, Excel ve elle girişte tanınan tür, yoksa sınıfın varsayılanı.
   const def = meta.grade ? defaultExamType(meta.grade, defs.data ?? []) : null
-  const examType = meta.examType ?? def?.exam_type ?? null
-  const yksPart = examType === 'YKS' ? (meta.yksPart ?? def?.yks_part ?? null) : null
+  const lise = useMemo(() => (source.kind === 'pdf' ? liseTuru(source.pack, meta.grade, SURE) : null), [source, meta.grade])
+  const okunan = det?.examType && det.examType.confidence >= SURE ? det.examType : null
+  const examType = meta.examType ?? (lise ? lise.examType : (okunan?.value ?? def?.exam_type ?? null))
+  const yksPart = examType === 'YKS' ? (meta.yksPart ?? (lise ? lise.yksPart : (okunan?.yksPart ?? def?.yks_part ?? null))) : null
+  const secilenTur = examType === 'YKS' ? yksPart : examType
   const cands = useMemo(
     () =>
       (tpls.data ?? []).filter(
@@ -88,7 +92,9 @@ export function GenelSihirbaz({ source, onCancel }: { source: GenelSource; onCan
       ),
     [tpls.data, meta.grade, examType, yksPart],
   )
-  const tpl: TemplateRow | undefined = cands.find((t) => t.id === meta.templateId) ?? (cands.length === 1 ? cands[0] : undefined)
+  // Aynı türde birden çok şablon varsa (ör. 11. sınıf TYT: Hız ve Paraf) karnenin bölümleriyle birebir uyan tek şablon önerilir
+  const uyan = useMemo(() => (cands.length > 1 && source.kind === 'pdf' ? cands.filter((t) => sablonUyar(t, source.pack.records)) : cands), [cands, source])
+  const tpl: TemplateRow | undefined = cands.find((t) => t.id === meta.templateId) ?? (uyan.length === 1 ? uyan[0] : undefined)
   const gradeClasses = (classes.data ?? []).filter((c) => c.grade === meta.grade)
   const roster = useMemo(
     () => (students.data ?? []).filter((s) => meta.allowMismatch || s.grade === meta.grade),
@@ -261,7 +267,8 @@ export function GenelSihirbaz({ source, onCancel }: { source: GenelSource; onCan
                   grade: e.target.value ? Number(e.target.value) : null,
                   templateId: '',
                   targets: [],
-                  examType: meta.examType && det?.examType && det.examType.confidence >= SURE ? meta.examType : null,
+                  examType: null,
+                  yksPart: null,
                 })
               }
             >
@@ -292,6 +299,19 @@ export function GenelSihirbaz({ source, onCancel }: { source: GenelSource; onCan
               ))}
             </select>
           </label>
+          {lise && (
+            <span className={lise.examType && (!secilenTur || !lise.sayidan || secilenTur === lise.sayidan) ? 'm' : 'chip down'} style={{ fontSize: 12, whiteSpace: 'normal' }} data-testid="soru-sayisi-turu">
+              {lise.celiski
+                ? `Karnede ${lise.soru} soru var (${lise.sayidan}) ama üzerinde başka tür yazıyor. Türü sen seç.`
+                : lise.sayidan && secilenTur && secilenTur !== lise.sayidan
+                  ? `Karnede ${lise.soru} soru var; bu sayı ${lise.sayidan} sınavına uyuyor. Seçtiğin türü kontrol et.`
+                  : lise.sayidan
+                    ? `Karnede ${lise.soru} soru var: ${lise.sayidan}`
+                    : lise.examType
+                      ? `Tür karnede yazıyor. Karnede ${lise.soru} soru okundu.`
+                      : `Karnede ${lise.soru} soru okundu; TYT (120) ya da AYT (160) sayısına uymuyor. Türü sen seç.`}
+            </span>
+          )}
           {examType === 'YKS' && (
             <label className="field" htmlFor="gPart">
               YKS oturumu
