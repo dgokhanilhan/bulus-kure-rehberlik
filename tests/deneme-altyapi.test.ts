@@ -159,7 +159,11 @@ describe('Yönetim tabloları', () => {
     const n = tyt.exam_template_sections.filter((s) => s.key !== 'FEL2').reduce((a, s) => a + s.question_count, 0)
     expect(n).toBe(120) // Din ↔ Felsefe-2 seçmeli: biri uygulanır
     const { data: d } = await veli.from('exam_type_defaults').select('grade, exam_type, yks_part').order('grade')
-    expect(d!.map((x) => `${x.grade}:${x.exam_type}${x.yks_part ? '/' + x.yks_part : ''}`)).toEqual(['5:GENEL', '6:GENEL', '7:GENEL', '8:LGS', '9:TYT', '10:TYT', '11:AYT', '12:YKS/TYT'])
+    expect(d!.map((x) => `${x.grade}:${x.exam_type}${x.yks_part ? '/' + x.yks_part : ''}`)).toEqual(['5:GENEL', '6:GENEL', '7:GENEL', '8:LGS', '9:TYT', '10:TYT', '11:TYT', '12:YKS/TYT'])
+    // 120 soruluk 11. sınıf şablonu AYT (160 soru) için önerilmez
+    const { data: on } = await veli.from('exam_templates').select('exam_types').eq('grade', 11).eq('builtin', true)
+    expect(on!.length).toBeGreaterThan(0)
+    expect(on!.every((x) => !x.exam_types.includes('AYT'))).toBe(true)
   })
 
   it('soru düzeyinde eşleşmesiz kayıt "kesin" yöntemle yazılamaz; eşleşmeyenler kuyruğa düşer, veli kuyruğu görmez', async () => {
