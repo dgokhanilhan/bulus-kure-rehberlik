@@ -95,6 +95,7 @@ test('afiş: aynı gündeki bütün yazılılar tam adıyla görünür, hiçbiri
   if (tarih.slice(0, 7) !== gun(0).slice(0, 7)) await page.getByRole('button', { name: 'Sonraki ay' }).click()
   const inen = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Afiş indir (PDF)' }).click()
+  // @ts-expect-error — saf JS
   const { default: mupdf } = await import('../public/engine/mupdf/mupdf.js')
   const doc = mupdf.Document.openDocument(new Uint8Array(readFileSync((await (await inen).path())!)), 'application/pdf')
   expect(doc.countPages()).toBe(1)
