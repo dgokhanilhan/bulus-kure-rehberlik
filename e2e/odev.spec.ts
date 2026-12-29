@@ -58,6 +58,41 @@ test.describe.serial('Ödev', () => {
     await shot(page, 'b1-odev-kontrol')
   })
 
+  test('telefonda altı durum düğmesi kaydırmadan görünür, not "+ Not" ile açılır', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await login(page, ...DEMO.matematik)
+    await page.getByRole('button', { name: /^Profil:/ }).waitFor()
+    await page.goto('/odevler')
+    await page.getByTestId('homework-card').filter({ hasText: TITLE }).click()
+    const rows = page.getByTestId('hw-row')
+    await expect(rows).toHaveCount(7)
+    // Notu olan satırda kutu açık, ötekilerde kapalı
+    await expect(page.getByLabel('Elif Yıldız notu')).toHaveValue('4. sorudan sonrası eksik.')
+    await expect(page.getByLabel('Elif Yıldız notu')).toBeVisible()
+    const ayse = rows.filter({ hasText: 'Ayşe Çelik' })
+    await expect(ayse.getByRole('textbox')).toBeHidden()
+    for (const genislik of [360, 768]) {
+      await page.setViewportSize({ width: genislik, height: 780 })
+      const dugme = await ayse.locator('.seg button').evaluateAll((els) => els.map((e) => ({ sag: e.getBoundingClientRect().right, tasma: e.scrollWidth > e.clientWidth, h: e.getBoundingClientRect().height })))
+      expect(dugme).toHaveLength(6)
+      const kart = await ayse.evaluate((e) => e.closest('section')!.getBoundingClientRect().right)
+      for (const d of dugme) {
+        expect(d.sag).toBeLessThanOrEqual(kart)
+        expect(d.tasma).toBe(false)
+        expect(d.h).toBeGreaterThanOrEqual(44)
+      }
+    }
+    await page.setViewportSize({ width: 360, height: 780 })
+    await axe(page, 'ödev detayı telefon')
+    await shot(page, 'b1-odev-kontrol-telefon')
+    await ayse.getByRole('button', { name: /^Not ekle/ }).click()
+    await expect(ayse.getByRole('textbox')).toBeFocused()
+    // Bilgisayarda tablo aynen durur
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(page.getByRole('columnheader', { name: 'Durum' })).toBeVisible()
+    await expect(ayse.getByRole('button', { name: /^Not ekle/ })).toBeHidden()
+  })
+
   test('veli: bildirim, geciken sekmesinde eksik ödev ve öğretmen notu; bekleyen ödev', async ({ page }) => {
     await login(page, ...DEMO.veli)
     await expectNotification(page, `Ödev kontrol edildi · Matematik: ${TITLE} — Eksik`)
