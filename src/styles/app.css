@@ -540,6 +540,24 @@ h2.sec{font-size:17px;font-weight:600}
 .seg button.hwon{background:var(--surface);box-shadow:0 1px 3px rgba(27,42,47,.15);font-weight:600}
 .seg button.hwon.up{color:var(--primary)}
 .seg button.hwon.down{color:var(--signal-ink,var(--signal))}
+.hwk-not{min-width:200px}
+.hwk-ekle{display:none;border:0;background:none;color:var(--primary);font:inherit;font-size:14px;font-weight:600;min-height:var(--touch-min);min-width:var(--touch-min);padding:0 4px;cursor:pointer}
+/* Dar ekranda satır karta döner: ad + "Not" üstte, altı durum düğmesi kaydırmadan görünür */
+@media (max-width:1000px){
+  .hwk thead{display:none}
+  .hwk table,.hwk tbody{display:block}
+  .hwk tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line)}
+  .hwk tbody tr:first-child{border-top:0}
+  .hwk tbody td{display:block;padding:0;border:0;min-width:0}
+  .hwk tbody td:first-child{font-size:15px;white-space:normal!important}
+  .hwk tbody td:nth-child(2){grid-column:1/-1;grid-row:2}
+  .hwk .seg{display:grid!important;grid-template-columns:repeat(6,1fr);gap:4px}
+  .hwk .seg button{min-height:var(--touch-min);padding:0 4px}
+  .hwk .hwk-ekle{display:inline-block}
+  .hwk tr:not(.notlu) .hwk-not .field,.hwk .notlu .hwk-ekle{display:none}
+  .hwk .notlu .hwk-not{grid-column:1/-1;grid-row:3}
+}
+@media (max-width:640px){.hwk .seg{grid-template-columns:repeat(3,1fr)}}
 
 /* Ek dosyalar */
 .thumb{padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface-sunken);overflow:hidden;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:88px;min-height:66px}

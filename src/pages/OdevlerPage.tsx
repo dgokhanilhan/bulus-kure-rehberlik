@@ -1,6 +1,7 @@
 // Ödevler (Faz B · 0013). Öğretmen: ödev ver, kontrol et (Yaptı / Yapmadı / Eksik / Gelmedi / İzinli + not).
 // Veli ve öğrenci: bekleyen / geciken / tamamlanan ödevler. Yetki veritabanında (RLS + fonksiyonlar) zorlanır.
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { BosDurum, Dugme, SayfaBasligi } from '@/components/ui'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -433,6 +434,8 @@ function HomeworkDetail({
   const toast = useToast()
   const settings = useHwSettings()
   const [draft, setDraft] = useState<Record<string, { status: HwStatus; note: string }>>({})
+  // Dar ekranda not kutusu "+ Not" düğmesiyle açılır; notu olan satırda hep açıktır.
+  const [notAcik, setNotAcik] = useState<Record<string, true>>({})
   const [busy, setBusy] = useState(false)
   const [del, setDel] = useState(false)
   // Ayar kapalıyken öğretmen kendi ödevini düzenleyemez (veritabanında hw_update de reddeder); durum işaretlemeye devam eder.
@@ -518,7 +521,7 @@ function HomeworkDetail({
         </button>}
       </div>
       <section className="card a" style={{ ['--d' as string]: 2, overflow: 'hidden' }} aria-label="Öğrenci durumları">
-        <div className="tbl">
+        <div className="tbl hwk">
           <table>
             <thead>
               <tr>
@@ -531,7 +534,7 @@ function HomeworkDetail({
               {list.map((r) => {
                 const v = val(r.student_id)
                 return (
-                  <tr key={r.student_id} data-testid="hw-row">
+                  <tr key={r.student_id} data-testid="hw-row" className={notAcik[r.student_id] || v.note || r.note ? 'notlu' : undefined}>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <b>{sName(r.student_id)}</b>
                       {(subs.data ?? []).some((x) => x.student_id === r.student_id) && (
@@ -549,7 +552,22 @@ function HomeworkDetail({
                         ))}
                       </div> : <span className="chip n">{MARKS.find(([k]) => k === v.status)?.[1] ?? 'Bekliyor'}</span>}
                     </td>
-                    <td style={{ minWidth: 200 }}>
+                    <td className="hwk-not">
+                      {canCheck && (
+                        <button
+                          type="button"
+                          className="hwk-ekle"
+                          aria-label={`Not ekle: ${sName(r.student_id)}`}
+                          onClick={(e) => {
+                            const td = e.currentTarget.parentElement
+                            // Telefonda klavyenin açılması için kutu aynı dokunuşta odaklanır.
+                            flushSync(() => setNotAcik((o) => ({ ...o, [r.student_id]: true })))
+                            td?.querySelector('input')?.focus()
+                          }}
+                        >
+                          + Not
+                        </button>
+                      )}
                       {canCheck ? <label className="field">
                         <input aria-label={`${sName(r.student_id)} notu`} value={v.note} maxLength={300} placeholder="ör. 4. sorudan sonrası eksik" onChange={(e) => setDraft((d) => ({ ...d, [r.student_id]: { ...v, note: e.target.value } }))} />
                       </label> : <span>{v.note || '—'}</span>}
