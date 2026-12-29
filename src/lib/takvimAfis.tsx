@@ -35,22 +35,23 @@ const ALTIN = '#e7c57a'
 const MUREKKEP = '#1b2a2f'
 
 const UST = 17
+// Afişte hiçbir etkinlik gizlenmez ve kısaltılmaz: haftanın kutusu içeriği kadar uzar. Sığan en büyük yazı seçilir;
+// en küçük yazıyla da tek sayfaya sığmayan ay ikinci sayfaya geçer.
+const OLCEKLER = [1.3, 1.15, 1, 0.9]
 
 /** Afişte tatil, gri yerine pano için canlı pembe (diğer türlerin renklerinden ayrışır). */
 const TATIL = '#d6336c'
 
-export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: string }) {
+export function TakvimAfisBelgesi({ g: girdi, aile, olcek: k = 1, sayfaSayisi }: { g: AfisGirdi; aile: string; olcek?: number; sayfaSayisi?: (n: number) => void }) {
   const g = { ...girdi, ogeler: girdi.ogeler.map((x) => (x.type === 'tatil' ? { ...x, renk: TATIL } : x)) }
   const tatilGunu = (d: string) => g.ogeler.some((x) => x.type === 'tatil' && x.starts_on <= d && x.ends_on >= d)
   const haftalar = ayHaftalari(g.yil, g.ay)
   const ayKodu = `${g.yil}-${String(g.ay).padStart(2, '0')}`
   const turler = [...new Map(g.ogeler.map((x) => [x.type, x])).values()]
   const ayinOgeleri = g.ogeler.filter((x) => x.starts_on <= iso(g.yil, g.ay + 1, 0) && x.ends_on >= iso(g.yil, g.ay, 1))
-  const gridH = 595 - 24 * 2 - 74 - 22 - 34
-  const haftaH = (gridH - 20) / haftalar.length
   return (
     <Document title={`${AYLAR[g.ay - 1]} ${g.yil} takvimi`} author={g.okul}>
-      <Page size="A4" orientation="landscape" style={{ padding: 24, fontFamily: aile, color: MUREKKEP, backgroundColor: '#fbfaf6' }}>
+      <Page size="A4" orientation="landscape" style={{ padding: 24, paddingBottom: 38, fontFamily: aile, color: MUREKKEP, backgroundColor: '#fbfaf6' }}>
         {/* Başlık şeridi */}
         <View
           style={{ height: 74, borderRadius: 12, backgroundColor: KOYU, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, overflow: 'hidden' }}
@@ -88,7 +89,7 @@ export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: stri
         </View>
 
         {/* Gün başlıkları */}
-        <View style={{ flexDirection: 'row', marginTop: 8, height: 20 }}>
+        <View fixed style={{ flexDirection: 'row', marginTop: 8, height: 20 }}>
           {GUNLER.map((d, i) => (
             <View
               key={d}
@@ -102,17 +103,14 @@ export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: stri
         {/* Haftalar */}
         {haftalar.map((w) => {
           // Çok günlü etkinlikler birleştirilmez: kapladığı her günün kutusuna ayrı ayrı yazılır.
-          const pay = UST
-          const sigar = Math.max(0, Math.floor((haftaH - pay - 6) / 15))
           return (
-            <View key={w[0]} style={{ height: haftaH, flexDirection: 'row', marginTop: 3, position: 'relative' }}>
+            <View key={w[0]} wrap={false} style={{ flexGrow: 1, minHeight: 44, flexDirection: 'row', marginTop: 3 }}>
               {w.map((d, i) => {
                 const dis = d.slice(0, 7) !== ayKodu
                 const hs = i >= 5
                 const liste = g.ogeler
                   .filter((x) => x.starts_on <= d && x.ends_on >= d)
                   .sort((a, b) => a.starts_on.localeCompare(b.starts_on) || (a.time ?? '').localeCompare(b.time ?? ''))
-                const goster = liste.length > sigar ? liste.slice(0, Math.max(0, sigar - 1)) : liste
                 return (
                   <View
                     key={d}
@@ -123,7 +121,8 @@ export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: stri
                       backgroundColor: dis ? '#f1f0eb' : tatilGunu(d) ? acik(TATIL, 0.88) : hs ? '#fdf6e6' : '#ffffff',
                       borderWidth: 0.8,
                       borderColor: '#dfe5e3',
-                      paddingTop: pay,
+                      paddingTop: UST,
+                      paddingBottom: 2,
                       paddingHorizontal: 3,
                     }}
                   >
@@ -131,7 +130,7 @@ export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: stri
                       {Number(d.slice(8))}
                     </Text>
                     {!dis &&
-                      goster.map((x) => (
+                      liste.map((x) => (
                         <View
                           key={x.key}
                           style={{
@@ -149,7 +148,8 @@ export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: stri
                           {x.etiket && (
                             <Text
                               style={{
-                                fontSize: 6,
+                                fontSize: 6 * k,
+                                maxWidth: '45%',
                                 fontWeight: 700,
                                 color: '#ffffff',
                                 backgroundColor: x.renk,
@@ -161,15 +161,12 @@ export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: stri
                               {x.etiket}
                             </Text>
                           )}
-                          <Text style={{ fontSize: 6.8, fontWeight: 600, flex: 1, maxLines: 2, textOverflow: 'ellipsis' }}>
+                          <Text style={{ fontSize: 6.8 * k, fontWeight: 600, flex: 1 }}>
                             {x.time ? `${x.time} ` : ''}
                             {x.title}
                           </Text>
                         </View>
                       ))}
-                    {!dis && goster.length < liste.length && (
-                      <Text style={{ fontSize: 6.5, color: '#56636a' }}>+{liste.length - goster.length} etkinlik daha</Text>
-                    )}
                   </View>
                 )
               })}
@@ -178,7 +175,15 @@ export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: stri
         })}
 
         {/* Renk açıklaması ve alt bilgi */}
-        <View style={{ position: 'absolute', left: 24, right: 24, bottom: 18, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+        <Text
+          fixed
+          style={{ position: 'absolute', right: 24, bottom: 6, fontSize: 7, color: '#56636a' }}
+          render={({ pageNumber, totalPages }) => {
+            if (totalPages) sayfaSayisi?.(totalPages)
+            return totalPages > 1 ? `${pageNumber} / ${totalPages}` : ''
+          }}
+        />
+        <View fixed style={{ position: 'absolute', left: 24, right: 24, bottom: 18, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
           {turler.map((x) => (
             <View key={x.type} style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
               <View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: x.renk, marginRight: 4 }} />
@@ -195,5 +200,12 @@ export function TakvimAfisBelgesi({ g: girdi, aile }: { g: AfisGirdi; aile: stri
 }
 
 export async function takvimAfisPdf(g: AfisGirdi): Promise<Blob> {
-  return pdf(<TakvimAfisBelgesi g={g} aile={yeniAile()} />).toBlob()
+  const aile = yeniAile()
+  let blob!: Blob
+  for (const olcek of OLCEKLER) {
+    let sayfa = 1
+    blob = await pdf(<TakvimAfisBelgesi g={g} aile={aile} olcek={olcek} sayfaSayisi={(n) => (sayfa = n)} />).toBlob()
+    if (sayfa === 1) break
+  }
+  return blob
 }

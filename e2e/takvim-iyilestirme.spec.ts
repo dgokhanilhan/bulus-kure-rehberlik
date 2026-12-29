@@ -1,6 +1,7 @@
 // Takvim iyileştirmeleri: birikimli sınıf seçimi, çakışma uyarısı, sınıf filtresi, liste görünümü + Excel, aylık afiş PDF.
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { readFileSync } from 'node:fs'
 import { DEMO, login, service } from './helpers'
 
 const AD = 'E2E Takvim'
@@ -78,6 +79,28 @@ test('liste görünümü sınıfa göre süzülür, Excel ve aylık afiş iner',
   const dl = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Excel indir' }).click()
   expect((await dl).suggestedFilename()).toMatch(/\.xlsx$/)
+})
+
+test('afiş: aynı gündeki bütün yazılılar tam adıyla görünür, hiçbiri gizlenmez', async ({ page }) => {
+  const svc = service()
+  const okul = (await svc.from('profiles').select('school_id').eq('email', DEMO.rehber[0]).single()).data!.school_id
+  const dersler = ['Matematik', 'Fizik', 'Kimya', 'Biyoloji', 'Coğrafya', 'Felsefe', 'Almanca', 'Seçmeli Türk Dili ve Edebiyatı ikinci']
+  const { error } = await svc.from('calendar_events').insert(
+    dersler.map((d) => ({ school_id: okul, title: `${AD} ${d} yazılısı`, type: 'yazili', starts_on: tarih, ends_on: tarih, target: 'okul' })),
+  )
+  expect(error).toBeNull()
+  await login(page, ...DEMO.rehber)
+  await expect(page).toHaveURL(/\/bugun$/)
+  await page.goto('/takvim')
+  if (tarih.slice(0, 7) !== gun(0).slice(0, 7)) await page.getByRole('button', { name: 'Sonraki ay' }).click()
+  const inen = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Afiş indir (PDF)' }).click()
+  const { default: mupdf } = await import('../public/engine/mupdf/mupdf.js')
+  const doc = mupdf.Document.openDocument(new Uint8Array(readFileSync((await (await inen).path())!)), 'application/pdf')
+  expect(doc.countPages()).toBe(1)
+  const metin = doc.loadPage(0).toStructuredText().asText().replace(/\s+/g, ' ')
+  for (const d of dersler) expect(metin).toContain(`${AD} ${d} yazılısı`)
+  expect(metin).not.toContain('etkinlik daha')
 })
 
 test('veli ekranında sınıf filtresi ve afiş düğmesi yok', async ({ page }) => {
