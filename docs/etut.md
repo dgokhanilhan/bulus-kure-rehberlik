@@ -39,3 +39,13 @@ rehber öğretmen kontrol edip kaydeder.
 - Sınırlar: Excel ve ekran görüntüsü iyi okunur. Basılı çizelgenin üzerine elle tik/salon yazılmış **fotoğraflarda** yerel OCR
   güvenilir değildir (2026-10-17 örneğinde öğretmenlerin yarısı ve hücrelerin çoğu okunamadı); bu durumda Excel dosyasını yükle
   ya da önizlemede düzelt.
+
+## Yazılı çalışmaları
+
+Program ekranı, takvimdeki `yazili` etkinliklerinden sınıf sınıf hazır etüt çıkarır ("7/A · Matematik yazılı çalışması"). Mantık `src/lib/yaziliCalisma.ts`, ekran `src/pages/YaziliCalismalari.tsx`.
+
+- **Kapsam:** Cumartesiden sonraki 7 günün yazılıları önde; ondan sonraki hafta ayrı ve kapalı bölümde. Ders adı takvimdeki dersten, seçilmemişse etkinlik başlığından okunur; okunamazsa kart çıkmaz.
+- **Öğretmen:** sınıfın o derse giren öğretmeni; Cumartesi gelmiyorsa aynı branştan gelen öğretmen. Kimin geldiği etüt sınıfı havuzundan ve son dört haftanın programlarından anlaşılır.
+- **Ekleme taslağadır:** "Kaydet"e kadar yazılmaz, yayın ve bildirim ayrıdır. "Kalan N çalışmayı yerleştir" yazılısı yakın olandan başlar, çakışma üretmez, sığmayanı nedeniyle listeler.
+- **Haftalık kendi grubu olan düzeyler** (sabit dersler, ör. 8. sınıf) ayrı bölümde durur, topluca yerleştirilmez.
+- **Akıllı Etüt'ten bağımsız:** yazılı çalışması öğrencinin deneme eksiğini kapatmaz.

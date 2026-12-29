@@ -209,3 +209,17 @@
 .dn-eksik{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
 .es-chip:disabled{opacity:.5;cursor:not-allowed}
 .dn-ad{margin-top:12px}
+/* Yazılı çalışmaları: takvimdeki yazılıdan hazır etüt */
+.dn-takvim.yz{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 9%,var(--surface))}
+.dn-takvim.yz .btn{min-height:44px}
+.yz-sinif{margin-top:14px}.yz-sinif h3{font-size:16px;margin:0 0 6px}.yz-sinif h3 .m{font-size:13px;font-weight:400}
+.yz-satir{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;gap:8px}
+.yz-satir.ekli{background:var(--surface-sunken)}
+.yz-ad{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}.yz-ad .chip{white-space:normal;height:auto}.yz-ad .btn{min-height:44px}
+.yz-sec{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:8px}
+.yz-sec select{min-height:44px;min-width:0;width:100%;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);padding:0 10px;font:inherit;font-size:14px}
+.yz-satir .et-check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px}
+.yz-neden{font-size:13px;color:var(--signal-ink,var(--signal))}
+.yz-ek{margin-top:16px;border-top:1px solid var(--line);padding-top:6px}.yz-ek summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.yz-sigmayan{border:1px solid var(--signal);border-radius:12px;padding:10px 12px;font-size:13.5px}.yz-sigmayan ul{margin:4px 0 0;padding-left:18px}
+@media (max-width:640px){.yz-sec{grid-template-columns:1fr}}

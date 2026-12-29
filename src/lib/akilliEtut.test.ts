@@ -338,6 +338,14 @@ describe('işlenen konular, sabit dersler (0116, 0117)', () => {
     expect(isl([hc({ tarih: '2026-11-28', ogrenciler: ['a'] }), hc({ id: 'h2', ogrenciler: ['a'] })]).get('a|MAT|Kesirler')).toBe('2026-12-12')
   })
 
+  it('yazılı çalışması deneme eksiğini kapatmaz: aynı öğretmen, aynı hücre ya da başlıkta ünite adı geçse de', () => {
+    const g = grup({ hucre_id: 'h1', teacher_id: 't1' })
+    const planlar = [{ durum: 'aktarildi', tarih: '2026-12-12', grade: 7, gruplar: [g] }]
+    expect(isl([hc({ id: 'h1', teacher_id: 't1', konu: '7/A · Matematik yazılı çalışması' })], { planlar }).size).toBe(0)
+    expect(isl([hc({ id: 'yeni', teacher_id: 't1', konu: 'YAZILI ÇALIŞMASI (Kesirler)' })], { planlar }).size).toBe(0)
+    expect(isl([hc({ konu: '7/A · Matematik yazılı çalışması' })]).size).toBe(0)
+  })
+
   it('başlığı elle değiştirilen etüt: plan grubunun hücresi duruyorsa ya da aynı öğretmenin başlığında ünite geçiyorsa sayılır', () => {
     const g = grup({ hucre_id: 'h1', teacher_id: 't1', ders: 'ING' as never, unite: 'Places and Things', uniteler: ['Places and Things'] })
     const planlar = [{ durum: 'aktarildi', tarih: '2026-12-12', grade: 7, gruplar: [g] }]

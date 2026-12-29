@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
-import { useCalendar, useClasses, useModules, usePeople, useStudents, type CalEvent } from '@/lib/data'
+import { useAssignments, useCalendar, useClasses, useCourses, useModules, usePeople, useStudents, type CalEvent } from '@/lib/data'
 import { GunAkisi, cogunDuzey, sinifDuzeyi, type AkisOgesi } from '@/components/GunAkisi'
 import { useSchoolInfo } from '@/lib/files'
 import { isFullAccess, isTeacherP } from '@/lib/roles'
@@ -78,6 +78,9 @@ import { EtutRaporu } from './EtutRaporu'
 import { EsAyarModal, EsSaatModal } from './EtutSinifi'
 import { esAcik, esMi, esOgretmenSec, etutSinifiPlani, type DigerHucre } from '@/lib/etutSinifi'
 import { BosSaatOnerileri } from './EtutOneri'
+import { YaziliCalismalariModal, calismaninDurumu, type YaziliBaglam } from './YaziliCalismalari'
+import { calismaKonusu, calismaNotu, yaziliCalismalari } from '@/lib/yaziliCalisma'
+import { useProgramHucreleri, useSabitDersler } from '@/lib/akilliEtutData'
 import { DenemeModal } from './EtutDeneme'
 import { dnSablon, mesgulMetni, oturumDersleri, oturumSaati, dersEtiketi, hucreSaati, denemeDersleri, denemeHucresiMi, denemeListesiMi, denemeUygula, denemeYoklamaMi, elleGozetmenMi, listesizGozetmenler, listesizSiniflar, gozetmenDoluluk, hucreImza, type EtutDeneme } from '@/lib/denemeYoklama'
 import { etutDenemeKaydet, etutDenemeSil, etutGozetmenListeAc, useBugunGozetmenlik, useEtutDenemeleri, useEtutDenemeTakvimBaglari, useGozetmenBulOturumlari } from '@/lib/etutData'
@@ -198,6 +201,12 @@ function PlanView() {
   const gozetmenBulQ = useGozetmenBulOturumlari(tarih, kademe)
   const classesQ = useClasses()
   const takvimQ = useCalendar(addDays(tarih, -180), addDays(tarih, 180))
+  // Yazılı çalışmaları: takvimdeki yaklaşan yazılılardan hazır etütler; kimin Cumartesi geldiği son dört programdan anlaşılır
+  const [yzAc, setYzAc] = useState(false)
+  const coursesQ = useCourses()
+  const atamaQ = useAssignments()
+  const sabitQ = useSabitDersler()
+  const sonHaftalarQ = useProgramHucreleri(addDays(tarih, -28), tarih)
   const [dnAc, setDnAc] = useState<(Omit<EtutDeneme, 'id'> & { id?: string }) | 'yeni' | null>(null)
   // "GÖZETMEN" seçilen öğretmen: deneme penceresi onunla hazır açılır
   const [dnGozetmen, setDnGozetmen] = useState<{ id: string; name: string; ders: number } | null>(null)
@@ -332,6 +341,35 @@ function PlanView() {
         return !ev || ev.starts_on > tarih || ev.ends_on < tarih ? [{ d, ev: ev ?? null }] : []
       })
     : []
+  // Yazılı çalışmaları: hazır olmadan (yarım veriyle yanlış öğretmen önerilmesin) gösterilmez
+  const dersAdi = new Map((coursesQ.data ?? []).map((c) => [c.id, c.name]))
+  const yzHazir = tarih >= today && dnHazir && esHazir && takvimQ.isSuccess && coursesQ.isSuccess && atamaQ.isSuccess && !sabitQ.isPending && !sonHaftalarQ.isPending && !kademeOgr.isPending
+  const yzCalismalar = yzHazir
+    ? yaziliCalismalari(
+        takvim
+          .filter((e) => e.type === 'yazili' && !e.taslak)
+          .map((e) => ({ title: e.title, starts_on: e.starts_on, ders: e.course_id ? dersAdi.get(e.course_id) : null, class_ids: evSiniflar(e) })),
+        (classesQ.data ?? []).map((c) => ({ id: c.id, ad: c.name, grade: c.grade ?? 0, ogrenciler: sinifOgr.get(c.id) ?? [] })),
+        tarih,
+      )
+    : []
+  const yzGorunen = temel.filter((h) => !esMi(h))
+  // Geçmiş hiç yoksa kimin geldiği bilinmez (boş küme): tek kart eklenince öbür öğretmenler "gelmiyor" sayılmasın
+  const yzGecmis = new Set([...(esAyar?.ogretmenler ?? []), ...(sonHaftalarQ.data ?? []).flatMap((h) => (h.teacher_id ? [h.teacher_id] : []))])
+  const yzBaglam: YaziliBaglam = {
+    calismalar: yzCalismalar,
+    ogretmenler: teachers,
+    atamalar: (atamaQ.data ?? []).map((a) => ({ class_id: a.class_id, teacher_id: a.teacher_id, ders: dersAdi.get(a.course_id) ?? '' })),
+    gelen: yzGecmis.size ? new Set([...yzGecmis, ...[...yzGorunen, ...esDiger].flatMap((h) => (h.teacher_id && h.tur === 'etut' ? [h.teacher_id] : []))]) : yzGecmis,
+    mesgulOgr: dn?.mesgulOgr,
+    // Aynı gün diğer kademede, saati çakışan etüt ya da işi olan öğretmen dolu sayılır
+    ogretmenDolu: (ad, ders) => {
+      const s = draft.saatler[ders - 1]
+      return !!s && esDiger.some((h) => !esMi(h) && h.teacher_name.trim().toLocaleLowerCase('tr') === ad.trim().toLocaleLowerCase('tr') && h.saat.bas < s.bit && s.bas < h.saat.bit)
+    },
+    gruplu: new Set((sabitQ.data ?? []).filter((s) => s.aktif && s.kademe === kademe).map((s) => s.grade)),
+  }
+  const yzBekleyen = yzCalismalar.filter((c) => c.buHafta && !yzBaglam.gruplu.has(c.sinif.grade) && calismaninDurumu(yzBaglam, c, yzGorunen).durum !== 'ekli')
   // Varsayılan oturumlar: Gözetmen Bul'da o gün sınav varsa onun saatleri, yoksa okulun düzeni (LGS / TYT)
   const sablon = () => (gozetmenBulQ.data?.oturumlar ?? dnSablon(kademe === 'ortaokul' ? 'lgs' : 'tyt')).map((o) => ({ ...o, gozetmen: {} }))
   const dnSinifAd = (d: { class_ids: string[] }) => d.class_ids.map((id) => sinifAdi.get(id) ?? '?').join(', ')
@@ -724,6 +762,20 @@ function PlanView() {
             </button>
           </div>
         ))}
+        {yzBekleyen.length > 0 && (
+          <div className="dn-takvim yz" data-testid="yazili-oneri">
+            <Icon name="book" size={20} />
+            <div>
+              <b>
+                Yazılılar yaklaşıyor: {yzBekleyen.length} hazır yazılı çalışması ({[...new Set(yzBekleyen.map((c) => c.sinif.ad))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true })).join(', ')})
+              </b>
+              <span className="m">İlk yazılı {trDW(yzBekleyen[0]!.tarih)}. Sınıfı, dersi ve öğretmeni hazır gelir; saatini sen seçersin.</span>
+            </div>
+            <button className="btn sm pri" onClick={() => setYzAc(true)}>
+              Listeyi aç
+            </button>
+          </div>
+        )}
         <div className="tbl et-tbl">
           <table>
             <thead>
@@ -875,6 +927,11 @@ function PlanView() {
           <button className="btn sm" onClick={() => setSalonAc(true)}>
             <Icon name="spark" size={15} /> Sınıfları otomatik dağıt
           </button>
+          {yzCalismalar.length > 0 && (
+            <button className="btn sm" onClick={() => setYzAc(true)} data-testid="yazili-ac">
+              <Icon name="book" size={15} /> Yazılı çalışmaları
+            </button>
+          )}
           {dnHazir && (
             <button className="btn sm" onClick={() => setDnAc('yeni')} data-testid="deneme-ekle">
               <Icon name="plus" size={15} /> Deneme ekle
@@ -1035,6 +1092,17 @@ function PlanView() {
                 }
               : undefined
           }
+        />
+      )}
+      {yzAc && (
+        <YaziliCalismalariModal
+          tarihTR={trDW(tarih)}
+          saatler={draft.saatler}
+          baglam={yzBaglam}
+          gorunen={yzGorunen}
+          taslak={draft.hucreler}
+          onChange={(hucreler) => change((x) => ({ ...x, rows: [...new Set([...x.rows, ...hucreler.map((h) => h.teacher_name)])], hucreler }))}
+          onClose={() => setYzAc(false)}
         />
       )}
       {esAyarAc && (
@@ -1249,6 +1317,11 @@ function PlanView() {
           value={editing}
           students={(editing && denemeListesiMi(editing) ? (students.data ?? []) : kadOgr).map((s) => ({ id: s.id, name: `${s.full_name} (${s.class_name})` }))}
           gruplar={gruplar}
+          yazililar={yzCalismalar
+            .map((c) => ({ c, d: calismaninDurumu(yzBaglam, c, yzGorunen), benim: yzBaglam.atamalar.some((a) => a.teacher_id === tid(edit.teacher) && a.class_id === c.sinif.id && a.ders === c.ders) }))
+            .filter((x) => x.d.durum !== 'ekli')
+            .sort((a, b) => Number(b.benim) - Number(a.benim))
+            .map(({ c, d }) => ({ id: c.id, ad: `${calismaKonusu(c)} · ${trDW(c.tarih)}`, konu: calismaKonusu(c), not: calismaNotu(c), ogrenciler: d.kalan }))}
           salonlar={salonAdlari(ayar.list('etut.salonlar'))}
           etiketler={ayar.list('etut.mesgul_etiketleri')}
           busyIn={(sid) => draft.hucreler.find((h) => h.ders === edit.ders && h.tur === 'etut' && !esMi(h) && h.ogrenciler.includes(sid) && h !== editing)?.teacher_name ?? null}
@@ -1279,6 +1352,8 @@ function HucreModal(p: {
   value: Hucre | null
   students: { id: string; name: string }[]
   gruplar: { id: string; ad: string; ogrenciler: string[] }[]
+  /** Hazır yazılı çalışmaları: seçilince konu, not ve sınıfın öğrencileri dolar */
+  yazililar: { id: string; ad: string; konu: string; not: string; ogrenciler: string[] }[]
   busyIn: (sid: string) => string | null
   salonlar: string[]
   etiketler: string[]
@@ -1350,6 +1425,31 @@ function HucreModal(p: {
               ))}
             </datalist>
           </label>
+          {p.yazililar.length > 0 && (
+            <label className="field">
+              Yazılı çalışmasından ekle
+              <select
+                value=""
+                onChange={(e) => {
+                  const y = p.yazililar.find((x) => x.id === e.target.value)
+                  if (!y) return
+                  const bos = y.ogrenciler.filter((id) => !p.busyIn(id))
+                  setKonu(y.konu)
+                  setAciklama(y.not)
+                  setSel([...new Set([...sel, ...bos])])
+                  const dolu = y.ogrenciler.length - bos.length
+                  toast(`${y.konu}: ${bos.length} öğrenci eklendi${dolu ? `; ${dolu} öğrenci bu derste başka etütte` : ''}`, dolu ? 'warn' : undefined)
+                }}
+              >
+                <option value="">Sınıf ve ders seç…</option>
+                {p.yazililar.map((y) => (
+                  <option key={y.id} value={y.id}>
+                    {y.ad}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {p.gruplar.length > 0 && (
             <label className="field">
               Gruptan ekle
