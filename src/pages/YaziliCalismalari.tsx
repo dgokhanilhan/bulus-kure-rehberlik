@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { Icon } from '@/components/Icon'
 import { Modal } from '@/components/Modal'
 import { useToast } from '@/components/Toast'
-import { trDW } from '@/lib/format'
+import { trD, trDM, trDW } from '@/lib/format'
 import type { Hucre, Saat } from '@/lib/etut'
 import {
   calismaDurumu,
+  cozumOner,
   calismaHucresi,
   calismaKonusu,
   calismaNotu,
@@ -19,6 +20,7 @@ import {
   type OgretmenOnerisi,
   type YaziliCalisma,
   type YzOgretmen,
+  type YzSinif,
 } from '@/lib/yaziliCalisma'
 
 /** Sınıfın bu sayının üstünde öğrencisi kaldıysa "ikiye böl" gösterilir (küçük grup sınırı) */
@@ -38,6 +40,179 @@ export interface YaziliBaglam {
 export const calismaOnerileri = (b: YaziliBaglam, c: YaziliCalisma) => ogretmenOnerileri(c, b.ogretmenler, b.atamalar, b.gelen)
 export const calismaninDurumu = (b: YaziliBaglam, c: YaziliCalisma, hucreler: Hucre[]) =>
   calismaDurumu(c, hucreler, (id) => !!id && ogretmenOnerileri(c, b.ogretmenler, b.atamalar, new Set()).some((o) => o.ogretmen.id === id))
+
+/** Sınıfta kalanlar, uygun öğretmenler ve doluluk: yerleştirme ile çözüm önerisi aynı bağlamı kullanır */
+const yerlesimGirdisi = (b: YaziliBaglam, hucreler: Hucre[]) => ({
+  hucreler,
+  kalan: (c: YaziliCalisma) => calismaninDurumu(b, c, hucreler).kalan,
+  adaylar: (c: YaziliCalisma) => calismaOnerileri(b, c).filter((o) => o.geliyor).map((o) => o.ogretmen),
+  mesgulOgr: b.mesgulOgr,
+  ogretmenDolu: b.ogretmenDolu,
+})
+
+/** "Boş saatlere otomatik yerleştir" sonucu; kaydedilince ya da program değişince silinir */
+export interface YaziliSonuc {
+  /** Yerleştirmeden önceki ve son yazılan taslak: arada başka değişiklik yoksa olduğu gibi geri alınır */
+  once: Hucre[]
+  sonra: Hucre[]
+  eklenen: number
+  duran: number
+  sigmayan: string[]
+  /** "YENİ" işareti konacak hücreler (hucreIzi) */
+  yeni: ReadonlySet<string>
+  cozum: boolean
+}
+export const hucreIzi = (h: Hucre) => `${h.ders}|${h.teacher_name}|${h.konu ?? ''}`
+
+const aralik = (l: YaziliCalisma[]) => {
+  const t = l.map((c) => c.tarih).sort()
+  const [a, z] = [t[0]!, t.at(-1)!]
+  if (a === z) return trD(a)
+  return a.slice(0, 7) === z.slice(0, 7) ? `${Number(a.slice(8))} – ${trD(z)}` : `${trD(a)} – ${trD(z)}`
+}
+
+/** Program ekranındaki kutu: gelecek haftanın yazılıları ders ders; tek dokunuşla boş saatlere yerleşir. */
+export function YaziliKutusu(p: {
+  baglam: YaziliBaglam
+  siniflar: YzSinif[]
+  gorunen: Hucre[]
+  taslak: Hucre[]
+  sonuc: YaziliSonuc | null
+  onChange: (hucreler: Hucre[], sonuc: YaziliSonuc | null) => void
+  onListe: () => void
+}) {
+  const [kapali, setKapali] = useState<ReadonlySet<string>>(new Set())
+  const b = p.baglam
+  const { sonuc } = p
+  const hepsi = b.calismalar.filter((c) => c.buHafta && !b.gruplu.has(c.sinif.grade))
+  const kalan = hepsi.filter((c) => calismaninDurumu(b, c, p.gorunen).durum !== 'ekli')
+  if (!hepsi.length || (!kalan.length && !sonuc)) return null
+  const dersler = [...new Set(hepsi.map((c) => c.ders))]
+  const denenen = new Set(sonuc?.sigmayan)
+  const secili = kalan.filter((c) => !kapali.has(c.ders) && !denenen.has(c.id))
+  const sigmayan = kalan.filter((c) => denenen.has(c.id))
+  const girdi = yerlesimGirdisi(b, p.gorunen)
+  const gruplu = [...new Set(b.calismalar.filter((c) => b.gruplu.has(c.sinif.grade)).map((c) => c.sinif.grade))].sort((x, y) => x - y)
+  const geriAlinir = !!sonuc && (p.taslak === sonuc.sonra || !sonuc.cozum)
+
+  function yerlestir() {
+    const r = hepsiniYerlestir({ ...girdi, calismalar: secili })
+    const sonra = [...p.taslak, ...r.eklenen]
+    p.onChange(r.eklenen.length ? sonra : p.taslak, {
+      once: sonuc?.once ?? p.taslak,
+      sonra: r.eklenen.length ? sonra : p.taslak,
+      eklenen: (sonuc?.eklenen ?? 0) + r.eklenen.length,
+      duran: sonuc?.duran ?? p.taslak.filter((h) => h.tur === 'etut').length,
+      sigmayan: [...sigmayan.map((c) => c.id), ...r.sigmayan.map((x) => x.calisma.id)],
+      yeni: new Set([...(sonuc?.yeni ?? []), ...r.eklenen.map(hucreIzi)]),
+      cozum: sonuc?.cozum ?? false,
+    })
+  }
+  function geriAl() {
+    if (!sonuc) return
+    p.onChange(p.taslak === sonuc.sonra ? sonuc.once : p.taslak.filter((h) => !sonuc.yeni.has(hucreIzi(h))), null)
+  }
+  return (
+    <section className="yz-kutu" data-testid="yazili-oneri" aria-label="Bu haftanın yazılıları">
+      <div className="yz-kbas">
+        <Icon name="book" size={22} />
+        <div>
+          <h2>Bu haftanın yazılıları</h2>
+          <span className="m">Takvimden geldi · {aralik(hepsi)}. İstemediğin dersin işaretini kaldır.</span>
+        </div>
+      </div>
+      <div className="yz-dersler" role="group" aria-label="Yerleştirilecek dersler">
+        {dersler.map((d) => {
+          const n = kalan.filter((c) => c.ders === d).length
+          const acik = !kapali.has(d)
+          const gunler = [...new Set(hepsi.filter((c) => c.ders === d).map((c) => trDM(c.tarih)))].join(', ')
+          return n ? (
+            <button key={d} className="yz-ders" aria-pressed={acik} onClick={() => setKapali((k) => new Set(acik ? [...k, d] : [...k].filter((x) => x !== d)))}>
+              <span className="yz-tik">{acik && <Icon name="check" size={14} />}</span>
+              <span>
+                <b>{d}</b>
+                <span className="m">
+                  {gunler} · {n} kaldı
+                </span>
+              </span>
+            </button>
+          ) : (
+            <span key={d} className="yz-ders tamam">
+              <span>
+                <b>{d}</b>
+                <span className="m">{gunler} · hepsi programda</span>
+              </span>
+            </span>
+          )
+        })}
+      </div>
+      <div className="yz-eylem">
+        {(secili.length > 0 || !sonuc) && (
+          <button className="btn pri" disabled={!secili.length} onClick={yerlestir}>
+            <Icon name="spark" size={18} /> Boş saatlere otomatik yerleştir ({secili.length})
+          </button>
+        )}
+        <button className="btn" onClick={p.onListe}>
+          Listeyi aç
+        </button>
+        <span className="m">
+          Dolu hücrelere dokunmaz.{gruplu.length ? ` ${gruplu.map((g) => `${g}.`).join(' ve ')} sınıfların kendi grupları olduğu için eklenmez.` : ''}
+        </span>
+      </div>
+      {sonuc && (
+        <div className="yz-sonuc" role="status">
+          <div className="yz-ozet">
+            <div>
+              <b>{sonuc.eklenen ? `✓ ${sonuc.eklenen} yazılı çalışması boş saatlere yerleşti` : 'Boş saatlere sığan çalışma bulunamadı'}</b>
+              <span className="m">
+                {sonuc.duran ? `Hazır olan ${sonuc.duran} etüde dokunulmadı. ` : ''}
+                {p.taslak !== sonuc.once ? "Kaydet'e basana kadar program değişmez." : ''}
+              </span>
+            </div>
+            {geriAlinir && p.taslak !== sonuc.once && (
+              <button className="btn" onClick={geriAl}>
+                Geri al
+              </button>
+            )}
+          </div>
+          {sigmayan.length > 0 && (
+            <ul className="yz-sigmaz" aria-label="Sığmayan çalışmalar">
+              {sigmayan.map((c) => {
+                const o = cozumOner(c, { ...girdi, siniflar: p.siniflar })
+                const ogr = girdi.kalan(c)
+                return (
+                  <li key={c.id}>
+                    <div>
+                      <b>
+                        {c.sinif.ad} · {c.ders}
+                      </b>
+                      <span className="m">{yerlesmemeNedeni(girdi.adaylar(c).map((t) => ({ ad: t.name, saatler: saatDurumlari(ogr, t.name, p.gorunen, b.mesgulOgr, b.ogretmenDolu) })), ogr.length)}</span>
+                      {o && <span>Öneri: {o.metin}</span>}
+                    </div>
+                    {o && (
+                      <button
+                        className="btn soft"
+                        aria-label={`${c.sinif.ad} ${c.ders}: ${o.dugme}`}
+                        onClick={() => {
+                          const yeni = o.uygula(p.taslak)
+                          if (yeni === p.taslak) return
+                          const eski = new Set(p.taslak.map(hucreIzi))
+                          p.onChange(yeni, { ...sonuc, sonra: yeni, cozum: true, yeni: new Set([...sonuc.yeni, ...yeni.map(hucreIzi).filter((x) => !eski.has(x))]) })
+                        }}
+                      >
+                        {o.dugme}
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
 
 export function YaziliCalismalariModal(p: {
   tarihTR: string
@@ -64,14 +239,7 @@ export function YaziliCalismalariModal(p: {
   const bekleyen = buHafta.filter((c) => calismaninDurumu(b, c, p.gorunen).durum !== 'ekli')
 
   function hepsi() {
-    const r = hepsiniYerlestir({
-      calismalar: bekleyen,
-      hucreler: p.gorunen,
-      kalan: (c) => calismaninDurumu(b, c, p.gorunen).kalan,
-      adaylar: (c) => calismaOnerileri(b, c).filter((o) => o.geliyor).map((o) => o.ogretmen),
-      mesgulOgr: b.mesgulOgr,
-      ogretmenDolu: b.ogretmenDolu,
-    })
+    const r = hepsiniYerlestir({ ...yerlesimGirdisi(b, p.gorunen), calismalar: bekleyen })
     setSigmayan(r.sigmayan)
     if (r.eklenen.length) yaz([...p.taslak, ...r.eklenen])
     toast(

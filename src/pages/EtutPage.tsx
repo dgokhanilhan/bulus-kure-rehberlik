@@ -78,7 +78,7 @@ import { EtutRaporu } from './EtutRaporu'
 import { EsAyarModal, EsSaatModal } from './EtutSinifi'
 import { esAcik, esMi, esOgretmenSec, etutSinifiPlani, type DigerHucre } from '@/lib/etutSinifi'
 import { BosSaatOnerileri } from './EtutOneri'
-import { YaziliCalismalariModal, calismaninDurumu, type YaziliBaglam } from './YaziliCalismalari'
+import { YaziliCalismalariModal, YaziliKutusu, calismaninDurumu, hucreIzi, type YaziliBaglam, type YaziliSonuc } from './YaziliCalismalari'
 import { calismaKonusu, calismaNotu, yaziliCalismalari } from '@/lib/yaziliCalisma'
 import { useProgramHucreleri, useSabitDersler } from '@/lib/akilliEtutData'
 import { DenemeModal } from './EtutDeneme'
@@ -203,6 +203,11 @@ function PlanView() {
   const takvimQ = useCalendar(addDays(tarih, -180), addDays(tarih, 180))
   // Yazılı çalışmaları: takvimdeki yaklaşan yazılılardan hazır etütler; kimin Cumartesi geldiği son dört programdan anlaşılır
   const [yzAc, setYzAc] = useState(false)
+  const [yzSonuc, setYzSonuc] = useState<YaziliSonuc | null>(null)
+  // Kaydedilince ya da başka programa geçince yerleştirme sonucu ve "YENİ" işaretleri kalkar
+  useEffect(() => {
+    if (!dirty) setYzSonuc(null)
+  }, [dirty])
   const coursesQ = useCourses()
   const atamaQ = useAssignments()
   const sabitQ = useSabitDersler()
@@ -344,12 +349,13 @@ function PlanView() {
   // Yazılı çalışmaları: hazır olmadan (yarım veriyle yanlış öğretmen önerilmesin) gösterilmez
   const dersAdi = new Map((coursesQ.data ?? []).map((c) => [c.id, c.name]))
   const yzHazir = tarih >= today && dnHazir && esHazir && takvimQ.isSuccess && coursesQ.isSuccess && atamaQ.isSuccess && !sabitQ.isPending && !sonHaftalarQ.isPending && !kademeOgr.isPending
+  const yzSiniflar = (classesQ.data ?? []).map((c) => ({ id: c.id, ad: c.name, grade: c.grade ?? 0, ogrenciler: sinifOgr.get(c.id) ?? [] }))
   const yzCalismalar = yzHazir
     ? yaziliCalismalari(
         takvim
           .filter((e) => e.type === 'yazili' && !e.taslak)
           .map((e) => ({ title: e.title, starts_on: e.starts_on, ders: e.course_id ? dersAdi.get(e.course_id) : null, class_ids: evSiniflar(e) })),
-        (classesQ.data ?? []).map((c) => ({ id: c.id, ad: c.name, grade: c.grade ?? 0, ogrenciler: sinifOgr.get(c.id) ?? [] })),
+        yzSiniflar,
         tarih,
       )
     : []
@@ -369,7 +375,7 @@ function PlanView() {
     },
     gruplu: new Set((sabitQ.data ?? []).filter((s) => s.aktif && s.kademe === kademe).map((s) => s.grade)),
   }
-  const yzBekleyen = yzCalismalar.filter((c) => c.buHafta && !yzBaglam.gruplu.has(c.sinif.grade) && calismaninDurumu(yzBaglam, c, yzGorunen).durum !== 'ekli')
+  const yzYaz = (hucreler: Hucre[]) => change((x) => ({ ...x, rows: [...new Set([...x.rows, ...hucreler.map((h) => h.teacher_name)])], hucreler }))
   // Varsayılan oturumlar: Gözetmen Bul'da o gün sınav varsa onun saatleri, yoksa okulun düzeni (LGS / TYT)
   const sablon = () => (gozetmenBulQ.data?.oturumlar ?? dnSablon(kademe === 'ortaokul' ? 'lgs' : 'tyt')).map((o) => ({ ...o, gozetmen: {} }))
   const dnSinifAd = (d: { class_ids: string[] }) => d.class_ids.map((id) => sinifAdi.get(id) ?? '?').join(', ')
@@ -762,19 +768,19 @@ function PlanView() {
             </button>
           </div>
         ))}
-        {yzBekleyen.length > 0 && (
-          <div className="dn-takvim yz" data-testid="yazili-oneri">
-            <Icon name="book" size={20} />
-            <div>
-              <b>
-                Yazılılar yaklaşıyor: {yzBekleyen.length} hazır yazılı çalışması ({[...new Set(yzBekleyen.map((c) => c.sinif.ad))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true })).join(', ')})
-              </b>
-              <span className="m">İlk yazılı {trDW(yzBekleyen[0]!.tarih)}. Sınıfı, dersi ve öğretmeni hazır gelir; saatini sen seçersin.</span>
-            </div>
-            <button className="btn sm pri" onClick={() => setYzAc(true)}>
-              Listeyi aç
-            </button>
-          </div>
+        {yzCalismalar.length > 0 && (
+          <YaziliKutusu
+            baglam={yzBaglam}
+            siniflar={yzSiniflar}
+            gorunen={yzGorunen}
+            taslak={draft.hucreler}
+            sonuc={yzSonuc}
+            onChange={(hucreler, sonuc) => {
+              if (hucreler !== draft.hucreler) yzYaz(hucreler)
+              setYzSonuc(sonuc)
+            }}
+            onListe={() => setYzAc(true)}
+          />
         )}
         <div className="tbl et-tbl">
           <table>
@@ -884,6 +890,7 @@ function PlanView() {
                             <span>{mesgulMetni(h)}</span>
                           ) : (
                             <>
+                              {!es && yzSonuc?.yeni.has(hucreIzi(h)) && <span className="yz-yeni">YENİ</span>}
                               <b>{es ? `Etüt sınıfı${h.salon ? ` · ${h.salon}` : ''}` : h.konu}</b>
                               <span className="m">
                                 {[h.salon, `${h.ogrenciler.length} öğrenci`].filter(Boolean).join(' · ')}
@@ -1101,7 +1108,7 @@ function PlanView() {
           baglam={yzBaglam}
           gorunen={yzGorunen}
           taslak={draft.hucreler}
-          onChange={(hucreler) => change((x) => ({ ...x, rows: [...new Set([...x.rows, ...hucreler.map((h) => h.teacher_name)])], hucreler }))}
+          onChange={yzYaz}
           onClose={() => setYzAc(false)}
         />
       )}

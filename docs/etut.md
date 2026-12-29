@@ -49,3 +49,11 @@ Program ekranı, takvimdeki `yazili` etkinliklerinden sınıf sınıf hazır et�
 - **Ekleme taslağadır:** "Kaydet"e kadar yazılmaz, yayın ve bildirim ayrıdır. "Kalan N çalışmayı yerleştir" yazılısı yakın olandan başlar, çakışma üretmez, sığmayanı nedeniyle listeler.
 - **Haftalık kendi grubu olan düzeyler** (sabit dersler, ör. 8. sınıf) ayrı bölümde durur, topluca yerleştirilmez.
 - **Akıllı Etüt'ten bağımsız:** yazılı çalışması öğrencinin deneme eksiğini kapatmaz.
+
+### Bu haftanın yazılıları (tek dokunuşla yerleştirme)
+
+Program ekranındaki kutu, Cumartesiden sonraki 7 günün yazılılarını ders ders gösterir. "Boş saatlere otomatik yerleştir" işaretli derslerin çalışmalarını taslağa yazar:
+
+- Dolu hücrelere dokunmaz; sınıfın tamamı ve öğretmeni boş olan saati seçer. Çok sayıda sıra dener, en çok çalışmayı sığdırır; yazılısı yakın olan ve sınıfın kendi öğretmeni önceliklidir (`hepsiniYerlestir`).
+- Eklenen hücrelerde "YENİ" yazar. "Geri al" ile silinir; "Kaydet"e basılmadan program değişmez, bildirim gitmez.
+- Sığmayanlar nedeniyle listelenir. Mümkünse aynı düzeyden sınıfla birleştirme ya da sınıfın başka yazılı çalışmasını taşıma önerilir; yalnız düğmesine basılınca uygulanır (`cozumOner`).

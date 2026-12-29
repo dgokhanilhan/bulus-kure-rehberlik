@@ -26,7 +26,7 @@ for (const [rol, hesap] of [
       await expect(nav).toBeVisible()
       await page.waitForLoadState('networkidle')
     }
-    const izinli = new Set([...menu, 'bildirimler', 'hesap-ayarlari', 'iletisim', 'ogrenciler'])
+    const izinli = new Set([...menu, 'bildirimler', 'hesap-ayarlari', 'iletisim', 'ogrenciler', 'brans-takip'])
     const linkler = await page.locator('main a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))
     expect(linkler.filter((h) => !izinli.has(h.split(/[/?#]/)[1]!))).toEqual([])
     if (rol === 'branş öğretmeni') {

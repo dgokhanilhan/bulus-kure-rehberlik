@@ -143,37 +143,126 @@ export function yerlesmemeNedeni(adaylar: { ad: string; saatler: SaatDurumu[] }[
   return `Sınıfın boş olduğu saatlerde ${adaylar.map((a) => a.ad).join(', ')} dolu.`
 }
 
-/**
- * Hepsini yerleştir: yazılısı yakın olan önce; aynı gün içinde yerleşebileceği seçeneği az olan önce. Yalnız sınıfın
- * tamamı ve öğretmeni boşsa yazar. Var olan hücrelere dokunmaz.
- */
-export function hepsiniYerlestir(p: {
+interface YerlestirGirdi {
   calismalar: YaziliCalisma[]
   hucreler: Hucre[]
   kalan: (c: YaziliCalisma) => string[]
   adaylar: (c: YaziliCalisma) => YzOgretmen[]
   mesgulOgr?: ReadonlySet<string>
   ogretmenDolu?: (ad: string, ders: number) => boolean
-}): { eklenen: Hucre[]; sigmayan: { calisma: YaziliCalisma; neden: string }[] } {
-  const eklenen: Hucre[] = []
-  const sigmayan: { calisma: YaziliCalisma; neden: string }[] = []
-  const bekleyen = [...p.calismalar]
-  const secenekler = (c: YaziliCalisma) => {
-    const ogr = p.kalan(c)
-    const durum = p.adaylar(c).map((t) => ({ t, ad: t.name, saatler: saatDurumlari(ogr, t.name, [...p.hucreler, ...eklenen], p.mesgulOgr, p.ogretmenDolu) }))
-    return { ogr, durum, uygun: durum.flatMap((a) => a.saatler.filter((s) => s.ogretmenBos && s.bos.length === ogr.length).map((s) => ({ t: a.t, ders: s.ders }))) }
+}
+/**
+ * Akıllı yerleştirme: boş saatlere en çok çalışmayı sığdırır. Yalnız sınıfın (kalanların) tamamı ve öğretmeni boşsa yazar,
+ * var olan hücrelere dokunmaz. Çok sayıda sıra denenir; eşitlikte yazılısı yakın olanlar ve sınıfın kendi öğretmeni öne geçer.
+ * Aynı girdi hep aynı sonucu verir (tohumu sabit sayı üreteci).
+ */
+export function hepsiniYerlestir(p: YerlestirGirdi): { eklenen: Hucre[]; sigmayan: { calisma: YaziliCalisma; neden: string }[] } {
+  const isler = p.calismalar
+    .map((c, sira) => {
+      const ogr = p.kalan(c)
+      const adaylar = p.adaylar(c)
+      const secenek = adaylar.flatMap((t, oncelik) =>
+        saatDurumlari(ogr, t.name, p.hucreler, p.mesgulOgr, p.ogretmenDolu)
+          .filter((s) => s.ogretmenBos && s.bos.length === ogr.length)
+          .map((s) => ({ t, oncelik, ders: s.ders, ogretmenYeri: `${t.id}|${s.ders}`, sinifYeri: `${c.sinif.id}|${s.ders}` })),
+      )
+      return { c, sira, ogr, secenek }
+    })
+    .filter((x) => x.ogr.length)
+  type Secim = { is: (typeof isler)[number]; o: (typeof isler)[number]['secenek'][number] }
+  let tohum = 7
+  const rasgele = () => (tohum = (tohum * 16807) % 2147483647) / 2147483647
+  const dene = (ilk: boolean): Secim[] => {
+    const dolu = new Set<string>()
+    const bekleyen = [...isler]
+    const out: Secim[] = []
+    while (bekleyen.length) {
+      // Seçeneği az olan önce; ilk denemede eşitlik yazılı tarihine göre, sonrakilerde rasgele bozulur
+      let en = 0
+      let enPuan = Infinity
+      const acik = bekleyen.map((x) => x.secenek.filter((o) => !dolu.has(o.ogretmenYeri) && !dolu.has(o.sinifYeri)))
+      acik.forEach((o, i) => {
+        const puan = o.length * 10 + (ilk ? 0 : rasgele() * 25)
+        if (puan < enPuan) [en, enPuan] = [i, puan]
+      })
+      const [x] = bekleyen.splice(en, 1)
+      const o = acik[en]!
+      if (!o.length) continue
+      const sec = ilk || rasgele() < 0.3 ? o[0]! : o[Math.floor(rasgele() * o.length)]!
+      dolu.add(sec.ogretmenYeri).add(sec.sinifYeri)
+      out.push({ is: x!, o: sec })
+    }
+    return out
   }
-  while (bekleyen.length) {
-    const gun = bekleyen[0]!.tarih
-    const [sec] = bekleyen
-      .filter((c) => c.tarih === gun)
-      .map((c) => ({ c, s: secenekler(c) }))
-      .sort((a, b) => a.s.uygun.length - b.s.uygun.length)
-    const { c, s } = sec!
-    bekleyen.splice(bekleyen.indexOf(c), 1)
-    const ilk = s.uygun[0]
-    if (ilk && s.ogr.length) eklenen.push(calismaHucresi(c, ilk.t, ilk.ders, s.ogr))
-    else if (s.ogr.length) sigmayan.push({ calisma: c, neden: yerlesmemeNedeni(s.durum, s.ogr.length) })
+  const puan = (l: Secim[]) => l.reduce((a, x) => a + 1_000_000 + (isler.length - x.is.sira) * 100 - x.o.oncelik * 10, 0)
+  let en: Secim[] = []
+  let enPuan = -1
+  for (let i = 0; i < 1500; i++) {
+    const l = dene(i === 0)
+    const n = puan(l)
+    if (n > enPuan) [en, enPuan] = [l, n]
   }
+  const yeri = new Map(en.map((x) => [x.is.c.id, x.o]))
+  const eklenen = isler.flatMap((x) => {
+    const o = yeri.get(x.c.id)
+    return o ? [calismaHucresi(x.c, o.t, o.ders, x.ogr)] : []
+  })
+  const son = [...p.hucreler, ...eklenen]
+  const sigmayan = isler
+    .filter((x) => !yeri.has(x.c.id))
+    .map((x) => ({ calisma: x.c, neden: yerlesmemeNedeni(p.adaylar(x.c).map((t) => ({ ad: t.name, saatler: saatDurumlari(x.ogr, t.name, son, p.mesgulOgr, p.ogretmenDolu) })), x.ogr.length) }))
   return { eklenen, sigmayan }
+}
+
+export interface CozumOnerisi {
+  tur: 'birlestir' | 'tasi'
+  metin: string
+  dugme: string
+  /** Taslağa uygular; dayandığı hücre bulunamazsa taslak değişmeden döner */
+  uygula: (taslak: Hucre[]) => Hucre[]
+}
+const hucreAnahtari = (h: Hucre) => `${h.ders}|${kucuk(h.teacher_name)}`
+/**
+ * Sığmayan çalışma için çözüm: (1) aynı düzeyden başka sınıfın aynı dersteki çalışmasıyla birleştir, (2) sınıfın başka bir yazılı
+ * çalışmasını boş saate taşıyıp yer aç (gerekirse sonra birleştir). Kendiliğinden uygulanmaz; yalnız yazılı çalışmaları yer değiştirir.
+ */
+export function cozumOner(c: YaziliCalisma, p: Omit<YerlestirGirdi, 'calismalar'> & { siniflar: YzSinif[] }): CozumOnerisi | null {
+  const ogr = p.kalan(c)
+  if (!ogr.length) return null
+  const adaylar = p.adaylar(c)
+  const sinifi = new Map(p.siniflar.flatMap((s) => s.ogrenciler.map((o) => [o, s] as const)))
+  const siniflari = (h: Hucre) => [...new Set(h.ogrenciler.map((o) => sinifi.get(o)))]
+  const ortaklar = p.hucreler.filter((h) => {
+    if (h.tur !== 'etut' || !yaziliCalismasiMi(h.konu) || !h.ogrenciler.length || !adaylar.some((t) => ayniAd(t.name, h.teacher_name))) return false
+    if (!dersiYazilmamis(h.konu) && !kucuk(h.konu).split('·').some((x) => x.trim().startsWith(`${kucuk(c.ders)} yazılı`))) return false
+    return siniflari(h).every((s) => s && s.grade === c.sinif.grade && s.id !== c.sinif.id)
+  })
+  const bosMu = (d: number, hucreler: Hucre[]) => saatDurumlari(ogr, '', hucreler, p.mesgulOgr).find((s) => s.ders === d)!.bos.length === ogr.length
+  const birlestir = (taslak: Hucre[], hedef: Hucre) => {
+    const adlar = [...siniflari(hedef).map((s) => s!.ad), c.sinif.ad].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true })).map((a) => a.replace(/\s*·\s*/g, ' '))
+    return taslak.map((h) => (hucreAnahtari(h) === hucreAnahtari(hedef) ? { ...h, konu: `${adlar.join(', ')} · ${c.ders} yazılı çalışması`.slice(0, 120), ogrenciler: [...new Set([...h.ogrenciler, ...ogr])] } : h))
+  }
+  const ile = (h: Hucre) => siniflari(h).map((s) => s!.ad).join(', ')
+  const toplam = (h: Hucre) => h.ogrenciler.length + ogr.length
+  const varMi = (taslak: Hucre[], h: Hucre) => taslak.some((x) => hucreAnahtari(x) === hucreAnahtari(h) && x.konu === h.konu)
+  for (const h of ortaklar)
+    if (bosMu(h.ders, p.hucreler))
+      return { tur: 'birlestir', metin: `${h.ders}. derste ${ile(h)} ile birlikte yapılsın (${toplam(h)} öğrenci).`, dugme: `${ile(h)} ile birleştir`, uygula: (t) => (varMi(t, h) ? birlestir(t, h) : t) }
+  // Sınıfın başka bir yazılı çalışmasını taşı
+  const benim = p.hucreler.filter((h) => h.tur === 'etut' && yaziliCalismasiMi(h.konu) && h.ogrenciler.length > 0 && h.ogrenciler.every((o) => c.sinif.ogrenciler.includes(o)))
+  for (const k of benim) {
+    const kalan = p.hucreler.filter((h) => h !== k)
+    if (!bosMu(k.ders, kalan)) continue
+    const ogretmen = adaylar.find((t) => saatDurumlari(ogr, t.name, kalan, p.mesgulOgr, p.ogretmenDolu).find((s) => s.ders === k.ders)!.ogretmenBos)
+    const ortak = ortaklar.find((h) => h.ders === k.ders)
+    if (!ogretmen && !ortak) continue
+    const yeni = saatDurumlari(k.ogrenciler, k.teacher_name, kalan, p.mesgulOgr, p.ogretmenDolu).find((s) => s.ders !== k.ders && s.ogretmenBos && s.bos.length === k.ogrenciler.length)
+    if (!yeni) continue
+    const tasi = (t: Hucre[]) => t.map((h) => (hucreAnahtari(h) === hucreAnahtari(k) ? { ...h, ders: yeni.ders } : h))
+    const ne = `${c.sinif.ad} sınıfının ${k.teacher_name} ile ${k.ders}. dersteki çalışması ${yeni.ders}. derse alınsın`
+    if (ogretmen)
+      return { tur: 'tasi', metin: `${ne}; ${c.ders} ${k.ders}. derste ${ogretmen.name} ile yapılsın.`, dugme: 'Taşı ve ekle', uygula: (t) => (varMi(t, k) ? [...tasi(t), calismaHucresi(c, ogretmen, k.ders, ogr)] : t) }
+    return { tur: 'tasi', metin: `${ne}; ${c.ders} ${k.ders}. derste ${ile(ortak!)} ile birlikte yapılsın (${toplam(ortak!)} öğrenci).`, dugme: 'Taşı ve birleştir', uygula: (t) => (varMi(t, k) && varMi(t, ortak!) ? birlestir(tasi(t), ortak!) : t) }
+  }
+  return null
 }

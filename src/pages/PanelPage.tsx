@@ -33,6 +33,7 @@ import type { Student } from '@/lib/types'
 import { LimitBars, useAttendanceLimits, useAttendanceWatchlist, LEVEL_INK, gun } from '@/components/Devamsizlik'
 import { Seg } from '@/components/Indicator'
 import { Icon } from '@/components/Icon'
+import { BransTakipKart } from '@/components/BransTakipKart'
 import { examTrack } from '@/lib/roles'
 import { ProgramimIndir } from '@/components/ProgramimIndir'
 import { GunAkisi, cogunDuzey, sinifDuzeyi, type AkisOgesi } from '@/components/GunAkisi'
@@ -190,6 +191,7 @@ export default function PanelPage() {
               <BugununKonulari s={s} />
             </div>
           )}
+          {role !== 'ogretmen' && s && <BransTakipKart s={s} />}
           {ustDers && (
             <GrupCtx.Provider value="calisma">
               <WideCtx.Provider value>

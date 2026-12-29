@@ -907,7 +907,8 @@ main.view{padding-left:max(36px,calc((100% - 1400px)/2));padding-right:max(36px,
   .ogr-eylem>.btn:nth-child(1){grid-column:1/4}
   .ogr-eylem>.btn:nth-child(2){grid-column:4/7}
   .ogr-eylem>.btn:nth-child(3){grid-column:1/6}
-  .ogr-eylem>.btn:nth-child(4){grid-column:6/7;padding:0;justify-content:center}
+  .ogr-eylem>.btn:last-child{grid-column:6/7;grid-row:2;padding:0;justify-content:center}
+  .ogr-eylem>.btn.takip{grid-column:1/-1;grid-row:3;justify-content:center}
   /* Öğrenciler tablosu: sınıf, okul no ve baş harf gizlenir; durum adın altına iner, yatay kaydırma olmaz */
   .ogr-tbl .ogr-sinif,.ogr-tbl .ogr-no,.ogr-tbl .ogr-av,.ogr-tbl th.ogr-durum{display:none}
   .ogr-tbl :is(th,td){padding:10px 8px}
@@ -2102,3 +2103,7 @@ p a[href^="mailto:"]{display:inline-block;padding-block:12px;margin-block:-12px}
 .oz-sol{display:grid;gap:10px;align-content:start}
 @media (min-width:641px){.oz-ust.yuzdelikli{grid-template-columns:minmax(0,330px) minmax(0,1fr)}}
 .oz-sol .oz-net b{text-align:left}
+/* Branş Bazlı Takip düğmesi ve veli/öğrenci kartı */
+.btn.takip{border-color:#3158b5;background:color-mix(in srgb,#3158b5 12%,var(--surface));font-weight:600}
+.takip-kart{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;border:1px solid color-mix(in srgb,#3158b5 35%,var(--surface));color:var(--ink);text-decoration:none;background:linear-gradient(120deg,color-mix(in srgb,#3158b5 15%,var(--surface)),color-mix(in srgb,#7a42ad 13%,var(--surface)) 55%,color-mix(in srgb,#b83a6d 12%,var(--surface)))}
+.takip-kart>span{flex:1;min-width:0}.takip-kart b{display:block;font-size:17px}.takip-kart .m{font-size:13.5px}

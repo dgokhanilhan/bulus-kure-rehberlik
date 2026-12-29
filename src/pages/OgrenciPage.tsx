@@ -58,6 +58,7 @@ import HedefTab from '@/components/HedefTab'
 import { EtutTab } from '@/components/EtutTab'
 import { GunlukKontrolSekme } from '@/components/GunlukKontrolKart'
 import { useExamContext } from '@/lib/sinavBaglami'
+import { denemeBransiMi } from '@/lib/bransTakip'
 
 const TABS = [
   ['gelisim', 'Gelişim'],
@@ -104,7 +105,7 @@ export default function OgrenciPage() {
   // Görev takip tablosu (0094): ?takip=tablo, karekoddan gelen telefon görünümü ?takip=hizli
   const takip = tab === 'gorevler' && !!sp.get('takip')
   const setTab = (t: Tab) => setSp(t === 'gelisim' ? {} : { sekme: t }, { replace: true })
-  const { role } = useAuth()
+  const { role, profile } = useAuth()
   const F = isFullAccess(role!)
 
   const students = useStudents()
@@ -155,6 +156,13 @@ export default function OgrenciPage() {
     )
 
   const { ex, rep, weaknesses, used, denemeler } = calc
+  // Yönetici / rehber bütün dersleri, branş öğretmeni kendi branşını görür; dersi denemede olmayan öğretmende düğme çıkmaz
+  const takipLink = mods.lgs && (s.grade ?? 0) >= 5 && (F || denemeBransiMi(profile?.branch)) && (
+    <Link className="btn takip" to={`/ogrenciler/${s.id}/brans`}>
+      <Icon name="spark" size={18} />
+      Branş Bazlı Takip
+    </Link>
+  )
   const L = ex.at(-1)
   const P = ex.at(-2)
   const nets = ex.map((x) => totalNet(x.result))
@@ -203,9 +211,11 @@ export default function OgrenciPage() {
               <Icon name="task" size={18} />
               <span data-kisa="Görev">Görev ata</span>
             </button>
+            {takipLink}
             <EylemMenusu etiket="Öğrenci işlemleri" ogeler={[{ etiket: 'Öğrenciyi sil', ikon: 'trash', tehlikeli: true, onClick: () => setDelOpen(true) }]} />
           </div>
         )}
+        {!F && takipLink && <div className="btns">{takipLink}</div>}
       </div>
       {delOpen && (
         <ConfirmDelete
