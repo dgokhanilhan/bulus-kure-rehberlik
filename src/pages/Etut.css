@@ -210,8 +210,22 @@
 .es-chip:disabled{opacity:.5;cursor:not-allowed}
 .dn-ad{margin-top:12px}
 /* Yazılı çalışmaları: takvimdeki yazılıdan hazır etüt */
-.dn-takvim.yz{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 9%,var(--surface))}
-.dn-takvim.yz .btn{min-height:44px}
+.yz-kutu{border:1px solid var(--primary);background:color-mix(in srgb,var(--primary) 7%,var(--surface));border-radius:18px;padding:16px 18px;margin:12px 0;display:grid;gap:14px}
+.yz-kutu .btn{min-height:44px}.yz-kutu .m{display:block;font-size:13px}
+.yz-kbas{display:flex;gap:12px;align-items:flex-start;color:var(--primary)}.yz-kbas>div{color:var(--ink)}.yz-kbas h2{font:600 19px/1.3 var(--font-display);margin:0}
+.yz-dersler{display:flex;gap:8px;flex-wrap:wrap}
+.yz-ders{display:flex;gap:10px;align-items:center;text-align:left;font:inherit;color:var(--ink);min-height:52px;padding:7px 14px 7px 10px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface);cursor:pointer}
+.yz-ders b{display:block;font-size:14.5px}.yz-ders[aria-pressed=true]{border-color:var(--primary);background:var(--primary-soft)}
+.yz-tik{width:22px;height:22px;flex:none;border-radius:6px;border:1.5px solid var(--line-strong);display:grid;place-items:center}
+.yz-ders[aria-pressed=true] .yz-tik{background:var(--primary);border-color:var(--primary);color:var(--on-primary,#fff)}
+.yz-ders.tamam{cursor:default;padding-left:14px;border-style:dashed;background:transparent}
+.yz-eylem{display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap}.yz-eylem>.m{flex:1 1 240px}
+.yz-sonuc{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px}
+.yz-ozet,.yz-sigmaz li{display:flex;gap:10px 14px;align-items:center;justify-content:space-between}
+.yz-sigmaz{list-style:none;margin:0;padding:0;display:grid;gap:8px}.yz-sigmaz li{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--signal);border-radius:12px;padding:10px 12px;font-size:14px}
+.yz-sigmaz .btn{flex:none;white-space:normal}
+.yz-yeni{font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:6px;padding:1px 6px;background:var(--primary);color:var(--on-primary,#fff)}
+@media (max-width:640px){.yz-kutu{padding:14px}.yz-dersler{display:grid;grid-template-columns:1fr 1fr}.yz-eylem .btn{width:100%;justify-content:center}.yz-ozet,.yz-sigmaz li{flex-direction:column;align-items:stretch}.yz-sigmaz .btn,.yz-ozet .btn{width:100%;justify-content:center}}
 .yz-sinif{margin-top:14px}.yz-sinif h3{font-size:16px;margin:0 0 6px}.yz-sinif h3 .m{font-size:13px;font-weight:400}
 .yz-satir{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;gap:8px}
 .yz-satir.ekli{background:var(--surface-sunken)}

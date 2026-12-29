@@ -1,7 +1,7 @@
 // Rapor PDF'i (istemci tarafı, @react-pdf/renderer): metin seçilebilir, Türkçe karakterler gömülü IBM Plex ile.
 // Yapı: docs/veli-raporu-kurallari.md §18. Bu modül yalnız "PDF indir"e basılınca yüklenir.
 import { createContext, useContext, type ComponentProps, type ReactElement } from 'react'
-import { Document, Font, Image, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer'
+import { Circle, Document, Font, Image, Page, Path, Rect, StyleSheet, Svg, Text, View, pdf } from '@react-pdf/renderer'
 import logo from '@/assets/okul-logo.jpg?url'
 import sansRegular from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-Regular.woff?url'
 import sansSemi from '@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-SemiBold.woff?url'
@@ -9,6 +9,7 @@ import monoMedium from '@ibm/plex-mono/fonts/complete/woff/IBMPlexMono-Medium.wo
 import type { RaporOzet, RaporYuzdelik, YolHaritasi } from './rapor'
 import { ilkYuzde, siraMetni, yuzdeYaz, type Derece, type Dilim } from './yuzdelik'
 import type { GelisimDosyasi } from './gelisimDosyasi'
+import { durumMetni, eksen, netYaz, parcalar, takipRengi, type TakipDersi } from './bransTakip'
 import type { DersSatiri, OgretmenDegerlendirme } from './ogretmenDegerlendirme'
 import { yaziTipiAilesi } from './pdfFont'
 import { KURUM } from './kurum'
@@ -1026,6 +1027,205 @@ function GelisimDoc(d: PdfGelisim) {
 }
 export async function gelisimPdfBlob(d: PdfGelisim): Promise<Blob> {
   return uret(<GelisimDoc {...d} />)
+}
+
+// ---------- Branş Bazlı Takip: seçili ders ayrıntılı, öteki dersler özet; tek A4 ----------
+export interface PdfBransTakip {
+  logo?: boolean
+  student: string
+  className: string
+  reportDate: string
+  altBilgi?: string
+  oturum?: string
+  ders: TakipDersi
+  diger: TakipDersi[]
+}
+/** Gömülü yazı tipinde ✓ ✕ yok; kutularda harf kullanılır */
+const KONU_HARF = { d: 'D', y: 'Y', b: 'B', o: '?', n: '', x: '' } as const
+function BransTakipDoc(d: PdfBransTakip) {
+  const num = useNum()
+  const x = d.ders
+  const renk = takipRengi(x.code)
+  // Tek sayfaya sığsın diye tablo son denemeleri yazar (grafik hepsini gösterir); ders çoksa (TYT) daha sıkı dizilir
+  const sikisik = d.diger.length > 6
+  const enCok = sikisik ? 9 : 12
+  const enCokKonu = sikisik ? 4 : 5
+  const satirlar = x.satirlar.slice(-enCok)
+  const [W, YK, sol] = [523, sikisik ? 108 : 132, 20]
+  const e = eksen(x)
+  const adim = (W - sol) / x.satirlar.length
+  const X = (i: number) => sol + adim * (i + 0.5)
+  const Y = (v: number) => YK - 6 - ((v - e.alt) / (e.ust - e.alt)) * (YK - 28)
+  const nets = x.satirlar.map((r) => r.sonuc?.net ?? null)
+  const dolu = nets.flatMap((v, i) => (v == null ? [] : [i]))
+  const bant = x.ilk != null && dolu.length >= 6 ? ([[dolu.slice(0, 3), x.ilk, 'İlk 3', 0.07], [dolu.slice(-3), x.sonOrt!, 'Son 3', 0.15]] as const) : []
+  const etiketAdim = Math.ceil(x.satirlar.length / 14)
+  const td = { ...num, fontSize: 9, lineHeight: 1.3 }
+  const satir = [s.tr, { paddingVertical: sikisik ? 1.2 : 2 }]
+  const yonRenk = (t: string) => (t === 'up' ? C.primary : t === 'down' ? C.signal : C.ink)
+  return (
+    <Document title={`Branş Bazlı Takip · ${d.student}`} author={KURUM.ad} language="tr">
+      <Sayfa size="A4" style={s.page}>
+        <View style={s.head}>
+          <View style={s.brandRow}>
+            {d.logo !== false && <Image src={logo} style={s.logo} />}
+            <View>
+              <Text style={s.brand}>{KURUM.ad}</Text>
+              <Text style={s.sub}>{`Branş Bazlı Takip${d.oturum ? ` · ${d.oturum}` : ''}`}</Text>
+            </View>
+          </View>
+          <View>
+            <Text style={[s.sub, { textAlign: 'right' }]}>Hazırlanma</Text>
+            <Text style={{ fontSize: 10, fontWeight: 600, textAlign: 'right' }}>{d.reportDate}</Text>
+          </View>
+        </View>
+        <Serit />
+        <Text style={{ fontSize: 14, fontWeight: 600, marginBottom: 7 }}>{`${d.student} · ${d.className}`}</Text>
+        <View style={{ backgroundColor: renk, borderRadius: 9, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 7 }}>
+          <Text style={{ color: '#fff', fontSize: 14, fontWeight: 600, lineHeight: 1.3 }}>{x.ad}</Text>
+          <Text style={{ color: '#fff', fontSize: 10, lineHeight: 1.4 }}>{x.cumle}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+          {(
+            [
+              ['SON DENEME', `${netYaz(x.son)} net / ${x.q} soru`],
+              ['EN YÜKSEK', `${netYaz(x.enYuksek)} net`],
+              ['KENDİ ORTALAMASI', `${netYaz(x.ortalama, 1)} net`],
+              ['GİRİLEN DENEME', String(x.giren)],
+            ] as const
+          ).map(([k, v]) => (
+            <View key={k} style={[s.infoBox, { width: '24%', paddingVertical: 4 }]}>
+              <Text style={s.infoK}>{k}</Text>
+              <Text style={[s.infoV, { fontSize: 10.5 }]}>{v}</Text>
+            </View>
+          ))}
+        </View>
+        <H>Deneme deneme net</H>
+        <View style={{ width: W, height: YK + 14 }}>
+          <Svg width={W} height={YK} viewBox={`0 0 ${W} ${YK}`}>
+            {bant.map(([k, , ad, o]) => (
+              <Rect key={ad} x={X(k[0]!) - adim * 0.42} y={0} width={X(k[2]!) - X(k[0]!) + adim * 0.84} height={YK - 6} rx={6} fill={renk} fillOpacity={o} />
+            ))}
+            {e.cizgiler.map((g) => (
+              <Path key={g} d={`M${sol} ${Y(g)}H${W}`} stroke={C.line} strokeWidth={0.6} />
+            ))}
+            {bant.map(([k, o, ad]) => (
+              <Path key={ad} d={`M${X(k[0]!) - adim * 0.42} ${Y(o)}H${X(k[2]!) + adim * 0.42}`} stroke={renk} strokeWidth={1} strokeDasharray="3 3" />
+            ))}
+            <Path d={parcalar(nets, X, Y)} stroke={renk} strokeWidth={2} fill="none" />
+            {nets.map((v, i) => (v == null ? null : <Circle key={i} cx={X(i)} cy={Y(v)} r={3} fill="#ffffff" stroke={renk} strokeWidth={1.8} />))}
+          </Svg>
+          {e.cizgiler.map((g) => (
+            <Text key={g} style={{ position: 'absolute', left: 0, top: Y(g) - 5, width: sol - 5, textAlign: 'right', fontSize: 7, lineHeight: 1.3, color: C.muted }}>
+              {g}
+            </Text>
+          ))}
+          {bant.map(([k, o, ad]) => (
+            <Text key={ad} style={{ position: 'absolute', left: X(k[0]!) - adim * 0.42, top: 2, width: X(k[2]!) - X(k[0]!) + adim * 0.84, textAlign: 'center', fontSize: 7.5, lineHeight: 1.3, fontWeight: 600, color: C.muted }}>
+              {`${ad}: ort. ${netYaz(o, 1)}`}
+            </Text>
+          ))}
+          {x.satirlar.map((r, i) =>
+            (x.satirlar.length - 1 - i) % etiketAdim ? null : (
+              <Text key={r.id} style={{ position: 'absolute', left: X(i) - 20, top: YK, width: 40, textAlign: 'center', fontSize: 7, lineHeight: 1.3, color: C.muted }}>
+                {r.gun}
+              </Text>
+            ),
+          )}
+          {nets.map((v, i) =>
+            v == null || (x.satirlar.length - 1 - i) % etiketAdim ? null : (
+              <Text key={i} style={{ position: 'absolute', left: X(i) - 20, top: Y(v) < 26 ? Y(v) + 5 : Y(v) - 14, width: 40, textAlign: 'center', fontSize: 8, lineHeight: 1.3, fontWeight: 600 }}>
+                {netYaz(v, 1)}
+              </Text>
+            ),
+          )}
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View style={{ width: x.konular.length ? '56%' : '100%' }}>
+            <H>{x.satirlar.length > enCok ? `Son ${enCok} deneme` : 'Denemeler'}</H>
+            <View style={s.trHead}>
+              {(['Deneme', 'D', 'Y', 'B', 'Net', 'Değişim'] as const).map((t, i) => (
+                <Text key={t} style={[s.th, { width: ['40%', '9%', '9%', '9%', '14%', '19%'][i]!, textAlign: i ? 'right' : 'left' }]}>
+                  {t}
+                </Text>
+              ))}
+            </View>
+            {satirlar.map((r, i) => (
+              <View key={r.id} style={i % 2 ? [...satir, s.zebra] : satir}>
+                <Text style={{ width: '40%', fontSize: 8.5, lineHeight: 1.3, maxLines: 1, textOverflow: 'ellipsis' }}>{`${r.gun} · ${r.ad}`}</Text>
+                {r.sonuc ? (
+                  <>
+                    {[r.sonuc.d, r.sonuc.y, r.sonuc.b].map((v, j) => (
+                      <Text key={j} style={[td, { width: '9%' }]}>
+                        {v}
+                      </Text>
+                    ))}
+                    <Text style={[td, { width: '14%' }]}>{netYaz(r.sonuc.net)}</Text>
+                    <Text style={[td, { width: '19%', color: r.degisim == null || Math.abs(r.degisim) < 0.005 ? C.ink : r.degisim > 0 ? C.primary : C.signal }]}>
+                      {r.degisim == null ? '—' : Math.abs(r.degisim) < 0.005 ? 'Aynı' : `${r.degisim > 0 ? '↑' : '↓'} ${netYaz(Math.abs(r.degisim))}`}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={{ width: '60%', fontSize: 8.5, lineHeight: 1.3, color: C.muted, textAlign: 'right' }}>Bu derste sonuç yok</Text>
+                )}
+              </View>
+            ))}
+          </View>
+          {x.konular.length > 0 && (
+            <View style={{ width: '41%' }}>
+              <H>Tekrar eden konular</H>
+              {x.konular.slice(0, enCokKonu).map((k) => (
+                <View key={k.konu} style={{ marginBottom: 5 }}>
+                  <Text style={{ fontSize: 8.5, lineHeight: 1.3, maxLines: 2, textOverflow: 'ellipsis' }}>{k.konu}</Text>
+                  <View style={{ flexDirection: 'row', marginTop: 2 }}>
+                    {k.hist.slice(-12).map((h, i) => (
+                      <View key={i} style={{ width: 12, height: 12, borderRadius: 3, marginRight: 2, backgroundColor: h === 'y' ? '#fbe9da' : h === 'd' ? '#e1eeeb' : '#efece4', alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ fontSize: 7, lineHeight: 1.2, fontWeight: 600, color: h === 'y' ? C.signal : h === 'd' ? C.primary : C.muted }}>{KONU_HARF[h]}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ))}
+              <Text style={[s.sub, { fontSize: 7.5, lineHeight: 1.3 }]}>
+                {`${x.konular.length > enCokKonu ? `+ ${x.konular.length - enCokKonu} konu daha. ` : ''}D doğru, Y yanlış, B boş, ? okunamadı; boş kutu: o denemede sorulmadı.`}
+              </Text>
+            </View>
+          )}
+        </View>
+        {d.diger.length > 0 && (
+          <View>
+            <H>Diğer dersler</H>
+            <View style={s.trHead}>
+              {(['Ders', 'Son deneme', 'En yüksek', 'Ortalama', 'İlk 3 – son 3 deneme'] as const).map((t, i) => (
+                <Text key={t} style={[s.th, { width: ['30%', '18%', '15%', '14%', '23%'][i]!, textAlign: i ? 'right' : 'left' }]}>
+                  {t}
+                </Text>
+              ))}
+            </View>
+            {d.diger.map((r, i) => (
+              <View key={r.code} style={i % 2 ? [...satir, s.zebra] : satir}>
+                <View style={{ width: '30%', flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={{ width: 7, height: 7, borderRadius: 2, backgroundColor: takipRengi(r.code), marginRight: 5 }} />
+                  <Text style={{ fontSize: 9, lineHeight: 1.3 }}>{r.ad}</Text>
+                </View>
+                <Text style={[td, { width: '18%' }]}>{`${netYaz(r.son)} / ${r.q}`}</Text>
+                <Text style={[td, { width: '15%' }]}>{netYaz(r.enYuksek)}</Text>
+                <Text style={[td, { width: '14%' }]}>{netYaz(r.ortalama, 1)}</Text>
+                <Text style={{ width: '23%', textAlign: 'right', fontSize: 9, lineHeight: 1.3, fontWeight: 600, color: yonRenk(r.durum) }}>{durumMetni(r)}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        <View style={s.foot} fixed>
+          <Text>{d.altBilgi || 'Sonuçlar yayınevinin sonuç belgesinden alınır; sınıf ve okul sıralaması paylaşılmaz.'}</Text>
+          <Text render={sayfaNo} />
+        </View>
+      </Sayfa>
+    </Document>
+  )
+}
+export async function bransTakipPdfBlob(d: PdfBransTakip): Promise<Blob> {
+  return uret(<BransTakipDoc {...d} />)
 }
 
 // ---------- Devamsızlık raporu (Faz E) ----------

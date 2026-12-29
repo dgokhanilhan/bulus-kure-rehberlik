@@ -60,3 +60,15 @@ Kayıt → `status='pending'`, adminlere bildirim. Admin onayda veli/öğrenci i
 - **Veli raporu:** `docs/veli-raporu-kurallari.md`. Mentör ve rehber yorumu elle düzenlenir, PDF'e aynen gider. Gönder → veli ve/veya öğrenci; alıcının Raporlar sayfasında ve bildiriminde görünür. PDF indirilebilir.
 - **Öğretmen raporu:** tüm denemelerdeki ders netleri, son deneme D/Y/B, tekrar eden hatalar (kazanım koduyla), görevler, öğretmen notları (rehber-gizli hariç), "Toplantı gündemi" alanı. Seçilen öğretmenlere (veya tümüne) gönderilir; PDF olarak toplantıda kullanılır. Veliye gitmez.
 - **Bildirimler:** zil + okunmamış sayısı; tıklanınca ilgili sayfa/rapor açılır. (Aşama 3'te e-posta da.)
+
+## Branş Bazlı Takip
+
+Öğrencinin her dersteki netleri deneme deneme: ders kartları, seçili dersin grafiği, deneme tablosu, tekrar eden konular ve tek sayfa PDF.
+
+| Kim | Nereden açar | Ne görür |
+| --- | --- | --- |
+| Yönetici, rehber | Öğrenci sayfası → Branş Bazlı Takip | Bütün dersler |
+| Branş öğretmeni | Öğrenci sayfası → Branş Bazlı Takip | Yalnız dersine girdiği sınıfların öğrencileri (RLS) ve yalnız kendi branşı |
+| Veli, öğrenci | Ana sayfa ve Özet → Branş Bazlı Takip | Yalnız kendi (çocuğunun) gelişimi |
+
+Sınıf / okul ortalaması ve sıralama yoktur. Girilmeyen deneme sıfır değil boşluktur. Gelişim yorumu en az 4 denemeden sonra, ilk 3 ve son 3 denemenin ortalamasıyla yazılır; fark soru sayısının %4'ünden küçükse "benzer düzeyde". TYT ve AYT ayrı gösterilir. Tekrar eden konular veli ve öğrencide `aile.yanlis_defteri` ayarına bağlıdır.

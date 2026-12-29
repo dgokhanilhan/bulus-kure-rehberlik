@@ -48,6 +48,8 @@ const AcikRizaPage = lazy(() => import('@/pages/AcikRizaPage'))
 const BurslulukBasvuru = lazy(() => import('@/pages/BurslulukBasvuru'))
 const BurslulukGiris = lazy(() => import('@/pages/BurslulukGiris')) // 0111: sınav günü girişi (/bursluluk-giris?k=<kod>), okul görevlisi
 const OgrencilerPage = lazy(() => import('@/pages/OgrencilerPage'))
+const BransTakipOgretmen = lazy(() => import('./pages/BransTakipPage').then((m) => ({ default: m.BransTakipOgretmen })))
+const BransTakipAile = lazy(() => import('./pages/BransTakipPage').then((m) => ({ default: m.BransTakipAile })))
 const OgrenciPage = lazy(() => import('@/pages/OgrenciPage'))
 const fam = () => import('@/pages/FamilyPages')
 const OzetPage = lazy(() => fam().then((m) => ({ default: m.OzetPage })))
@@ -216,7 +218,7 @@ function RoleRoutes() {
   analizAyarla({ tekrarEsik: ayarOkuyucu(settings.data).num('analiz.tekrar_esik') })
   if (settings.isLoading) return <Wait />
   // Menü dışında herkese açık yollar da bağlantı denetiminde izinli sayılır
-  const izinli = [...allowed, 'bildirimler', 'hesap-ayarlari', ...(allowed.includes('duyurular') ? ['iletisim'] : []), ...(role === 'admin' ? ['ayarlar', 'etkinlik'] : []), 't', ...(role === 'admin' || role === 'rehber' || role === 'brans' ? ['bursluluk-giris'] : [])]
+  const izinli = [...allowed, 'bildirimler', 'hesap-ayarlari', ...(allowed.includes('duyurular') ? ['iletisim'] : []), ...(role === 'admin' ? ['ayarlar', 'etkinlik'] : []), ...((role === 'veli' || role === 'ogrenci') && mods.lgs ? ['brans-takip'] : []), 't', ...(role === 'admin' || role === 'rehber' || role === 'brans' ? ['bursluluk-giris'] : [])]
   return (
     <IzinliSayfalarCtx.Provider value={izinli}>
     <Routes>
@@ -230,6 +232,26 @@ function RoleRoutes() {
             element={
               <Suspense fallback={<Wait />}>
                 <OgrenciPage />
+              </Suspense>
+            }
+          />
+        )}
+        {allowed.includes('ogrenciler') && mods.lgs && (
+          <Route
+            path="ogrenciler/:sid/brans"
+            element={
+              <Suspense fallback={<Wait />}>
+                <BransTakipOgretmen />
+              </Suspense>
+            }
+          />
+        )}
+        {(role === 'veli' || role === 'ogrenci') && mods.lgs && (
+          <Route
+            path="brans-takip"
+            element={
+              <Suspense fallback={<Wait />}>
+                <BransTakipAile />
               </Suspense>
             }
           />
