@@ -5,6 +5,7 @@
 // 4) Ünite puanı = eşiği geçen öğrenci sayısı (eşitlikte tekrar eden, sonra soru sayısı). 5) Ders ders en yüksek puanlı
 // üniteden başlayıp en çok zorlananları en çok 15 kişilik gruplara al; öğrenci bir derste bir gruba girer.
 // 6) Küçük kalan iki ünite aynı derste "karma grup" olur. Sonuç ve kazanım ayrıdır: D/Y/B/net hesabına dokunulmaz.
+import { yaziliCalismasiMi } from './yaziliCalisma'
 import { RELIABLE, questionsFor, indexResults, type Dataset, type Subject } from './analiz'
 import { pdfTopicKey } from './pdfTopics'
 import type { Saat } from './etut'
@@ -693,6 +694,8 @@ const kucult = (t: string) => t.toLocaleLowerCase('tr').replace(/\s+/g, ' ').tri
 export function grupHucreleri(g: PlanGrup, tarih: string, hucreler: readonly ProgramHucresi[], grade?: number): ProgramHucresi[] {
   const uniteler = (g.uniteler.length ? g.uniteler : [g.unite]).map(kucult).filter(Boolean)
   return hucreler.filter((h) => {
+    // Yazılı çalışması okul yazılısına hazırlıktır: öğrencinin deneme eksiğini kapatmaz (aynı öğretmen ve konu yazılsa da)
+    if (yaziliCalismasiMi(h.konu)) return false
     if (g.hucre_id && h.id === g.hucre_id) return true
     if (h.tarih !== tarih || !g.teacher_id || h.teacher_id !== g.teacher_id || !h.konu || !uniteler.length) return false
     const dz = /^\s*(\d{1,2})\s*\./.exec(h.konu)
