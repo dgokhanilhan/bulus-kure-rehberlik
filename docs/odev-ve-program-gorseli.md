@@ -1,6 +1,6 @@
 # Ödev sahibi ve görselden ders programı
 
-Öğretmenin varsayılan listesi kendi verdiği ödevleri gösterir. “Diğer verilen ödevler”, ders verdiği sınıflardaki diğer ödevleri salt okunur açar. Durum/not değiştirme, toplu “yaptı” ve düzenleme kontrolleri bu görünümde bulunmaz. Yönetici tüm ödevleri yönetebilir. `0033_odev_sahibi_kontrol.sql`, durum kaydetme yetkisini sunucuda yönetici ve ödev sahibiyle sınırlar.
+Öğretmen Ödevler sayfasında yalnız kendi verdiği ödevleri görür. Yönetici tüm ödevleri görür ve yönetebilir. Veli toplantısı ve öğrenci takip özetleri sınıfın bütün ödevlerini saydığı için veritabanı, öğretmenin girdiği sınıfların ödevlerini okumasına izin vermeyi sürdürür. `0033_odev_sahibi_kontrol.sql`, durum kaydetme yetkisini sunucuda yönetici ve ödev sahibiyle sınırlar.
 
 ## Program yükleme
 

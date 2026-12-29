@@ -19,7 +19,6 @@ import {
   useSettings,
   useStudents,
   useTimetable,
-  useMyTeachingClasses,
   type Homework,
   type HwStatus,
 } from '@/lib/data'
@@ -76,14 +75,12 @@ function OgretmenOdev() {
   const classes = useClasses()
   const courses = useCourses()
   const hw = useHomework()
-  const teachingClasses = useMyTeachingClasses(profile?.role !== 'admin')
   const prog = useHomeworkProgress(true)
   const people = usePeople()
   const settings = useHwSettings()
   const [sp, setSp] = useSearchParams()
   const [cls, setCls] = useState('all')
   const [view, setView] = useState<'acik' | 'gecmis' | 'hepsi'>('acik')
-  const [scope, setScope] = useState<'mine' | 'others'>('mine')
   const [edit, setEdit] = useState<Homework | 'new' | null>(null)
   const today = todayISO()
   const assignable = useAssignable(classes.data ?? [])
@@ -99,13 +96,15 @@ function OgretmenOdev() {
     }
     setSp({}, { replace: true })
   }, [yeni, assignable.size]) // eslint-disable-line react-hooks/exhaustive-deps
-  const visibleHomework = (hw.data ?? []).filter((h) => profile?.role === 'admin' || h.teacher_id === profile?.id || teachingClasses.data?.includes(h.class_id))
+  // Öğretmen (rehber dahil) bu sayfada yalnız kendi verdiği ödevleri görür; yönetici hepsini.
+  // Veritabanı okumaya izin verir: veli toplantısı ve öğrenci takip özetleri sınıfın bütün ödevlerini sayar.
+  const visibleHomework = (hw.data ?? []).filter((h) => profile?.role === 'admin' || h.teacher_id === profile?.id)
   const cur = visibleHomework.find((h) => h.id === open)
   const cName = (id: string) => classes.data?.find((c) => c.id === id)?.name ?? '—'
   const coName = (id: string) => courses.data?.find((c) => c.id === id)?.name ?? '—'
   const tName = (id: string | null) => people.data?.find((p) => p.id === id)?.full_name
   const late = (h: Homework) => !!h.due_on && h.due_on < today
-  const list = visibleHomework.filter((h) => (profile?.role === 'admin' || (scope === 'mine' ? h.teacher_id === profile?.id : h.teacher_id !== profile?.id)) && (cls === 'all' || h.class_id === cls) && (view === 'hepsi' || (view === 'acik' ? !late(h) : late(h))))
+  const list = visibleHomework.filter((h) => (cls === 'all' || h.class_id === cls) && (view === 'hepsi' || (view === 'acik' ? !late(h) : late(h))))
   const count = (id: string) => {
     const rows = (prog.data ?? []).filter((r) => r.homework_id === id)
     return { n: rows.length, done: rows.filter((r) => r.status !== 'bekliyor').length }
@@ -124,7 +123,6 @@ function OgretmenOdev() {
         }
       >
         {/* S37: filtreler ortak başlığın altında, tek satırda */}
-        {profile?.role !== 'admin' && <Seg label="Ödev kapsamı" value={scope} onChange={setScope} options={[[ 'mine', 'Verdiğim ödevler' ], [ 'others', 'Diğer verilen ödevler' ]]} />}
         <label className="field" htmlFor="oCls" style={{ minWidth: 150 }}>
           Sınıf
           <select id="oCls" value={cls} onChange={(e) => setCls(e.target.value)}>
@@ -149,7 +147,6 @@ function OgretmenOdev() {
           ]}
         />
       </SayfaBasligi>
-      {profile?.role !== 'admin' && scope === 'others' && <p className="m">Ders verdiğin sınıfların diğer ödevlerini görebilirsin. Kontrol ve düzenleme ödevi veren öğretmene aittir.</p>}
       {!settings.teacherCan && profile?.role !== 'admin' ? (
         <p className="m a" style={{ fontSize: 13 }}>
           Okul yönetimi öğretmenlerin ödev vermesini şimdilik kapattı. Verilmiş ödevleri görmeye ve kontrol etmeye devam edebilirsin.
