@@ -41,7 +41,7 @@ test.describe('Giriş ve rol bazlı menü', () => {
     await expect(menu(page)).toHaveText(['Ana sayfa', 'LGS özeti', 'Ödevler', 'Okul', 'Raporlar', 'Takvim', 'Etüt', 'Duyurular', /^İletişim/])
     // Eski 12 sayfanın hepsi grup içinden alt sekmeyle açılır; grup başı menüde seçili kalır
     const alt = page.getByRole('navigation', { name: 'Bölüm sayfaları' })
-    const gruplar: [string, string[]][] = [['LGS özeti', ['LGS özeti', 'Hedefim']], ['Ödevler', ['Ödevler', 'Görevler']], ['İletişim', ['İletişim', 'Görüşmeler']]]
+    const gruplar: [string, string[]][] = [['LGS özeti', ['LGS özeti', 'Hedefim']], ['Ödevler', ['Ödevler', 'Haftalık program', 'Görevler']], ['İletişim', ['İletişim', 'Görüşmeler']]]
     for (const [bas, uyeler] of gruplar) {
       await menu(page).filter({ hasText: bas }).click()
       await expect(alt.getByRole('link')).toHaveText(uyeler)

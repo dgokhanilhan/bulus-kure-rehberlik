@@ -13,6 +13,7 @@ import VeliToplantisi from './VeliToplantisi'
 import BransVeliToplantisi from './BransVeliToplantisi'
 import GunlukKontrol from './GunlukKontrol'
 
+const HaftalikTakip = lazy(() => import('./HaftalikTakip'))
 const OdaOgrenciTakip = lazy(() => import('./OdaOgrenciTakip'))
 type Sutun = 'ad' | 'sinif' | 'net' | 'd'
 const SAYFA = 60
@@ -123,6 +124,13 @@ export default function OgrencilerPage() {
     return <BransVeliToplantisi key={cls} cls={cls} grade={grade} onBack={() => setSp({ sinif: cls })} />
   // Günlük kontrol (?gorunum=gunluk-kontrol): kıyafet / materyal eksikleri; sınıf seçilmediyse yalnız kayıtlar
   if (sp.get('gorunum') === 'gunluk-kontrol') return <GunlukKontrol key={cls} cls={cls} onBack={() => setSp(cls === 'all' ? {} : { sinif: cls })} />
+  // Haftalık programlar (?gorunum=haftalik-program): yalnız rehberlik ve yönetim (RLS 0141)
+  if (sp.get('gorunum') === 'haftalik-program' && !scoped)
+    return (
+      <Suspense fallback={<p className="m">Yükleniyor…</p>}>
+        <HaftalikTakip onBack={() => setSp(cls === 'all' ? {} : { sinif: cls })} />
+      </Suspense>
+    )
   const gorunumSec = takipVar ? (
     <div className="segm" role="group" aria-label="Görünüm">
       <button type="button" aria-pressed={sp.get('gorunum') !== 'takip'} onClick={() => setSp(cls === 'all' ? {} : { sinif: cls })}>
@@ -174,6 +182,11 @@ export default function OgrencilerPage() {
             })}
           </select>
         </label>
+        {!scoped && (
+          <button type="button" className="btn" onClick={() => setSp(cls === 'all' ? { gorunum: 'haftalik-program' } : { sinif: cls, gorunum: 'haftalik-program' })}>
+            Haftalık programlar
+          </button>
+        )}
         {cls !== 'all' && (
           <button type="button" className="btn" onClick={() => setSp({ sinif: cls, gorunum: 'veli-toplantisi' })}>
             Veli toplantısı

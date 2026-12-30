@@ -72,3 +72,19 @@ Kayıt → `status='pending'`, adminlere bildirim. Admin onayda veli/öğrenci i
 | Veli, öğrenci | Ana sayfa ve Özet → Branş Bazlı Takip | Yalnız kendi (çocuğunun) gelişimi |
 
 Sınıf / okul ortalaması ve sıralama yoktur. Girilmeyen deneme sıfır değil boşluktur. Gelişim yorumu en az 4 denemeden sonra, ilk 3 ve son 3 denemenin ortalamasıyla yazılır; fark soru sayısının %4'ünden küçükse "benzer düzeyde". TYT ve AYT ayrı gösterilir. Tekrar eden konular veli ve öğrencide `aile.yanlis_defteri` ayarına bağlıdır.
+
+## Haftalık program
+
+Rehber öğretmen bir öğrenciye günlere ve derslere bölünmüş haftalık çalışma programı hazırlar (0141).
+
+| Kim | Nereden açar | Ne yapar |
+| --- | --- | --- |
+| Rehber, yönetici | Öğrenci dosyası → Takip → Haftalık program; bütün öğrenciler için Öğrenciler → Haftalık programlar | Excel'den aktarır ya da sitede oluşturur, düzenler, kopyalar, yayınlar, kalan işleri sonraki haftaya taşır |
+| Öğrenci | Ödevler → Haftalık program | Yayındaki programı görür; Yaptım / Yarım / Yapamadım, soru sayısı, zorluk ve kitap yazar |
+| Veli | Ödevler → Haftalık program | Yalnız izler ve PDF indirir; işaretleyemez |
+| Branş öğretmeni | — | Hiçbir programı göremez (RLS) |
+
+- Yayınlanana kadar aile programı görmez. Bildirim yalnız ilk yayında gider.
+- Rehber notu ayrı tabloda durur; aileye hiçbir ekranda ve PDF'te görünmez.
+- Excel'de okunamayan ya da ayrılamayan metin olduğu gibi konuya yazılır; yazım düzeltmesi öneridir, rehber geri alabilir.
+- Öğrencinin işaretini rehber ve veli değiştiremez.

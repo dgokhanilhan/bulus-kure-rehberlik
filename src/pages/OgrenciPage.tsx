@@ -1,7 +1,7 @@
 import { ScoreCards } from '@/components/ScoreCards'
 import { YuzdelikKart } from '@/components/Yuzdelik'
 import { scoreText } from '@/lib/examScores'
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { supabase } from '@/lib/supabase'
@@ -60,10 +60,13 @@ import { GunlukKontrolSekme } from '@/components/GunlukKontrolKart'
 import { useExamContext } from '@/lib/sinavBaglami'
 import { denemeBransiMi } from '@/lib/bransTakip'
 
+const HaftalikProgramSekme = lazy(() => import('@/components/HaftalikProgramSekme').then((m) => ({ default: m.HaftalikProgramSekme })))
+
 const TABS = [
   ['gelisim', 'Gelişim'],
   ['denemeler', 'Denemeler'],
   ['konular', 'Konular'],
+  ['haftalik', 'Haftalık program'],
   ['gorevler', 'Görevler'],
   ['gorusmeler', 'Görüşmeler'],
   ['notlar', 'Notlar'],
@@ -83,7 +86,7 @@ const GRUPLAR: readonly { id: string; ad: string; sekmeler: readonly Tab[] }[] =
   { id: 'denemeler', ad: 'Denemeler', sekmeler: ['denemeler'] },
   { id: 'konular', ad: 'Konular', sekmeler: ['konular'] },
   { id: 'hedef', ad: 'Hedef', sekmeler: ['hedef'] },
-  { id: 'takip', ad: 'Takip', sekmeler: ['gorevler', 'gorusmeler', 'notlar', 'etut'] },
+  { id: 'takip', ad: 'Takip', sekmeler: ['haftalik', 'gorevler', 'gorusmeler', 'notlar', 'etut'] },
   { id: 'kayitlar', ad: 'Devam ve kayıtlar', sekmeler: ['devamsizlik', 'gunluk-kontrol', 'kvkk'] },
   { id: 'raporlar', ad: 'Raporlar', sekmeler: ['raporlar'] },
 ]
@@ -317,6 +320,7 @@ export default function OgrenciPage() {
           (id !== 'devamsizlik' || mods.yoklama) &&
           (id !== 'hedef' || [8, 11, 12].includes(sGrade ?? 0)) &&
           (id !== 'etut' || mods.etut) &&
+          (id !== 'haftalik' || F) &&
           (id !== 'kvkk' || role === 'admin')
         const gruplar = GRUPLAR.map((g) => ({ ...g, sekmeler: g.sekmeler.filter(gorunur) })).filter((g) => g.sekmeler.length)
         const aktif = gruplar.find((g) => g.id === grupId)
@@ -588,6 +592,12 @@ export default function OgrenciPage() {
             </div>
           )}
         </section>
+      )}
+
+      {tab === 'haftalik' && F && (
+        <Suspense fallback={<p className="m">Yükleniyor…</p>}>
+          <HaftalikProgramSekme sid={sid} ad={s.full_name} />
+        </Suspense>
       )}
 
       {tab === 'gorevler' && (

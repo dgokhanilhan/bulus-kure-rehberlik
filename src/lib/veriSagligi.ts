@@ -84,6 +84,7 @@ export const TABLO_TR: Record<string, string> = {
   etut_ogrenciler: 'etüt',
   gunluk_kontrol: 'günlük kontrol',
   konu_calisma: 'konu çalışması',
+  haftalik_program: 'haftalık program',
   ogrenci_hedefleri: 'hedef',
   soru_talep: 'soru',
   veli_ozet: 'haftalık özet',

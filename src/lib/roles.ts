@@ -45,7 +45,7 @@ export const isFullAccess = (r: Role) => r === 'admin' || r === 'rehber'
 export type PageId =
   | 'bugun' | 'ogrenciler' | 'odevler' | 'takvim' | 'bildirimler' | 'denemeler' | 'siniflar' | 'onaylar' | 'yonetim'
   | 'nobet-takip' | 'panel' | 'ozet' | 'okul' | 'duyurular' | 'iletisim' | 'gorevler' | 'raporlar' | 'gorusmeler' | 'galeri'
-  | 'gozetmen' | 'etut' | 'ogretmenler-odasi' | 'hedefim' | 'bbts' | 'servis' | 'quizler'
+  | 'gozetmen' | 'etut' | 'ogretmenler-odasi' | 'hedefim' | 'bbts' | 'servis' | 'quizler' | 'haftalik-program'
 
 export interface NavItem {
   id: PageId
@@ -85,6 +85,8 @@ const FAMILY: NavItem[] = [
   { id: 'takvim', label: 'Takvim', icon: 'cal' },
   DUYURULAR,
   ILETISIM,
+  /** Haftalık çalışma programı (0141): rehber hazırlar, öğrenci işaretler, veli izler. Menüde Ödevler'in alt sekmesi. */
+  { id: 'haftalik-program', label: 'Haftalık program', kisa: 'Program', icon: 'cal' },
   { id: 'gorevler', label: 'Görevler', icon: 'task' },
   { id: 'raporlar', label: 'Raporlar', icon: 'doc' },
   { id: 'gorusmeler', label: 'Görüşmeler', icon: 'cal' },
@@ -160,7 +162,7 @@ export function navItems(r: Role, mods: Modules = MODULE_DEFAULTS, fam: { lgs: b
  * Raporlar, Takvim ve Etüt kendi başına menüde (doğrudan erişim). Telefonda alt çubuktaki ilk dört sayfa (Ana sayfa, Özet,
  * Ödevler, Okul) değişmesin diye Okul'dan sonra gelir. Erişim değişmez: navItems hâlâ bütün sayfaları verir.
  */
-const AILE_GRUPLARI: PageId[][] = [['panel'], ['ozet', 'hedefim'], ['odevler', 'quizler', 'gorevler'], ['okul', 'galeri', 'servis'], ['raporlar'], ['takvim'], ['etut'], ['duyurular'], ['iletisim', 'gorusmeler']]
+const AILE_GRUPLARI: PageId[][] = [['panel'], ['ozet', 'hedefim'], ['odevler', 'quizler', 'haftalik-program', 'gorevler'], ['okul', 'galeri', 'servis'], ['raporlar'], ['takvim'], ['etut'], ['duyurular'], ['iletisim', 'gorusmeler']]
 export interface MenuGrubu {
   bas: NavItem
   uyeler: NavItem[]

@@ -163,7 +163,7 @@ function Satir({ k, onDuzenle, onOnizle }: { k: Kayit; onDuzenle: () => void; on
 }
 
 // Düğme adresi uygulamadaki gerçek bir sayfa olmalı (yoksa kullanıcı ana sayfaya düşer; ölü bağlantı)
-const SAYFALAR: readonly string[] = ['bugun', 'ogrenciler', 'odevler', 'takvim', 'bildirimler', 'denemeler', 'siniflar', 'onaylar', 'yonetim', 'nobet-takip', 'panel', 'ozet', 'okul', 'duyurular', 'iletisim', 'gorevler', 'raporlar', 'gorusmeler', 'galeri', 'gozetmen', 'etut', 'ogretmenler-odasi', 'hedefim', 'quizler', 'hesap-ayarlari'] satisfies readonly (PageId | 'hesap-ayarlari')[]
+const SAYFALAR: readonly string[] = ['bugun', 'ogrenciler', 'odevler', 'takvim', 'bildirimler', 'denemeler', 'siniflar', 'onaylar', 'yonetim', 'nobet-takip', 'panel', 'ozet', 'okul', 'duyurular', 'iletisim', 'gorevler', 'raporlar', 'gorusmeler', 'galeri', 'gozetmen', 'etut', 'ogretmenler-odasi', 'hedefim', 'quizler', 'haftalik-program', 'hesap-ayarlari'] satisfies readonly (PageId | 'hesap-ayarlari')[]
 export function rotaGecerli(r: string) {
   const m = /^\/([a-z-]+)(?:[/?#].*)?$/.exec(r.trim())
   return !!m && SAYFALAR.includes(m[1]!)
