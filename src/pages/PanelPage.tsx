@@ -34,6 +34,7 @@ import { LimitBars, useAttendanceLimits, useAttendanceWatchlist, LEVEL_INK, gun 
 import { Seg } from '@/components/Indicator'
 import { Icon } from '@/components/Icon'
 import { BransTakipKart } from '@/components/BransTakipKart'
+import { HaftalikProgramWidget } from '@/components/HaftalikProgramWidget'
 import { examTrack } from '@/lib/roles'
 import { ProgramimIndir } from '@/components/ProgramimIndir'
 import { GunAkisi, cogunDuzey, sinifDuzeyi, type AkisOgesi } from '@/components/GunAkisi'
@@ -185,12 +186,14 @@ export default function PanelPage() {
               <VeliBeklenen s={s} />
             </div>
           )}
+          {role === 'ogrenci' && s && <HaftalikProgramWidget s={s} veli={false} />}
           {role === 'ogrenci' && s && (
             <div className="as-ust">
               <OgrenciUst s={s} />
               <BugununKonulari s={s} />
             </div>
           )}
+          {role === 'veli' && s && <HaftalikProgramWidget s={s} veli />}
           {role !== 'ogretmen' && s && <BransTakipKart s={s} />}
           {ustDers && (
             <GrupCtx.Provider value="calisma">

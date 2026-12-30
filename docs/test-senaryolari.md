@@ -54,4 +54,5 @@ Prototipte (`prototype/prototip.html`) bu senaryoların hepsi çalışıyor; ger
 1. Rehber → öğrenci dosyası → Takip → Haftalık program → Excel'den aktar → hafta seç, bir işi düzelt, taslak kaydet: veli ve öğrenci görmez.
 2. İş ekle (iki güne), birini sil, rehber notu yaz, yayınla: aile görür ve bildirim alır; rehber notunu görmez.
 3. Öğrenci telefonda Yaptım + soru sayısı, Yapamadım, kitap ve sayfa yazar; veli aynısını izler, düğme görmez.
+   Ana sayfa kartı: öğrenci tek dokunuşla Yaptım der, veli yalnız izler; bu haftayı kapsayan yayınlanmış program yoksa kart çıkmaz.
 4. Rehber listede ilerlemeyi görür, kalanı sonraki haftaya taşır. Branş öğretmeninde sekme ve liste yoktur.

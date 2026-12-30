@@ -80,8 +80,8 @@ Rehber öğretmen bir öğrenciye günlere ve derslere bölünmüş haftalık ç
 | Kim | Nereden açar | Ne yapar |
 | --- | --- | --- |
 | Rehber, yönetici | Öğrenci dosyası → Takip → Haftalık program; bütün öğrenciler için Öğrenciler → Haftalık programlar | Excel'den aktarır ya da sitede oluşturur, düzenler, kopyalar, yayınlar, kalan işleri sonraki haftaya taşır |
-| Öğrenci | Ödevler → Haftalık program | Yayındaki programı görür; Yaptım / Yarım / Yapamadım, soru sayısı, zorluk ve kitap yazar |
-| Veli | Ödevler → Haftalık program | Yalnız izler ve PDF indirir; işaretleyemez |
+| Öğrenci | Ana sayfadaki kart; Ödevler → Haftalık program | Yayındaki programı görür; karttan tek dokunuşla Yaptım, sayfada Yaptım / Yarım / Yapamadım, soru sayısı, zorluk ve kitap yazar |
+| Veli | Ana sayfadaki kart; Ödevler → Haftalık program | Yalnız izler ve PDF indirir; işaretleyemez |
 | Branş öğretmeni | — | Hiçbir programı göremez (RLS) |
 
 - Yayınlanana kadar aile programı görmez. Bildirim yalnız ilk yayında gider.
