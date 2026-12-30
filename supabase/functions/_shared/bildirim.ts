@@ -25,6 +25,7 @@ export const BILDIRIM_BASLIK: Record<string, string> = {
   oda: 'Öğretmenler Odası',
   servis: 'Servis',
   quiz: 'Quiz sonucu',
+  program: 'Haftalık program',
   sistem: 'Sistem',
   diger: 'Genel',
 }
