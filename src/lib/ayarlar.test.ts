@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ayarOkuyucu, menuAyarla } from './ayarOku'
-import { navItems } from './roles'
+import { MODULE_DEFAULTS, navItems, yoklamaEkle } from './roles'
 
 const ids = (x: { id: string }[]) => x.map((n) => n.id)
 
@@ -30,6 +30,13 @@ describe('menü ayarları', () => {
     expect(ids(menuAyarla(navItems('veli'), 'veli', a))).not.toContain('gorevler')
     expect(ids(menuAyarla(navItems('ogrenci'), 'ogrenci', a))).not.toContain('etut')
     expect(ids(menuAyarla(navItems('brans'), 'brans', a))).toContain('etut')
+  })
+  it('Yoklama yalnız seçilen yöneticinin menüsünde, ikinci sırada; modül kapalıysa yok', () => {
+    const m = navItems('admin')
+    expect(ids(yoklamaEkle(m, 'admin', MODULE_DEFAULTS, true)).slice(0, 2)).toEqual(['bugun', 'yoklama'])
+    expect(yoklamaEkle(m, 'admin', MODULE_DEFAULTS, false)).toEqual(m)
+    expect(yoklamaEkle(m, 'admin', { ...MODULE_DEFAULTS, yoklama: false }, true)).toEqual(m)
+    for (const r of ['rehber', 'brans', 'veli', 'ogrenci'] as const) expect(ids(yoklamaEkle(navItems(r), r, MODULE_DEFAULTS, true))).not.toContain('yoklama')
   })
   it('ayar yoksa menü değişmez', () => {
     for (const r of ['admin', 'rehber', 'brans', 'veli', 'ogrenci'] as const) expect(menuAyarla(navItems(r), r, ayarOkuyucu({}))).toEqual(navItems(r))

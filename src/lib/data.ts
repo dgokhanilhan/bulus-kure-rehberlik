@@ -283,6 +283,17 @@ export function useSettings() {
     },
   })
 }
+/** Yoklama'yı sol menüsünde gören yöneticiler (0142; profil kimlikleri). Okunamazsa menü eski hâliyle kalır. */
+export function useYoklamaMenusu() {
+  const { role } = useAuth()
+  return useQuery({
+    queryKey: ['yoklama_menusu'],
+    staleTime: STALE,
+    enabled: role === 'admin',
+    retry: false,
+    queryFn: async () => (await all<{ profile_id: string }>(supabase.from('yoklama_menusu').select('profile_id'))).map((r) => r.profile_id),
+  })
+}
 /** Modül durumları; yüklenirken hepsi varsayılan (açık) sayılır. */
 export function useModules(): Modules {
   const s = useSettings()

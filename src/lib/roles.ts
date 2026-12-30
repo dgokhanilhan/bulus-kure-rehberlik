@@ -45,7 +45,7 @@ export const isFullAccess = (r: Role) => r === 'admin' || r === 'rehber'
 export type PageId =
   | 'bugun' | 'ogrenciler' | 'odevler' | 'takvim' | 'bildirimler' | 'denemeler' | 'siniflar' | 'onaylar' | 'yonetim'
   | 'nobet-takip' | 'panel' | 'ozet' | 'okul' | 'duyurular' | 'iletisim' | 'gorevler' | 'raporlar' | 'gorusmeler' | 'galeri'
-  | 'gozetmen' | 'etut' | 'ogretmenler-odasi' | 'hedefim' | 'bbts' | 'servis' | 'quizler' | 'haftalik-program'
+  | 'gozetmen' | 'etut' | 'ogretmenler-odasi' | 'hedefim' | 'bbts' | 'servis' | 'quizler' | 'haftalik-program' | 'yoklama'
 
 export interface NavItem {
   id: PageId
@@ -182,6 +182,14 @@ export function menuGruplari(items: NavItem[], r: Role): MenuGrubu[] {
   for (const i of items) if (!kullanilan.has(i.id)) gruplar.push({ bas: i, uyeler: [i] })
   return gruplar
 }
+
+/**
+ * Yoklama (0142): Yönetim → Yoklama ayarları'nda seçilen yöneticinin menüsünde ikinci sırada; diğerleri Yönetim'den girer.
+ * Menü ad/gizle/sıra ayarlarından sonra eklenir (kişiye özel). Yalnız menü görünümü, yetki değişmez.
+ */
+export const YOKLAMA: NavItem = { id: 'yoklama', label: 'Yoklama', icon: 'task' }
+export const yoklamaEkle = (items: NavItem[], r: Role, mods: Modules, secili: boolean): NavItem[] =>
+  r === 'admin' && mods.yoklama && secili ? [...items.slice(0, 1), YOKLAMA, ...items.slice(1)] : items
 
 export const ROLE_HINT: Record<Role, string> = {
   admin: 'Tam yetki: okul yönetimi ve kayıt onayları.',

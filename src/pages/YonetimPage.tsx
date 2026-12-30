@@ -188,7 +188,7 @@ const KEYWORDS: Partial<Record<Tab, string>> = {
   atamalar: 'öğretmen ders sınıf atama',
   program: 'haftalık ders programı',
   yoklama: 'devamsızlık gelmedi geç',
-  yoklama_ayar: 'devamsızlık sınır limit uyarı',
+  yoklama_ayar: 'devamsızlık sınır limit uyarı sol menü yönetici',
   yemek: 'menü yemek listesi',
   odev: 'ödev teslim hatırlatma öğretmen verebilir',
   takvim: 'sınav hatırlatma etkinlik',

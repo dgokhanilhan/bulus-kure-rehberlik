@@ -4,7 +4,7 @@ import { SekmeSimgesi } from '@/components/SekmeSimgesi'
 import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { gateOf, useAuth } from '@/auth/AuthProvider'
-import { navItems, type PageId } from '@/lib/roles'
+import { navItems, yoklamaEkle, type PageId } from '@/lib/roles'
 import { AppShell, KurumUyariPage, PendingPage, TopBar } from '@/components/Shell'
 import AuthPage from '@/pages/AuthPage'
 import MfaPage from '@/pages/MfaPage'
@@ -12,7 +12,7 @@ import { ConsentPage, RolePickPage, SetPasswordPage, StudentPickPage } from '@/p
 import { useToast } from '@/components/Toast'
 import { supabase } from '@/lib/supabase'
 import { guvenOku, oturumKarari } from '@/lib/guvenilirCihaz'
-import { useFamilyTracks, useModules, useSettings } from '@/lib/data'
+import { useFamilyTracks, useModules, useSettings, useYoklamaMenusu } from '@/lib/data'
 import { ayarOkuyucu, menuAyarla } from '@/lib/ayarlar'
 import { analizAyarla } from '@/lib/analiz'
 
@@ -63,6 +63,7 @@ function RaporlarPage() {
   const { role } = useAuth()
   return role === 'veli' || role === 'ogrenci' ? <AileRaporlar /> : <RaporMerkezi />
 }
+const YoklamaPage = lazy(() => import('@/pages/YoklamaPage')) // Seçilen yöneticinin menüsündeki Yoklama (0142)
 const HaftalikProgramPage = lazy(() => import('@/pages/HaftalikProgramPage'))
 const HedefimPage = lazy(() => fam().then((m) => ({ default: m.HedefimPage })))
 const Wait = () => (
@@ -98,6 +99,7 @@ const PAGES: Record<PageId, JSX.Element> = {
   'ogretmenler-odasi': <OgretmenlerOdasi />,
   hedefim: <HedefimPage />,
   'haftalik-program': <HaftalikProgramPage />,
+  yoklama: <YoklamaPage />,
   bbts: <BbtsPage />,
 }
 
@@ -210,15 +212,17 @@ export default function App() {
 
 /** Rol bazlı yönlendirme: menüde olmayan sayfaya gidilirse rolün ilk sayfasına döner. */
 function RoleRoutes() {
-  const { role } = useAuth()
+  const { role, session } = useAuth()
+  const yokMenu = useYoklamaMenusu()
+  const loc = useLocation()
   const mods = useModules()
   const settings = useSettings()
   const fam = useFamilyTracks(role === 'veli' || role === 'ogrenci')
-  const allowed = menuAyarla(navItems(role!, mods, fam), role!, ayarOkuyucu(settings.data)).map((n) => n.id)
+  const allowed = yoklamaEkle(menuAyarla(navItems(role!, mods, fam), role!, ayarOkuyucu(settings.data)), role!, mods, !!session && !!yokMenu.data?.includes(session.user.id)).map((n) => n.id)
   const home = `/${allowed[0]}`
   // Modül ayarları yüklenmeden yönlendirme kararı verilmez (varsayılanı kapalı modülün sayfasına doğrudan gelen ana sayfaya atılmasın)
   analizAyarla({ tekrarEsik: ayarOkuyucu(settings.data).num('analiz.tekrar_esik') })
-  if (settings.isLoading) return <Wait />
+  if (settings.isLoading || (yokMenu.isLoading && loc.pathname === '/yoklama')) return <Wait />
   // Menü dışında herkese açık yollar da bağlantı denetiminde izinli sayılır
   const izinli = [...allowed, 'bildirimler', 'hesap-ayarlari', ...(allowed.includes('duyurular') ? ['iletisim'] : []), ...(role === 'admin' ? ['ayarlar', 'etkinlik'] : []), ...((role === 'veli' || role === 'ogrenci') && mods.lgs ? ['brans-takip'] : []), 't', ...(role === 'admin' || role === 'rehber' || role === 'brans' ? ['bursluluk-giris'] : [])]
   return (

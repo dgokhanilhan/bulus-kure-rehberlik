@@ -1,10 +1,10 @@
 // Yönetim Merkezi (Faz A): genel ayarlar, modüller, eğitim yılları, ders kataloğu, ders saatleri, ders atamaları.
 // Yazma yetkisi veritabanında (RLS + 0011–0012 fonksiyonları, aal2) zorlanır; bu ekran yalnız arayüzdür.
 import { useEffect, useMemo, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/auth/AuthProvider'
-import { useAcademicYears, useAssignments, useBellTimes, useCourses, useModules, useSettings, type AcademicYear, type Course } from '@/lib/data'
+import { useAcademicYears, useAssignments, useBellTimes, useCourses, useModules, useSettings, useYoklamaMenusu, type AcademicYear, type Course } from '@/lib/data'
 import { isTeacherP, LEVEL_TR, LEVELS, MODULE_DEFAULTS, type Level, type ModuleId } from '@/lib/roles'
 import { trD } from '@/lib/format'
 import type { ClassRow, Profile } from '@/lib/types'
@@ -1208,6 +1208,52 @@ const LIMITS: [string, string, number][] = [
   ['yoklama.uyari_sari', 'Sarı uyarı (sınırın %’si)', 70],
   ['yoklama.uyari_turuncu', 'Turuncu uyarı (sınırın %’si)', 90],
 ]
+/** Yoklama hangi yöneticinin sol menüsünde ayrı sayfa olsun (0142). Yetki değişmez; seçilmeyen yönetici Yönetim'den girer. */
+function YoklamaMenusu() {
+  const { profile } = useAuth()
+  const q = useYoklamaMenusu()
+  const toast = useToast()
+  const inv = useInvalidate()
+  const [mesgul, setMesgul] = useState(false)
+  const kisiler = useQuery({
+    queryKey: ['yonetim', 'yoneticiler'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('profiles').select('id, full_name, profile_roles!profile_roles_profile_id_fkey!inner(role)').eq('status', 'approved').eq('profile_roles.role', 'admin').order('full_name')
+      if (error) throw error
+      return data as { id: string; full_name: string }[]
+    },
+  })
+  async function degistir(p: { id: string; full_name: string }, acik: boolean) {
+    if (mesgul) return
+    setMesgul(true)
+    const { error } = acik
+      ? await supabase.from('yoklama_menusu').delete().eq('profile_id', p.id)
+      : await supabase.from('yoklama_menusu').insert({ school_id: profile!.school_id, profile_id: p.id })
+    setMesgul(false)
+    if (error) return toast(errText(error)!, 'warn')
+    inv('yoklama_menusu')
+    toast(acik ? `Yoklama, ${p.full_name} menüsünden kalktı` : `Yoklama, ${p.full_name} menüsüne eklendi`)
+  }
+  return (
+    <section className="card a" style={{ ['--d' as string]: 1, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }} aria-label="Yoklama kimin menüsünde görünsün">
+      <h3 style={{ fontSize: 16 }}>Yoklama kimin menüsünde görünsün?</h3>
+      <p className="m" style={{ fontSize: 13 }}>
+        Seçtiğin yönetici, Yoklama’yı sol menüsünden tek dokunuşla açar. Yetkiler değişmez; diğer yöneticiler Yönetim’den girmeye devam eder.
+      </p>
+      {q.isError || kisiler.isError ? (
+        <p className="m">Liste yüklenemedi. Sayfayı yenile.</p>
+      ) : q.isLoading || !kisiler.data ? (
+        <p className="m">Yükleniyor…</p>
+      ) : (
+        kisiler.data.map((p) => {
+          const acik = !!q.data?.includes(p.id)
+          return <Check key={p.id} on={acik} onClick={() => degistir(p, acik)} label={p.full_name} />
+        })
+      )}
+    </section>
+  )
+}
+
 export function YoklamaAyarlari() {
   const s = useSettings()
   const toast = useToast()
@@ -1238,6 +1284,7 @@ export function YoklamaAyarlari() {
       <p className="m a" style={{ fontSize: 13 }}>
         Sınırlar aktif eğitim yılının dönem tarihlerine göre hesaplanır (Eğitim yılları). Raporsuz = “Gelmedi” (+ ayara göre geç kalma). Uyarılar yalnız bilgilendirmedir; sistem karar vermez.
       </p>
+      <YoklamaMenusu />
       <section className="card a" style={{ ['--d' as string]: 1, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }} aria-label="Devamsızlık sınırları">
         <div className="grid2">
           {LIMITS.map(([k, l, d]) => (

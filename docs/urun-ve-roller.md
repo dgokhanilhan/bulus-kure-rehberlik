@@ -73,6 +73,10 @@ Kayıt → `status='pending'`, adminlere bildirim. Admin onayda veli/öğrenci i
 
 Sınıf / okul ortalaması ve sıralama yoktur. Girilmeyen deneme sıfır değil boşluktur. Gelişim yorumu en az 4 denemeden sonra, ilk 3 ve son 3 denemenin ortalamasıyla yazılır; fark soru sayısının %4'ünden küçükse "benzer düzeyde". TYT ve AYT ayrı gösterilir. Tekrar eden konular veli ve öğrencide `aile.yanlis_defteri` ayarına bağlıdır.
 
+## Yoklama menüsü
+
+Yönetim → Yoklama ayarları → "Yoklama kimin menüsünde görünsün?" ile seçilen yönetici Yoklama'yı sol menüsünden açar (0142). Yalnız menü görünümüdür; yetki değişmez, diğer yöneticiler Yönetim → Yoklama'dan girer.
+
 ## Haftalık program
 
 Rehber öğretmen bir öğrenciye günlere ve derslere bölünmüş haftalık çalışma programı hazırlar (0141).
