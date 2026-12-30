@@ -1,7 +1,7 @@
 ﻿# Production veritabanının bu bilgisayara günlük yedeği (Windows Görev Zamanlayıcı ile her gün çalışır).
 # Supabase CLI (bağlı proje, Docker'daki pg_dump) ile üç dosya alınır: roller, şema, veri (auth + public + storage kayıtları).
 # Yedek tarihli .zip olarak $Hedef klasörüne yazılır; $Gun günden eski yedekler silinir. Dosya depolamasındaki fotoğraf,
-# PDF ve ekler $Hedef\dosyalar klasörüne indirilir (güncel tutulur). Geri yükleme: docs/yedekten-donus.md
+# PDF ve eklerin yalnız yeni ya da değişmiş olanları $Hedef\dosyalar klasörüne indirilir. Geri yükleme: docs/yedekten-donus.md
 param(
   [string]$Hedef = "$env:USERPROFILE\Documents\BulusKure-Yedek",
   [int]$Gun = 30
@@ -49,37 +49,50 @@ try {
     if (-not (Select-String -Path $veri -SimpleMatch $t -Quiet)) { throw "Veri dosyasında $t yok." }
   }
 
-  # Dosyalar (galeri fotoğrafları, ekler, logo): tek klasörde güncel tutulur, her gün yeniden indirilir; sistemden silinen
-  # dosya burada kalır (yanlışlıkla silmeye karşı). Hedef "." verilir: CLI "C:\" yolunu adres sanıyor; var olan hedef
-  # klasöre cp gibi kova adıyla kopyalar (dosyalar\<kova>\…), böylece her gün aynı yere yazılır.
+  # Dosyalar (galeri fotoğrafları, ekler, logo): tek klasörde birikir; sistemden silinen dosya burada kalır (yanlışlıkla
+  # silmeye karşı). Aylık trafik kotası için yalnız burada olmayan ya da boyutu / tarihi değişen dosya indirilir.
   $dosyalar = Join-Path $Hedef 'dosyalar'
   New-Item -ItemType Directory -Force $dosyalar | Out-Null
+  $sorgu = "select bucket_id, name, (metadata->>'size')::bigint as boyut, extract(epoch from updated_at)::bigint as zaman from storage.objects where metadata is not null order by 1, 2"
   # Geçici ağ / servis kesintisinde (25.10.2026'da bir kez) 30 sn arayla 3 kez denenir
-  $kovalar = @()
-  $ls = ''
-  for ($deneme = 1; $deneme -le 3 -and -not $kovalar.Count; $deneme++) {
-    if ($deneme -gt 1) { Yaz "Dosya depoları listelenemedi; $deneme. deneme 30 sn sonra."; Start-Sleep 30 }
+  $liste = $null
+  for ($deneme = 1; $deneme -le 3 -and $null -eq $liste; $deneme++) {
+    if ($deneme -gt 1) { Yaz "Dosya listesi alınamadı; $deneme. deneme 30 sn sonra."; Start-Sleep 30 }
     $ErrorActionPreference = 'Continue'
-    $ls = & npx.cmd --prefix $repo supabase storage ls ss:/// --experimental --linked --workdir $repo 2>$null | Out-String
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    $ham = & npx.cmd --prefix $repo supabase db query --linked --read-only -o json --workdir $repo $sorgu 2>$null | Out-String
+    $kod = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
-    # Çıktı terminalde JSON, zamanlayıcıda düz satır ("ekler/"): ikisi de okunur
-    $kovalar = @(([regex]'([A-Za-z0-9_.-]+)/').Matches($ls) | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+    if ($kod -eq 0 -and $ham.IndexOf('{') -ge 0) {
+      try { $c = $ham.Substring($ham.IndexOf('{')) | ConvertFrom-Json; if ($c.PSObject.Properties['rows']) { $liste = @($c.rows) } } catch { $liste = $null }
+    }
   }
-  if (-not $kovalar.Count) { throw "Dosya depoları 3 denemede listelenemedi: $($ls.Trim())" }
-  $toplam = 0
+  if ($null -eq $liste) { throw 'Dosya listesi 3 denemede alınamadı.' }
+  $kovalar = @($liste | ForEach-Object { $_.bucket_id } | Select-Object -Unique)
+  $toplam = $liste.Count
+  $inen = 0
   Push-Location $dosyalar
   try {
-    foreach ($k in $kovalar) {
-      $kod = 1
-      for ($deneme = 1; $deneme -le 3 -and $kod -ne 0; $deneme++) {
+    foreach ($o in $liste) {
+      $yol = "$($o.bucket_id)/$($o.name)"
+      if ($yol -match '(^|/)\.\.(/|$)|[:*?"<>|\\]') { throw "Beklenmeyen dosya adı: $yol" }
+      $yerel = Get-Item -LiteralPath $yol -ErrorAction SilentlyContinue
+      $zaman = [DateTimeOffset]::FromUnixTimeSeconds([long]$o.zaman).UtcDateTime
+      if ($yerel -and $yerel.Length -eq [long]$o.boyut -and $yerel.LastWriteTimeUtc -ge $zaman) { continue }
+      New-Item -ItemType Directory -Force (Split-Path -Parent $yol) | Out-Null
+      $tamam = $false
+      # Yarım inen dosya eskisinin yerine geçmesin: önce .inen adıyla iner, boyutu tutunca yerine konur
+      for ($deneme = 1; $deneme -le 3 -and -not $tamam; $deneme++) {
         if ($deneme -gt 1) { Start-Sleep 30 }
         $ErrorActionPreference = 'Continue'
-        $cikti = & npx.cmd --prefix $repo supabase storage cp -r "ss:///$k" . --experimental --linked --workdir $repo 2>$null | Out-String
-        $kod = $LASTEXITCODE
+        & npx.cmd --prefix $repo supabase storage cp "ss:///$yol" "$yol.inen" --experimental --linked --workdir $repo *> $null
         $ErrorActionPreference = 'Stop'
+        $yeni = Get-Item -LiteralPath "$yol.inen" -ErrorAction SilentlyContinue
+        $tamam = $yeni -and $yeni.Length -eq [long]$o.boyut
       }
-      if ($kod -ne 0) { throw "$k dosyaları 3 denemede indirilemedi." }
-      $toplam += @(Get-ChildItem -Recurse -File $k -ErrorAction SilentlyContinue).Count
+      if (-not $tamam) { throw "$yol 3 denemede indirilemedi." }
+      Move-Item -LiteralPath "$yol.inen" -Destination $yol -Force
+      $inen++
     }
   } finally { Pop-Location }
   $dmb = [math]::Round(((Get-ChildItem -Recurse -File $dosyalar | Measure-Object Length -Sum).Sum) / 1MB, 1)
@@ -89,7 +102,7 @@ try {
   Remove-Item -Recurse -Force $gecici
   $mb = [math]::Round((Get-Item $zip).Length / 1MB, 2)
   Get-ChildItem $Hedef -Filter 'yedek-*.zip' | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$Gun) } | Remove-Item -Force
-  Yaz "TAMAM  $ad.zip ($mb MB) · dosyalar: $toplam dosya, klasör $dmb MB ($($kovalar -join ', '))"
+  Yaz "TAMAM  $ad.zip ($mb MB) · dosyalar: $toplam dosya, yeni inen $inen, klasör $dmb MB ($($kovalar -join ', '))"
 } catch {
   Yaz "HATA  $($_.Exception.Message)"
   if ($gecici -and (Test-Path $gecici)) { Remove-Item -Recurse -Force $gecici }

@@ -43,7 +43,7 @@ test.describe('Açılış bekçisi', () => {
     const src = await page.locator('script[type="module"]').first().getAttribute('src')
     const js = await request.get(src!)
     expect(js.headers()['content-type']).toMatch(/javascript/)
-    expect(js.headers()['cache-control']).toBe('public, max-age=0, must-revalidate')
+    expect(js.headers()['cache-control']).toBe('public, max-age=14400, must-revalidate')
     expect((await request.get('/boot-check.js')).headers()['content-type']).toMatch(/javascript/)
   })
 })

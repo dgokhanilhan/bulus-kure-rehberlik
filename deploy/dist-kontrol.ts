@@ -72,9 +72,9 @@ export function checkDist(dist: string): string[] {
     if (!all?.[k]) errs.push(`_headers "/*" kuralında ${k} yok`)
   if (h.includes('%SUPABASE_')) errs.push('_headers içinde doldurulmamış yer tutucu var')
   for (const p of ['/', '/index.html']) if (!/no-store/.test(headerRule(h, p)?.['cache-control'] ?? '')) errs.push(`_headers "${p}" için Cache-Control no-store değil`)
-  // SPA geri dönüşü eksik asset'e index.html verdiği sürece asset'ler uzun süre önbelleğe alınmamalı (docs/yayin-onbellek.md)
+  // SPA geri dönüşü eksik asset'e index.html verdiği sürece asset'ler 4 saatten uzun önbelleğe alınmamalı (docs/yayin-onbellek.md)
   const ac = headerRule(h, '/assets/*')?.['cache-control'] ?? ''
-  if (/immutable|max-age=[1-9]/.test(ac)) errs.push(`_headers "/assets/*" uzun önbellek içeriyor (${ac}); eksik asset'e dönen index.html kalıcı olur`)
+  if (/immutable/.test(ac) || Number(ac.match(/max-age=(\d+)/)?.[1] ?? 0) > 14400) errs.push(`_headers "/assets/*" uzun önbellek içeriyor (${ac}); eksik asset'e dönen index.html kalıcı olur`)
   if (!existsSync(join(dist, 'boot-check.js'))) errs.push('dist/boot-check.js yok')
   return errs
 }

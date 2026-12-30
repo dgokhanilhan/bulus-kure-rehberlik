@@ -34,7 +34,8 @@ describe('dist bütünlük kontrolü', () => {
     expect(htmlRefs(HTML).sort()).toEqual(['/assets/index-AAA.js', '/assets/index-CCC.css', '/assets/react-BBB.js', '/boot-check.js'])
     expect(chunkRefs('import "./a-1.js";import("./b-2.js");x("./c.css")')).toEqual(['a-1.js', 'b-2.js', 'c.css'])
     expect(chunkRefs('const bundled={"./internal.js":12}; require("./internal.js"); export {x} from "./real.js"')).toEqual(['real.js'])
-    expect(headerRule(HEADERS, '/assets/*')?.['cache-control']).toBe('public, max-age=0, must-revalidate')
+    expect(headerRule(HEADERS, '/assets/*')?.['cache-control']).toBe('public, max-age=14400, must-revalidate')
+    expect(headerRule(HEADERS, '/engine/*')?.['cache-control']).toBe('public, max-age=0, must-revalidate')
     expect(headerRule(HEADERS, '/')?.['cache-control']).toMatch(/no-store/)
   })
 
@@ -60,7 +61,7 @@ describe('dist bütünlük kontrolü', () => {
   })
 
   it('asset\'lere yeniden immutable önbellek konursa yakalanır', () => {
-    writeFileSync(join(dist, '_headers'), HEADERS.replace('public, max-age=0, must-revalidate', 'public, max-age=31536000, immutable'))
+    writeFileSync(join(dist, '_headers'), HEADERS.replace('public, max-age=14400, must-revalidate', 'public, max-age=31536000, immutable'))
     expect(checkDist(dist).join('\n')).toMatch(/uzun önbellek/)
   })
 
