@@ -2,8 +2,17 @@
 // Bu cihazdan bir şey yazıldıysa o andan önce gelen bütün veriler bayat sayılır: kaydettiğini görmeyen ekran kalmaz.
 export const TAZE_SURE = 30_000
 
-/** Yalnız okuyan ya da ekrandaki veriyi etkilemeyen, açılışta ve arka planda kendiliğinden giden çağrılar. Listede olmayan RPC yazma sayılır. */
-const OKUMA = /\/rpc\/(my_conversations|oda_okunmamis|oda_kanallari|acilis_bekleyenler|acilis_yenilikler|child_contacts|requires_mfa|teacher_classes|etkinlik_yaz|hata_kaydet)(\?|$)/
+/**
+ * Açılışta ve sayfa gezerken kendiliğinden giden çağrılar. Listede olmayan RPC yazma sayılır (güvenli taraf).
+ * İlk grup veritabanında STABLE tanımlıdır, yani yazamaz; ikinci grup yalnız günlük tutar, ekrandaki veriyi değiştirmez.
+ */
+const OKUMA_RPC = [
+  'public_school_info', 'requires_mfa', 'teacher_classes', 'my_conversations', 'child_contacts', 'oda_okunmamis', 'oda_kanallari',
+  'acilis_bekleyenler', 'acilis_yenilikler', 'attendance_limits', 'attendance_watchlist', 'aile_hedefleri', 'duyuru_okunma',
+  'etut_ogretmen_branslari', 'etut_deneme_gozetmen_hucreleri', 'etut_deneme_eksiklerim',
+]
+const GUNLUK_RPC = ['etkinlik_yaz', 'hata_kaydet']
+const OKUMA = new RegExp(`/rpc/(${[...OKUMA_RPC, ...GUNLUK_RPC].join('|')})(\\?|$)`)
 
 let sonYazma = 0
 

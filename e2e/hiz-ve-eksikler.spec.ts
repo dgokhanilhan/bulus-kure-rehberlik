@@ -100,10 +100,10 @@ test('ana sayfaya hemen dönünce az önce gelen veri yeniden indirilmez', async
   await page.waitForLoadState('networkidle')
   await menuSayfa(page, 'Takvim')
   await page.waitForLoadState('networkidle')
-  let n = 0
-  page.on('request', (r) => { if (r.method() === 'GET' && r.url().includes('/rest/v1/')) n++ })
+  const istek: string[] = []
+  page.on('request', (r) => { if (r.method() === 'GET' && r.url().includes('/rest/v1/')) istek.push(r.url().split('/rest/v1/')[1]!.slice(0, 60)) })
   await page.goBack()
   await expect(page.getByRole('heading', { name: /^Merhaba/ })).toBeVisible()
   await page.waitForTimeout(1500)
-  expect(n, 'eskiden 11-17 istek').toBeLessThanOrEqual(3)
+  expect(istek.length, `eskiden 11-17 istek: ${istek.join(' · ')}`).toBeLessThanOrEqual(3)
 })
