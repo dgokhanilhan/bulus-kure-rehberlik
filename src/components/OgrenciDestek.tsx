@@ -117,18 +117,18 @@ function Foto({ yol, alt }: { yol: string; alt: string }) {
 }
 
 /** Çözemedim: öğrenci/veli fotoğrafla soru gönderir, yanıtı burada görür */
-export function Cozemedim({ sid, veli }: { sid: string; veli: boolean }) {
+export function Cozemedim({ sid, veli, ilkAcik = false, ilkNot = '' }: { sid: string; veli: boolean; /** Form açık gelsin (haftalık programdan) */ ilkAcik?: boolean; ilkNot?: string }) {
   const { profile } = useAuth()
   const q = useSoruTalepler(sid)
   const gonder = useSoruGonder(profile?.school_id ?? undefined, sid)
   const sil = useSoruSil()
   const toast = useToast()
-  const [acik, setAcik] = useState(false)
+  const [acik, setAcik] = useState(ilkAcik)
   const ogretmenler = useSoruOgretmenleri(sid, acik)
   const dersler = useMemo(() => soruDersleri(ogretmenler.data ?? []), [ogretmenler.data])
   const [ders, setDers] = useState('')
   const [ogretmenId, setOgretmenId] = useState('')
-  const [aciklama, setAciklama] = useState('')
+  const [aciklama, setAciklama] = useState(ilkNot)
   const [dosya, setDosya] = useState<File | null>(null)
   const girdi = useRef<HTMLInputElement>(null)
   return (

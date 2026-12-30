@@ -32,6 +32,7 @@ export const NTYPES: Record<string, { label: string; icon: IconName }> = {
   oda: { label: 'Öğretmenler Odası', icon: 'cup' },
   servis: { label: 'Servis', icon: 'bell' },
   quiz: { label: 'Quiz sonucu', icon: 'task' },
+  program: { label: 'Haftalık program', icon: 'cal' },
   sistem: { label: 'Sistem', icon: 'warn' },
   diger: { label: 'Genel', icon: 'bell' },
 }
@@ -67,7 +68,10 @@ export function useOpenNotification() {
       }
     }
     else if (L.page === 'ogretmenler-odasi' && L.kanal) to = `/ogretmenler-odasi?sekme=sohbet&kanal=${encodeURIComponent(L.kanal)}`
-    else if (L.page) to = L.tab ? `/${L.page}?sekme=${L.tab}` : `/${L.page}`
+    else if (L.page === 'haftalik-program') {
+      to = '/haftalik-program'
+      if (L.sid && L.sid !== activeStudent?.id) switchStudent(L.sid) // birden çok çocuğu olan veli
+    } else if (L.page) to = L.tab ? `/${L.page}?sekme=${L.tab}` : `/${L.page}`
     if (!to) return
     if (!izinli(to)) return toast('Bu bildirimin sayfası şu anda kapalı.', 'warn')
     nav(to)

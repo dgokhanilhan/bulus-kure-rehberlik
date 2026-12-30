@@ -49,3 +49,9 @@ Prototipte (`prototype/prototip.html`) bu senaryoların hepsi çalışıyor; ger
 ## 7. Sınıflar ve etüt
 1. 8/B · Matematik → en zor konuya tıkla → yanlış yapan öğrenciler → öğrenciye git.
 2. Etüt: yalnız Cumartesi günleri listelenir, saatler 09–10…12–13; dolu saat seçilemez; "+ Konu ekle" çalışır; şube öğrencilerine ve velilerine bildirim.
+
+## 8. Haftalık program
+1. Rehber → öğrenci dosyası → Takip → Haftalık program → Excel'den aktar → hafta seç, bir işi düzelt, taslak kaydet: veli ve öğrenci görmez.
+2. İş ekle (iki güne), birini sil, rehber notu yaz, yayınla: aile görür ve bildirim alır; rehber notunu görmez.
+3. Öğrenci telefonda Yaptım + soru sayısı, Yapamadım, kitap ve sayfa yazar; veli aynısını izler, düğme görmez.
+4. Rehber listede ilerlemeyi görür, kalanı sonraki haftaya taşır. Branş öğretmeninde sekme ve liste yoktur.

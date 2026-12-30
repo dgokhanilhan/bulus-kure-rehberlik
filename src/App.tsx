@@ -63,6 +63,7 @@ function RaporlarPage() {
   const { role } = useAuth()
   return role === 'veli' || role === 'ogrenci' ? <AileRaporlar /> : <RaporMerkezi />
 }
+const HaftalikProgramPage = lazy(() => import('@/pages/HaftalikProgramPage'))
 const HedefimPage = lazy(() => fam().then((m) => ({ default: m.HedefimPage })))
 const Wait = () => (
   <p className="m" style={{ padding: 20 }}>
@@ -96,6 +97,7 @@ const PAGES: Record<PageId, JSX.Element> = {
   quizler: <QuizPage />,
   'ogretmenler-odasi': <OgretmenlerOdasi />,
   hedefim: <HedefimPage />,
+  'haftalik-program': <HaftalikProgramPage />,
   bbts: <BbtsPage />,
 }
 
