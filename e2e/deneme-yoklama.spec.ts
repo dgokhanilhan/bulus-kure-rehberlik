@@ -209,3 +209,37 @@ test('deneme: takvimden ekle, gözetmen, çakışan etüt, yoklama korunur, tari
   await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
   await expect.poll(async () => (await hucreler()).filter((h) => (h.aciklama ?? '').startsWith('Deneme') || (h.konu ?? '').startsWith('Deneme')).length).toBe(0)
 })
+
+test('gözetmen denemenin ilk dersinde başka sınıftaysa yoklama listesi sonraki boş dersine yazılır ve onu görür', async ({ page }) => {
+  await temizle()
+  const fen = (await svc.from('profiles').select('id, full_name').eq('email', 'fen@buluskure.k12.tr').single()).data!
+  const siniflar = (await svc.from('classes').select('id, name').eq('school_id', SCHOOL).in('name', ['8/A', '8/B'])).data!
+  const [a, b] = ['8/A', '8/B'].map((n) => siniflar.find((c) => c.name === n)!)
+  const ogrA = (await svc.from('students').select('id').eq('class_id', a!.id).is('archived_at', null)).data!
+  const ogrB = (await svc.from('students').select('id, full_name, class_name').eq('class_id', b!.id).is('archived_at', null).limit(1)).data![0]!
+  const saatler = [['09:20', '10:00'], ['10:10', '10:50'], ['11:00', '11:40'], ['11:50', '12:30'], ['12:40', '13:20']].map(([bas, bit]) => ({ bas, bit }))
+  const gun = (await svc.from('etut_gunler').insert({ school_id: SCHOOL, tarih: TARIH, kademe: 'ortaokul', saatler }).select('id').single()).data!
+  const h2 = (await svc.from('etut_hucreler').insert({ gun_id: gun.id, school_id: SCHOOL, ders: 2, teacher_id: fen.id, teacher_name: fen.full_name, tur: 'etut', konu: 'Yazılı Çalışması' }).select('id').single()).data!
+  await svc.from('etut_ogrenciler').insert({ hucre_id: h2.id, gun_id: gun.id, school_id: SCHOOL, ders: 2, student_id: ogrB.id, student_name: ogrB.full_name, class_name: ogrB.class_name })
+  const dn = await svc.from('etut_denemeler').insert({ school_id: SCHOOL, tarih: TARIH, kademe: 'ortaokul', ad: BASLIK, class_ids: [a!.id], oturumlar: [{ ad: 'TYT', bas: '10:15', sure: 165, gozetmen: { [a!.id]: fen.id } }] })
+  expect(dn.error).toBeNull()
+
+  await login(page, ...DEMO.rehber)
+  await menu(page).filter({ hasText: 'Etüt' }).click()
+  await page.getByLabel('Cumartesi').first().selectOption(TARIH)
+  await expect(page.getByRole('button', { name: `${fen.full_name} 2. ders` })).toContainText('Yazılı Çalışması')
+  const liste = page.getByRole('button', { name: `${fen.full_name} 3. ders` })
+  await expect(liste).toContainText('GÖZETMEN · TYT (10:15–13:00) · 8/A')
+  await expect(liste).toContainText(`Yoklama · ${ogrA.length} öğrenci`)
+  await page.screenshot({ path: 'test-results/deneme-liste-3.png' })
+  await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
+  await expect(page.getByText('Taslak kaydedildi')).toBeVisible()
+  await svc.from('etut_gunler').update({ durum: 'yayinda' }).eq('id', gun.id)
+
+  const c = createClient(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_ANON_KEY!, { auth: { persistSession: false, autoRefreshToken: false } })
+  await c.auth.signInWithPassword({ email: 'fen@buluskure.k12.tr', password: 'Fen12345!' })
+  const yk = (await c.from('etut_hucreler').select('id, ders, etut_ogrenciler(student_id)').eq('gun_id', gun.id).like('aciklama', 'Deneme yoklaması%')).data!
+  expect(yk.map((x) => [x.ders, x.etut_ogrenciler.length])).toEqual([[3, ogrA.length]])
+  // Yetkisi var; yalnız gün gelmediği için reddedilir
+  expect((await c.rpc('etut_yoklama', { p_hucre: yk[0]!.id, p_ogrenci: ogrA[0]!.id, p_durum: 'geldi' })).error?.message).toContain('etüt günü')
+})
