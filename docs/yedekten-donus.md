@@ -4,7 +4,7 @@ Günlük yerel yedek: `scripts/yerel-yedek.ps1`, Windows Görev Zamanlayıcı'da
 kapalıysa ilk açılışta). Yedekler `Belgeler\BulusKure-Yedek\yedek-YYYY-MM-DD_SSDD.zip`, 30 gün tutulur; sonuçlar `yedek.log`'da.
 
 Her zip üç dosya içerir: `roller.sql`, `sema.sql`, `veri.sql` (public + auth + storage kayıtları). Fotoğraf, PDF ve ekler
-`Belgeler\BulusKure-Yedek\dosyalar\<kova>\…` klasöründe güncel tutulur (her gün indirilir; sistemden silinen dosya burada kalır).
+`Belgeler\BulusKure-Yedek\dosyalar\<kova>\…` klasöründe birikir (her gün yalnız yeni ya da değişmiş dosya iner; sistemden silinen dosya burada kalır).
 
 ## Yeni bir Supabase projesine geri yükleme
 

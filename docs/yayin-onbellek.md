@@ -33,6 +33,16 @@ Yayın sırasında yeni index.html bir kullanıcıya ulaşıp ilgili JS dosyası
   Sorun varsa derleme düşer ve yayın çıkmaz. CI'ya da `npm run build` eklendi.
 - Service worker yok; eklenmedi. `_redirects` (SPA yönlendirmesi) değişmedi.
 
+## Aralık 2026: 4 saatlik asset önbelleği
+
+Cloudflare'deki **Browser Cache TTL = 4 saat** ayarı bu dosyadaki kuralları eziyor, `max-age=0` yazan her dosyayı (adı sabit olan `/engine/*` dahil) 4 saat saklatıyordu. Artık:
+
+- Cloudflare → Caching → Configuration → Browser Cache TTL: **Respect Existing Headers**;
+- `/assets/*` için 4 saat (`max-age=14400`) burada açıkça yazılı: canlıdaki davranış aynı kalır, sayfalar arası gezinti hızlıdır;
+- `/engine/*` ve `/program-ocr/*` her seferinde doğrulanır: PDF okuyucudaki düzeltme yayınla birlikte geçerli olur.
+
+`deploy/dist-kontrol.ts` 4 saatten uzun süreyi reddeder.
+
 ## Uzun asset önbelleğine geri dönmek istenirse
 
 Önce eksik asset'in index.html değil **404** dönmesi sağlanmalı. Bunun iki yolu var: `/assets/*` için küçük bir Pages Function (HTML dönen yanıtı 404'e çevirir) ya da Cloudflare'de bir kural. Ardından `deploy/dist-kontrol.ts`'teki "uzun önbellek" denetimi gevşetilir. Bu yapılmadan `immutable` geri konmamalı.
