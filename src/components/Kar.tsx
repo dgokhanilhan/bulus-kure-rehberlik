@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react'
 import { useAuth } from '@/auth/AuthProvider'
 import { Icon } from '@/components/Icon'
-import { karSec, useKar } from '@/lib/kar'
+import { KAR_YAGAR, karSec, useKar } from '@/lib/kar'
 import { karSahnesi, manzaraKur } from '@/lib/karCizim'
 import { sayfaOturunca } from '@/lib/sayfaOturunca'
 import '@/styles/kar.css'
@@ -25,7 +25,7 @@ export function KarSahne() {
   const kim = profile?.id ?? 'giris'
   useEffect(() => {
     if (!acik) return
-    if (yagdi.has(kim)) return karSahnesi(false, () => {})
+    if (!KAR_YAGAR || yagdi.has(kim)) return karSahnesi(false, () => {})
     // İlk açılışta önce sayfa: kar, içerik yerleşip telefon boşa çıkınca başlar
     let kaldir: (() => void) | undefined
     const vazgec = sayfaOturunca(() => (kaldir = karSahnesi(true, () => yagdi.add(kim))))

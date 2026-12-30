@@ -264,7 +264,11 @@ export function useHomeworkProgress(enabled: boolean) {
   return useQuery({
     queryKey: ['homework_students', 'progress'],
     enabled,
-    queryFn: () => all<{ homework_id: string; status: HwStatus }>(supabase.from('homework_students').select('homework_id, status').limit(20000)),
+    // Sayfalı: tek istek en çok 1000 satır döner (.limit(20000) sessizce 1000'de kesiliyordu)
+    queryFn: () =>
+      pages<{ homework_id: string; status: HwStatus }>((a, b) =>
+        supabase.from('homework_students').select('homework_id, status').order('homework_id').order('student_id').range(a, b),
+      ),
   })
 }
 
@@ -507,15 +511,15 @@ export interface Conversation {
   last_body: string | null
   unread: number
 }
-/** Yazışmalarım (yönetici: okulun bütün yazışmaları). 30 sn'de bir tazelenir. */
-export function useConversations(enabled = true) {
+/** Yazışmalarım (yönetici: okulun bütün yazışmaları). Menü rozeti 2 dk'da bir, İletişim sayfası açıkken 30 sn'de bir tazelenir. */
+export function useConversations(enabled = true, tazeleme = 120_000) {
   const dual = useDualMode()
   return useQuery({
     queryKey: ['conversations'],
     enabled,
     // İki rollü hesap: veli olarak yalnız veli sıfatıyla, öğretmen olarak yalnız öğretmen sıfatıyla yazışmalar
     select: dual ? (l: Conversation[]) => l.filter((c) => (dual.as === 'veli' ? c.parent_id : c.teacher_id) === dual.uid) : undefined,
-    refetchInterval: 30_000,
+    refetchInterval: tazeleme,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('my_conversations')
       if (error) throw error

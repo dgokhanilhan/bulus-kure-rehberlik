@@ -1,3 +1,4 @@
+import { tazelik } from '@/lib/tazelik'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -47,6 +48,8 @@ const RETRY = 'bk.parca-yeniden'
 // Hata sınırı yenileme sürerken "Yeni sürüm yükleniyor…" gösterir; bu durum hata olarak kaydedilmez.
 // Parça önbelleği atlanarak yeniden indirilir: sunucu eksik parça yerine index.html döndürdüyse tarayıcı onu saklar.
 window.addEventListener('vite:preloadError', (e) => {
+  // İnternet yokken yenilemek uygulamayı kapatır (tarayıcının hata sayfası): hata sınırı uyarır, uygulama açık kalır
+  if (!navigator.onLine) return
   try {
     if (sessionStorage.getItem(RETRY)) return
     sessionStorage.setItem(RETRY, '1')
@@ -60,7 +63,7 @@ window.addEventListener('vite:preloadError', (e) => {
 window.addEventListener('error', (e) => hataBildir('js', e.error ?? e.message))
 window.addEventListener('unhandledrejection', (e) => hataBildir('promise', e.reason))
 const qc = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: tazelik } },
   // Düşen veri sorgusu (yetki, zaman aşımı, ağ): hangi sorgu olduğu ilk anahtarla birlikte kaydedilir
   queryCache: new QueryCache({ onError: (e, q) => hataBildir('veri', e, String(q.queryKey[0] ?? '')) }),
 })

@@ -189,15 +189,12 @@ export function OzetPage() {
             aria-label="LGS gelişimi"
           >
             <h2 className="sec">Gelişim</h2>
-            <div style={{ overflowX: 'auto' }}>
-              <div style={{ minWidth: 460 }}>
-                {ex.length ? (
-                  <LineChart values={nets} labels={ex.map((x) => denemeKisaAd(x.exam))} adlar={ex.map((x) => x.exam.name)} onSelect={(i) => setExam(ex[i]!.exam.id)} />
-                ) : (
-                  <div className="empty">Henüz deneme yok.</div>
-                )}
-              </div>
-            </div>
+            {/* Kaydırma LineChart'ın içinde: telefonda en son deneme görünür açılır */}
+            {ex.length ? (
+              <LineChart values={nets} labels={ex.map((x) => denemeKisaAd(x.exam))} adlar={ex.map((x) => x.exam.name)} onSelect={(i) => setExam(ex[i]!.exam.id)} />
+            ) : (
+              <div className="empty">Henüz deneme yok.</div>
+            )}
             <span className="m" style={{ fontSize: 13 }}>
               {veli
                 ? `Deneme adına tıklayarak ders sonuçlarını görebilirsiniz.`
@@ -365,7 +362,7 @@ export function GorevlerPage() {
       <h1 className="hd a">{veli ? `${gen(s.full_name.split(' ')[0]!)} görevleri` : 'Görevlerim'}</h1>
       <ChildPicker list={list} s={s} choose={choose} />
       {!veli && <p className="m a">Çözdükçe işaretle; öğretmenin ilerlemeni görür.</p>}
-      {tasks.isLoading ? null : <TaskList tasks={ts} mode={veli ? 'view' : 'student'} etki={ds ? (t) => gorevEtkisi(ds, s.id, t) : undefined} />}
+      {tasks.isError ? <VeriDurumu sorgular={[tasks]} /> : tasks.isLoading ? null : <TaskList tasks={ts} mode={veli ? 'view' : 'student'} etki={ds ? (t) => gorevEtkisi(ds, s.id, t) : undefined} />}
     </>
   )
 }
@@ -379,7 +376,7 @@ export function GorusmelerPage() {
     <>
       <h1 className="hd a">Görüşmeler</h1>
       <ChildPicker list={list} s={s} choose={choose} />
-      {meetings.isLoading ? null : <MeetingList meetings={gs} studentName={() => s.full_name} canRespond />}
+      {meetings.isError ? <VeriDurumu sorgular={[meetings]} /> : meetings.isLoading ? null : <MeetingList meetings={gs} studentName={() => s.full_name} canRespond />}
     </>
   )
 }
@@ -393,7 +390,9 @@ export function RaporlarPage() {
   return (
     <>
       <h1 className="hd a">Raporlar</h1>
-      {reports.data?.length ? (
+      {reports.isError ? (
+        <VeriDurumu sorgular={[reports]} />
+      ) : reports.data?.length ? (
         <section className="card a" style={{ ['--d' as string]: 1, overflow: 'hidden' }}>
           {reports.data.map((x) => (
             <button className="srow" key={x.id} onClick={() => openReport({ id: x.id })} data-testid="report-row">

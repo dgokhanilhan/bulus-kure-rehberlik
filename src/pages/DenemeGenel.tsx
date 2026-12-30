@@ -152,7 +152,7 @@ export function GenelSihirbaz({ source, onCancel }: { source: GenelSource; onCan
     setDone(data)
     if (data.duplicate) toast('Bu dosya daha önce içe aktarılmış; yeni kayıt açılmadı.', 'warn')
     else toast(`${meta.name.trim()} ${meta.status === 'yayinda' ? 'yayınlandı' : 'taslak olarak kaydedildi'}`)
-    refresh('dataset', 'exams-list', 'exams-admin', 'students', 'exam_imports', 'unresolved_outcomes')
+    refresh('dataset', 'genel-dataset', 'genel-items', 'exams-list', 'exams-admin', 'students', 'exam_imports', 'unresolved_outcomes')
   }
 
   async function repairPdf(topicsOnly = false) {
@@ -176,7 +176,7 @@ export function GenelSihirbaz({ source, onCancel }: { source: GenelSource; onCan
     setBusy(false)
     if (error) return toast(error.message, 'warn')
     toast(topicsOnly ? `${data.topics} konu bilgisi tamamlandı; puan, net ve cevaplar korundu.` : `${data.items} soru bilgisi tamamlandı; mevcut sayısal sonuçlar korundu.`)
-    refresh('dataset', 'genel-dataset', 'exam_items', 'exams-list', 'exams-admin', 'unresolved_outcomes')
+    refresh('dataset', 'genel-dataset', 'genel-items', 'exam_items', 'exams-list', 'exams-admin', 'unresolved_outcomes')
     onCancel()
   }
   async function publishNow() {
@@ -185,7 +185,7 @@ export function GenelSihirbaz({ source, onCancel }: { source: GenelSource; onCan
     if (error) return toast('Yayınlanamadı.', 'warn')
     toast('Yayınlandı')
     set({ status: 'yayinda' })
-    refresh('dataset', 'exams-list', 'exams-admin')
+    refresh('dataset', 'genel-dataset', 'genel-items', 'exams-list', 'exams-admin')
   }
 
   if (done)

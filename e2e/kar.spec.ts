@@ -20,8 +20,7 @@ test('telefonda veli: süs ve kutlama görünür, menüden kapatılır, seçim k
   await denetle(page, 'tel-giris')
   await login(page, ...DEMO.veli)
   await expect(page.getByText('Yeni yılınız kutlu olsun')).toBeVisible()
-  await expect(page.getByTestId('kar-yagis')).toHaveCSS('z-index', '-1') // yazıların arkasında yağar
-  await expect(page.getByTestId('kar-yagis'), 'yağış kısa sürer').toHaveCount(0, { timeout: 25_000 })
+  await expect(page.getByTestId('kar-yagis'), 'yağış kapalı (telefonu yoruyordu)').toHaveCount(0)
   await expect(page.locator('main .as-hero > .kar-ortu')).toHaveCount(1)
   await denetle(page, 'tel-veli')
   // Ana sayfaya dönünce yeniden yağmaz, biriken kar durur
