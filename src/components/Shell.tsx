@@ -5,11 +5,11 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase, SOURCE_URL } from '@/lib/supabase'
 import { gateOf, useAuth } from '@/auth/AuthProvider'
-import { menuGruplari, navItems, ROLE_HINT, ROLE_TR, SWITCH_TR, type NavItem } from '@/lib/roles'
+import { menuGruplari, navItems, ROLE_HINT, ROLE_TR, SWITCH_TR, yoklamaEkle, type NavItem } from '@/lib/roles'
 import { menuAyarla, useAyar } from '@/lib/ayarlar'
 import { useEtkinlikKaydi, useEtkinlikYetki } from '@/lib/etkinlik'
 import { useOdaOkunmamis } from '@/lib/odaData'
-import { useConversations, useFamilyTracks, useModules, useSettings } from '@/lib/data'
+import { useConversations, useFamilyTracks, useModules, useSettings, useYoklamaMenusu } from '@/lib/data'
 import type { Notification } from '@/lib/types'
 import { ago } from '@/lib/format'
 import { Icon, SchoolLogo } from './Icon'
@@ -353,7 +353,8 @@ export function AppShell() {
   const mods = useModules()
   const fam = useFamilyTracks(role === 'veli' || role === 'ogrenci')
   const ayar = useAyar()
-  const tumu = menuAyarla(navItems(role!, mods, fam), role!, ayar)
+  const yokMenu = useYoklamaMenusu()
+  const tumu = yoklamaEkle(menuAyarla(navItems(role!, mods, fam), role!, ayar), role!, mods, !!session && !!yokMenu.data?.includes(session.user.id))
   // Veli / öğrenci: menüde grup başları (S44); grubun öteki sayfaları sayfa üstünde alt sekme
   const gruplar = menuGruplari(tumu, role!)
   const items = gruplar.map((g) => g.bas)
