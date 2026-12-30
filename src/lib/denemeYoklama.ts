@@ -3,7 +3,7 @@
 // program dersleri meşgul sayılır. Saf mantık; Program ekranı her çizimde çalıştırır:
 //   * Denemedeki öğrenciler deneme saatlerinde meşgul: başka etütten çıkarılır (öğrencisi kalmayan hücre kalkar), etüt
 //     sınıfına yazılmaz.
-//   * 1. oturumun gözetmenine, oturumun örtüştüğü ilk derste o sınıfın listesiyle sıradan bir etüt hücresi yazılır
+//   * 1. oturumun gözetmenine, oturumun örtüştüğü ve kendisinin boş olduğu ilk derste o sınıfın listesiyle sıradan bir etüt hücresi yazılır
 //     ("Deneme yoklaması (…)"); Etütlerim, veli programı, PDF ve rapor olduğu gibi çalışır. Yoklamayı o sınıfın bütün
 //     oturum gözetmenleri alır (0123: etut_deneme_gozetmeni); liste tek hücrede, yoklama tek kayıt. Program'da gözetmen kutusu
 //     gibi görünür.
@@ -180,9 +180,12 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
           )
           continue
         }
+        const anahtarOf = (x: number) => `${d.id}|${oi}|${ad(t.name)}|${x}`
+        // Liste, gözetmenin bu oturumda boş olduğu ilk derse yazılır (ilk derste başka işi varsa sonrakine); hiç boş dersi yoksa yazılamaz
+        const listeDers = oi === 0 ? dersler.find((x) => birlesik.has(anahtarOf(x)) || (!dolu.get(ad(t.name))?.has(x) && !dnIsaret.has(`${ad(t.name)}|${x}`))) : undefined
         for (const x of dersler) {
-          const yoklama = oi === 0 && x === dersler[0]
-          const anahtar = `${d.id}|${oi}|${ad(t.name)}|${x}`
+          const yoklama = x === listeDers
+          const anahtar = anahtarOf(x)
           const ortak = birlesik.get(anahtar)
           if (ortak) {
             if (yoklama) {
@@ -193,7 +196,7 @@ export function denemeUygula(g: DnGirdi): DnSonuc {
           }
           if (dnIsaret.has(`${ad(t.name)}|${x}`)) continue
           if (dolu.get(ad(t.name))?.has(x)) {
-            uyarilar.push(`${t.name} ${x}. derste başka bir işte; ${d.ad} · ${s.ad} gözetmenliği${yoklama ? ' ve yoklaması' : ''} yazılamadı.`)
+            uyarilar.push(`${t.name} ${x}. derste başka bir işte; ${d.ad} · ${s.ad} gözetmenliği${oi === 0 && !listeDers ? ' ve yoklaması' : ''} yazılamadı${oi === 0 && listeDers && x < listeDers ? `, yoklama listesi ${listeDers}. derse yazıldı` : ''}.`)
             continue
           }
           dnIsaret.add(`${ad(t.name)}|${x}`)

@@ -142,6 +142,22 @@ describe('Cumartesi programında deneme', () => {
     expect(uygula(sonra.hucreler, []).hucreler.filter(denemeHucresiMi)).toEqual([])
   })
 
+  it('gözetmen denemenin ilk dersinde doluysa liste boş olduğu ilk derse yazılır', () => {
+    // TYT 09:55–12:40: 2–5. ders; gözetmenin 2. derste başka sınıfla etüdü var, iki sınıf tek salonda
+    const tyt: EtutDeneme = { ...lgs([{}, {}]), ad: 'TYT', oturumlar: [{ ad: 'TYT', bas: '09:55', sure: 165, gozetmen: { c8a: 'oz', c8b: 'oz' } }] }
+    const r = uygula([h(2, 'Öğretmen A', ['x1'])], [tyt])
+    expect(r.hucreler.map((x) => `${x.ders}|${x.tur}|${x.ogrenciler.join()}`)).toEqual(['2|etut|x1', '3|etut|a1,a2,b1', '4|mesgul|', '5|mesgul|'])
+    expect(r.hucreler[1]!.aciklama).toBe('Deneme yoklaması (09:55–12:40)')
+    expect(r.uyarilar[0]).toBe('Öğretmen A 2. derste başka bir işte; TYT · 8/A gözetmenliği yazılamadı, yoklama listesi 3. derse yazıldı.')
+    expect(listesizSiniflar(r.hucreler, tyt, (id) => SINIF[id] ?? null)).toEqual([])
+    // Yeniden hesaplanınca aynı kalır
+    expect(hucreImza(uygula(r.hucreler, [tyt]).hucreler)).toBe(hucreImza(r.hucreler))
+    // Bütün derslerde doluysa liste yazılamaz ve uyarılır
+    const dolu = uygula([2, 3, 4, 5].map((d) => h(d, 'Öğretmen A', ['x1'])), [tyt])
+    expect(dolu.hucreler.filter(denemeHucresiMi)).toEqual([])
+    expect(dolu.uyarilar[0]).toContain('gözetmenliği ve yoklaması yazılamadı')
+  })
+
   it('etüt sınıfı: denemedeki öğrenci deneme saatinde boş sayılmaz', () => {
     const d = lgs([{ c8a: 'oz', c8b: 'go' }, { c8a: 'do', c8b: 'se' }])
     const r = uygula([h(5, 'Öğretmen E', ['a1']), h(3, 'Ebru', ['x1'])], [d])
