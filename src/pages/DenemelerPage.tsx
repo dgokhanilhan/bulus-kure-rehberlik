@@ -186,7 +186,7 @@ export default function DenemelerPage() {
     if (yz?.hata) toast('Yüzdelik dilimler eklenemedi; sonuçlar etkilenmedi. "Yüzdelikleri PDF\'ten tamamla" ile yeniden deneyebilirsin.', 'warn')
     if (!queued) toast('Eşleşmeyen kazanımlar Eşleşmeyen hedefler listesine eklenemedi; sonuçlar etkilenmedi.', 'warn')
     if (!linked) toast('Deneme yayınlandı ama kazanım listesine bağlanamadı; sonuçlar etkilenmedi.', 'warn')
-    refresh('dataset', 'exams-list', 'students', 'unresolved_outcomes', 'yaklasan')
+    refresh('dataset', 'genel-dataset', 'genel-items', 'exams-list', 'students', 'unresolved_outcomes', 'yaklasan')
   }
 
   const [del, setDel] = useState<ExamRow | null>(null)
@@ -198,7 +198,7 @@ export default function DenemelerPage() {
     if (error) return error.message || 'Silinemedi.'
     toast(`${e.name} silindi`)
     setDel(null)
-    refresh('dataset', 'exams-list', 'students', 'reports')
+    refresh('dataset', 'genel-dataset', 'genel-items', 'exams-list', 'students', 'reports')
     return null
   }
 
@@ -217,14 +217,14 @@ export default function DenemelerPage() {
     const { error } = await supabase.rpc('set_exam_status', { p_exam: e.id, p_status: status, p_notify: status === 'yayinda' })
     if (error) return toast(error.message || 'Değiştirilemedi.', 'warn')
     toast(`${e.name} ${status === 'yayinda' ? 'yayınlandı' : 'arşive alındı'}`)
-    refresh('dataset', 'exams-list', 'exams-admin', 'reports')
+    refresh('dataset', 'genel-dataset', 'genel-items', 'exams-list', 'exams-admin', 'reports')
   }
 
   async function setTopicsHidden(e: ExamRow, hidden: boolean) {
     const { error } = await supabase.rpc('set_exam_topics_hidden', { p_exam: e.id, p_hidden: hidden })
     if (error) return toast(error.message || 'Değiştirilemedi.', 'warn')
     toast(hidden ? `${e.name}: konular gizlendi; puan ve netler aynen duruyor` : `${e.name}: konular yeniden gösteriliyor`)
-    refresh('dataset', 'genel-dataset', 'exams-list', 'reports')
+    refresh('dataset', 'genel-dataset', 'genel-items', 'exams-list', 'reports')
   }
 
   const idx = ['drop', 'read', 'review', 'done'].indexOf(step)

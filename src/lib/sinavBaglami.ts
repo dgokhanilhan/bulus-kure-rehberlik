@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from './supabase'
 import { pages } from './sayfali'
+import { VERI_SETI_STALE } from './onbellek'
 import { useDataset } from './data'
 import { examFamily, examStage } from './denemeGenel'
 import { profileFor, useExamProfiles, useExamTemplates, useGenelDataset } from './denemeData'
@@ -18,7 +19,8 @@ export function useGenelItems(enabled = true) {
   return useQuery({
     queryKey: ['genel-items'],
     enabled,
-    staleTime: 60_000,
+    // Yalnız deneme yüklenince değişir; o ekranlar 'genel-items'i kendisi tazeler
+    staleTime: VERI_SETI_STALE,
     queryFn: () =>
       pages<ItemRow & { exams?: unknown }>((a, b) =>
         supabase

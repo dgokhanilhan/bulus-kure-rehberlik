@@ -2,6 +2,7 @@
 // öğrenci yalnız haftalik_isaretle ile işaretler; branş öğretmenine hiçbir satır gelmez.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
+import { addDays } from './format'
 import type { HaftalikProgram, IsDurumu, ProgramIsi, YeniIs } from './haftalikProgram'
 
 const SECIM = 'id, student_id, baslangic, gun_sayisi, durum, aciklama, isler:haftalik_is(*), rehber_notu:haftalik_program_not(metin)'
@@ -25,7 +26,7 @@ export function useHaftalikProgramlar(sid: string | undefined, yayinda = false) 
 export type TakipSatiri = Pick<HaftalikProgram, 'id' | 'student_id' | 'baslangic' | 'gun_sayisi' | 'durum'> & {
   isler: Pick<ProgramIsi, 'gun' | 'ders' | 'durum' | 'soru' | 'isaret_at' | 'tasindi_at'>[]
 }
-/** Bugünü içeren programlar (rehberlik takip listesi). */
+/** Bugünü içeren ve önümüzdeki iki haftada başlayacak programlar (rehberlik takip listesi). */
 export function useHaftalikTakip(bugun: string, enIlk: string) {
   return useQuery({
     queryKey: ['haftalik', 'takip', bugun],
@@ -33,7 +34,7 @@ export function useHaftalikTakip(bugun: string, enIlk: string) {
       const { data, error } = await supabase
         .from('haftalik_program')
         .select('id, student_id, baslangic, gun_sayisi, durum, isler:haftalik_is(gun, ders, durum, soru, isaret_at, tasindi_at)')
-        .lte('baslangic', bugun)
+        .lte('baslangic', addDays(bugun, 14))
         .gte('baslangic', enIlk)
         .order('baslangic', { ascending: false })
       if (error) throw new Error(error.message)

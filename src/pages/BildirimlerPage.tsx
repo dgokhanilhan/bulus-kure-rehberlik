@@ -9,6 +9,7 @@ import { ago, todayISO } from '@/lib/format'
 import type { Notification } from '@/lib/types'
 import { Seg } from '@/components/Indicator'
 import { Icon } from '@/components/Icon'
+import { VeriDurumu } from '@/components/VeriDurumu'
 
 export default function BildirimlerPage() {
   const { profile, role } = useAuth()
@@ -83,7 +84,9 @@ export default function BildirimlerPage() {
         </label>
       </div>
       <section className="card a" style={{ ['--d' as string]: 2, overflow: 'hidden' }} aria-label="Bildirim listesi">
-        {list.length ? (
+        {q.isError && !q.data ? (
+          <VeriDurumu sorgular={[q]} padding={16} />
+        ) : list.length ? (
           gunler.map((g) => (
             <div key={g.gun} role="group" aria-label={g.baslik}>
               <h2 className="bgun">{g.baslik}</h2>

@@ -1,6 +1,7 @@
 // İletişim (veli–öğretmen mesajlaşması) ve Duyurular (okul / kademe / sınıf) ayrı sayfalar (0010).
 // Eski /iletisim?sekme=duyurular bağlantıları /duyurular'a yönlenir (App).
 // Kim neyi görür ve kime yazar veritabanında (RLS + fonksiyonlar) zorlanır; bu ekran yalnız arayüzdür.
+import { VeriDurumu } from '@/components/VeriDurumu'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BosDurum, Cip, EylemMenusu, SayfaBasligi } from '@/components/ui'
 import { Navigate, useSearchParams } from 'react-router-dom'
@@ -30,7 +31,7 @@ export default function IletisimPage() {
   const [sp] = useSearchParams()
   const mods = useModules()
   const canMessage = profile?.role !== 'ogrenci' && mods.mesaj
-  const convs = useConversations(canMessage)
+  const convs = useConversations(canMessage, 30_000)
   // Eski bağlantı: /iletisim?sekme=duyurular (ya da ?tab=duyurular) → /duyurular
   if (sp.get('sekme') === 'duyurular' || sp.get('tab') === 'duyurular') return <Navigate to="/duyurular" replace />
   return (
@@ -212,6 +213,8 @@ function Duyurular() {
             </article>
           ))}
         </div>
+      ) : list.isError ? (
+        <VeriDurumu sorgular={[list]} />
       ) : (
         <BosDurum ikon="mega">Henüz duyuru yok.</BosDurum>
       )}

@@ -403,7 +403,7 @@ function Arsiv() {
   async function restore(e: ExamAdminRow, to: 'yayinda' | 'taslak') {
     const { error } = await supabase.rpc('set_exam_status', { p_exam: e.id, p_status: to })
     if (error) return toast('Geri alınamadı.', 'warn')
-    for (const k of ['exams-admin', 'exams', 'dataset']) qc.invalidateQueries({ queryKey: [k] })
+    for (const k of ['exams-admin', 'exams', 'dataset', 'genel-dataset', 'genel-items']) qc.invalidateQueries({ queryKey: [k] })
     toast(`${e.name} ${to === 'yayinda' ? 'yeniden yayında' : 'taslağa alındı'}`)
     setAsk(null)
   }

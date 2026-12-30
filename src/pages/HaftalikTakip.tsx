@@ -6,9 +6,9 @@ import { Icon } from '@/components/Icon'
 import { Modal } from '@/components/Modal'
 import { VeriDurumu } from '@/components/VeriDurumu'
 import { useStudents } from '@/lib/data'
-import { addDays, ago, fold, initials, todayISO } from '@/lib/format'
+import { addDays, ago, fold, initials, todayISO, trD } from '@/lib/format'
 import { bitis, ozetle, tasinacaklar, type ProgramIsi } from '@/lib/haftalikProgram'
-import { useHaftalikTakip } from '@/lib/haftalikProgramData'
+import { useHaftalikTakip, type TakipSatiri } from '@/lib/haftalikProgramData'
 import '@/components/HaftalikProgram.css'
 
 export default function HaftalikTakip({ onBack }: { onBack: () => void }) {
@@ -20,10 +20,16 @@ export default function HaftalikTakip({ onBack }: { onBack: () => void }) {
   const [ara, setAra] = useState('')
   const ac = (sid: string) => nav(`/ogrenciler/${sid}?sekme=haftalik`)
   const adlar = new Map((students.data ?? []).map((s) => [s.id, s]))
-  const gorulen = new Set<string>()
-  const satirlar = (q.data ?? [])
-    .filter((p) => bitis(p) >= bugun && adlar.has(p.student_id) && !gorulen.has(p.student_id) && gorulen.add(p.student_id))
-    .sort((a, b) => adlar.get(a.student_id)!.full_name.localeCompare(adlar.get(b.student_id)!.full_name, 'tr'))
+  // Öğrenci başına tek satır: bu hafta için son başlayan, ileride başlayacaklar için en yakın program
+  const sec = (l: TakipSatiri[]) => {
+    const gorulen = new Set<string>()
+    return l
+      .filter((p) => adlar.has(p.student_id) && !gorulen.has(p.student_id) && gorulen.add(p.student_id))
+      .sort((a, b) => adlar.get(a.student_id)!.full_name.localeCompare(adlar.get(b.student_id)!.full_name, 'tr'))
+  }
+  const programlar = q.data ?? []
+  const satirlar = sec(programlar.filter((p) => p.baslangic <= bugun && bitis(p) >= bugun))
+  const gelecek = sec(programlar.filter((p) => p.baslangic > bugun).reverse())
   const bulunan = ara.trim().length > 1 ? (students.data ?? []).filter((s) => fold(s.full_name).includes(fold(ara))).slice(0, 8) : []
   return (
     <>
@@ -37,11 +43,14 @@ export default function HaftalikTakip({ onBack }: { onBack: () => void }) {
       </div>
       {q.isLoading || q.isError || students.isLoading ? (
         <VeriDurumu sorgular={[q, students]} />
-      ) : !satirlar.length ? (
+      ) : !satirlar.length && !gelecek.length ? (
         <div className="empty">Bu hafta için program yok. “Yeni program” ile bir öğrenci seçip başlayabilirsin.</div>
       ) : (
-        <div className="card a" style={{ ['--d' as string]: 1 }}>
-          {satirlar.map((p) => {
+        <>
+        {([['Bu hafta', satirlar], ['Yaklaşan', gelecek]] as const).map(([baslik, liste]) => liste.length > 0 && (
+        <section key={baslik} className="card a" style={{ ['--d' as string]: 1 }} aria-label={`${baslik} programları`}>
+          {gelecek.length > 0 && <h2 className="bgun">{baslik}</h2>}
+          {liste.map((p) => {
             const s = adlar.get(p.student_id)!
             const o = ozetle(p.isler as ProgramIsi[])
             const kalan = tasinacaklar(p.isler as ProgramIsi[], bugun).length
@@ -49,7 +58,7 @@ export default function HaftalikTakip({ onBack }: { onBack: () => void }) {
             return (
               <div key={p.id} className="hp-tk" data-testid="hp-takip">
                 <span className="av s">{initials(s.full_name)}</span>
-                <div><b>{s.full_name}</b><span className="m">{s.class_name} · {son ? `son işaret ${ago(son)}` : 'henüz işaret yok'}</span></div>
+                <div><b>{s.full_name}</b><span className="m">{s.class_name} · {p.baslangic > bugun ? `${trD(p.baslangic)} başlıyor` : son ? `son işaret ${ago(son)}` : 'henüz işaret yok'}</span></div>
                 <div className="hp-tk-cubuk"><div className="hdm-cubuk"><i style={{ width: `${o.toplam ? (o.yapti / o.toplam) * 100 : 0}%` }} /></div></div>
                 <span className="mono" aria-label={`${o.toplam} işin ${o.yapti} tanesi tamam`}>{o.yapti} / {o.toplam}</span>
                 <span className="hp-tk-cip">{p.durum === 'taslak' ? <span className="chip gold">Taslak</span> : kalan > 0 && <span className="chip n">{kalan} iş kaldı</span>}</span>
@@ -57,7 +66,9 @@ export default function HaftalikTakip({ onBack }: { onBack: () => void }) {
               </div>
             )
           })}
-        </div>
+        </section>
+        ))}
+        </>
       )}
       {yeni && (
         <Modal title="Yeni program" sub="Öğrenciyi seç" width={460} onClose={() => setYeni(false)}>

@@ -32,7 +32,7 @@ export function useOdaOkunmamis(enabled = true) {
   return useQuery({
     queryKey: ['oda', 'okunmamis', profile?.id],
     enabled: enabled && !!profile,
-    refetchInterval: 60_000,
+    refetchInterval: 120_000,
     queryFn: async () => {
       const r = await rows<{ kanal: string; sayi: number }>(supabase.rpc('oda_okunmamis'))
       return Object.fromEntries(r.map((x) => [x.kanal, x.sayi])) as Record<string, number>

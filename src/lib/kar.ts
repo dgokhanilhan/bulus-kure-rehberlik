@@ -7,6 +7,8 @@ import { VARSAYILAN_KURUM } from './kurumMarka'
 export const KAR_BASLANGIC = Date.parse('2026-12-26T00:00:00+03:00')
 /** 3 Ocak gecesi 24.00 */
 export const KAR_BITIS = Date.parse('2027-01-04T00:00:00+03:00')
+/** Yağış 30 Aralık 2026'da kapatıldı: telefonda ilk 10 sn işlemciyi ~5 kat yoruyordu. Kartlardaki kar ve kutlama durur. */
+export const KAR_YAGAR = false
 export const karZamani = (simdi: number, kurum: string) => kurum === VARSAYILAN_KURUM && simdi >= KAR_BASLANGIC && simdi < KAR_BITIS
 
 const ANAHTAR = 'bk-kar-kapali'

@@ -3,6 +3,7 @@ import { passwordLinkUser } from './authLink'
 import { KURUM } from './kurum'
 import { MOBIL } from './platform'
 import { sureliFetch } from './sureliFetch'
+import { yazmaIzle } from './tazelik'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -44,7 +45,7 @@ const secureStorage: SupportedStorage | undefined = MOBIL
 
 export const supabase = createClient(url, key, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'bk-auth', ...(secureStorage ? { storage: secureStorage } : {}) },
-  global: { fetch: sureliFetch(fetch) },
+  global: { fetch: yazmaIzle(sureliFetch(fetch)) },
 })
 
 /**

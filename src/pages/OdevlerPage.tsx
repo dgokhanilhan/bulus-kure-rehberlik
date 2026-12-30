@@ -1,5 +1,6 @@
 // Ödevler (Faz B · 0013). Öğretmen: ödev ver, kontrol et (Yaptı / Yapmadı / Eksik / Gelmedi / İzinli + not).
 // Veli ve öğrenci: bekleyen / geciken / tamamlanan ödevler. Yetki veritabanında (RLS + fonksiyonlar) zorlanır.
+import { VeriDurumu } from '@/components/VeriDurumu'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { BosDurum, Dugme, SayfaBasligi } from '@/components/ui'
@@ -746,6 +747,8 @@ function AileOdev() {
             )
           })}
         </div>
+      ) : hw.isError || rows.isError ? (
+        <VeriDurumu sorgular={[hw, rows]} />
       ) : (
         <BosDurum ikon="book">{tab === 'bekleyen' ? 'Bekleyen ödev yok.' : tab === 'geciken' ? 'Geciken ödev yok.' : 'Henüz tamamlanan ödev yok.'}</BosDurum>
       )}

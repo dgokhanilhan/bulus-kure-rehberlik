@@ -29,6 +29,18 @@ export class HataSiniri extends Component<{ children: ReactNode; sar?: (ileti: R
           <span className="spinner" aria-hidden="true" /> Yeni sürüm yükleniyor…
         </p>
       )
+    if (parca && !navigator.onLine)
+      return (
+        <div className="card issue" role="alert" data-testid="sayfa-hatasi" style={{ padding: 20, margin: 4 }}>
+          <b>İnternet bağlantısı yok.</b>
+          <p className="m" style={{ fontSize: 14, margin: '6px 0 10px' }}>
+            Bu sayfa henüz açılmadığı için bağlantı gerekiyor. Bağlantı gelince “Tekrar dene” düğmesiyle açılır.
+          </p>
+          <button type="button" className="btn pri" onClick={() => (navigator.onLine ? yenile() : this.forceUpdate())}>
+            Tekrar dene
+          </button>
+        </div>
+      )
     return (
       <div className="card issue" role="alert" data-testid="sayfa-hatasi" style={{ padding: 20, margin: 4 }}>
         <b>Bu sayfada bir hata oluştu.</b>

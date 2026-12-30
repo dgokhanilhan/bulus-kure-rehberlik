@@ -1,3 +1,4 @@
+import { VeriSeridi } from '@/components/VeriSeridi'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { hataRol } from '@/lib/hataKaydi'
 import { HataSiniri } from './HataSiniri'
@@ -250,7 +251,6 @@ function Bell({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void 
       if (error) throw error
       return (data as Notification[]).filter((n) => n.type !== 'nobet' || role === 'brans' || role === 'rehber')
     },
-    refetchInterval: 60_000,
   })
   const markRead = useMutation({
     mutationFn: async (ids: string[]) => {
@@ -263,6 +263,14 @@ function Bell({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void 
   const unread = list.filter((x) => !x.read_at)
   const sayac = useOkunmamisSayisi(profile?.id, role)
   const okunmamis = Math.max(sayac.data ?? 0, unread.length)
+  // Dakikada bir yalnız sayaç sorulur; liste sayaç değişince ya da zil açılınca tazelenir (veri çıkışı tasarrufu)
+  const onceki = useRef<number | undefined>(undefined)
+  const uid = profile?.id
+  useEffect(() => {
+    const degisti = onceki.current !== undefined && sayac.data !== undefined && onceki.current !== sayac.data
+    if (sayac.data !== undefined) onceki.current = sayac.data
+    if (degisti || open) void qc.invalidateQueries({ queryKey: ['notifications', uid, role], exact: true })
+  }, [sayac.data, open, qc, uid, role])
   const hepsi = useMutation({ mutationFn: hepsiniOkunduYap, onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }) })
 
   useEffect(() => {
@@ -499,6 +507,7 @@ export function AppShell() {
       </nav>
       <main className="view enter" key={enterKey} data-ana={loc.pathname === '/panel' ? '' : undefined}>
         <CevrimdisiKuyruk />
+        {(role === 'veli' || role === 'ogrenci') && <VeriSeridi veli={role === 'veli'} />}
         {aktifGrup && aktifGrup.uyeler.length > 1 && (
           <nav className="alt-menu" aria-label="Bölüm sayfaları">
             {aktifGrup.uyeler.map((u) => (

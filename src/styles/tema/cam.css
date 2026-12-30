@@ -11,7 +11,7 @@
 :where(:root[data-skin="cam"]) .as-hero{background:linear-gradient(135deg,rgba(20,30,70,.88),rgba(45,40,110,.84));border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.5),0 14px 40px rgba(40,60,140,.3)}
 :where(:root[data-skin="cam"]) .side{--on-nav:#111827;--on-nav-muted:#2f3950;--nav-2:rgba(255,255,255,.5)}
 :where(:root[data-skin="cam"]) .side .navbtn,:where(:root[data-skin="cam"]) .side .rolebox b,:where(:root[data-skin="cam"]) .side .side-out{color:#111827!important}
-:where(:root[data-skin="cam"]) .side .navbtn[aria-current]{color:#0a4fc4!important}
+:where(:root[data-skin="cam"]) .side .navbtn[aria-current],:where(:root[data-skin="cam"]) .side .navbtn[aria-current] svg{color:#0a4fc4!important}
 :where(:root[data-skin="cam"]) .side .nav .ind{background:rgba(255,255,255,.75)!important;border-radius:99px;border:0;box-shadow:inset 0 1px 1px #fff,0 4px 14px rgba(40,60,140,.2)}
 :where(:root[data-skin="cam"]) .head h1,:where(:root[data-skin="cam"]) .head .hd{font-weight:700;letter-spacing:-1px}
 @media(min-width:861px){:where(:root[data-skin="cam"]) .side{margin:14px 0 14px 14px;border-radius:28px;height:calc(100vh - 90px);top:76px}}
