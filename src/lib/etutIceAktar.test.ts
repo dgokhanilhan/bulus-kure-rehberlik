@@ -6,10 +6,10 @@ const OGR = [
   { id: 'berna10', full_name: 'Berna Ak', class_name: '10/A' },
   { id: 'elif11', full_name: 'Elif Demir', class_name: '11/A' },
   { id: 'yigit11', full_name: 'Yiğit Can', class_name: '11/A' },
-  { id: 'cinar10', full_name: 'Çınar Çelik', class_name: '10/A' },
+  { id: 'cinar10', full_name: 'Çınar Çakır', class_name: '10/A' },
   { id: 'cinar10b', full_name: 'Çınar Bal', class_name: '10/A' },
   { id: 'yanki6', full_name: 'Yankı Er', class_name: '6/A' },
-  { id: 'durdu', full_name: 'Durdu Mert Aydın', class_name: '6/A' },
+  { id: 'kuzey', full_name: 'Kuzey Mert Aydın', class_name: '6/A' },
   { id: 'gunes', full_name: 'Güneş Ay', class_name: '6/A' },
 ]
 
@@ -20,7 +20,7 @@ describe('hücre okuma', () => {
     expect(hucreCoz('10-A Toprak, Elif, Çınar Ç. (Dünya\'nın İç Yapısı) ETUT-1').adlar).toEqual(['Toprak', 'Elif', 'Çınar Ç.'])
   })
   it('ortaokul Excel biçimi: ad-ad, ad+sınıf, açıklamalı', () => {
-    expect(hucreCoz('Durdu Mert-Güneş,Dünya ve Ay hareketleri')).toMatchObject({ adlar: ['Durdu Mert', 'Güneş', 'Dünya'], konu: 've Ay hareketleri' })
+    expect(hucreCoz('Kuzey Mert-Güneş,Dünya ve Ay hareketleri')).toMatchObject({ adlar: ['Kuzey Mert', 'Güneş', 'Dünya'], konu: 've Ay hareketleri' })
     const h = hucreCoz('Hasan6A-(Pazartesi okula gelmediği için yazıldı)-Yankı 6A (Cuma günü okulda değildi)')
     expect(h.adlar).toEqual(['Hasan', 'Yankı'])
     expect(h.sinif.map((s) => `${s.grade}${s.sube}`)).toEqual(['6A', '6A'])
@@ -41,15 +41,15 @@ describe('öğrenci ve öğretmen eşleme', () => {
     expect(ogrenciEsle('Elif', [], OGR)).toEqual({ durum: 'belirsiz', secenekler: ['elif10', 'elif11'] })
     expect(ogrenciEsle('Çınar Ç.', [{ grade: 10, sube: 'A' }], OGR)).toEqual({ durum: 'eslesti', id: 'cinar10' })
     expect(ogrenciEsle('Çınar', [{ grade: 10, sube: 'A' }], OGR).durum).toBe('belirsiz')
-    expect(ogrenciEsle('Durdu Mert', [], OGR)).toEqual({ durum: 'eslesti', id: 'durdu' })
+    expect(ogrenciEsle('Kuzey Mert', [], OGR)).toEqual({ durum: 'eslesti', id: 'kuzey' })
     expect(ogrenciEsle('Dünya', [], OGR)).toEqual({ durum: 'yok' })
     expect(ogrenciEsle('Yankı', [{ grade: 6, sube: 'A' }], OGR)).toEqual({ durum: 'eslesti', id: 'yanki6' })
   })
   it('öğretmen: HOCA/Öğretmen eki atılır, ilk adla ve kademeyle eşleşir', () => {
     const T = [
-      { id: 'o1', name: 'Özlem Çubukluöz Öztürk' },
-      { id: 'e1', name: 'Ebru Çelik' },
-      { id: 's1', name: 'Sıla Bozkurt' },
+      { id: 'o1', name: 'Özlem Denemeci Örnek' },
+      { id: 'e1', name: 'Ebru Örnek' },
+      { id: 's1', name: 'Sıla Örnek' },
       { id: 's2', name: 'Sıla Kaya' },
     ]
     expect(ogretmenEsle('ÖZLEM HOCA', T).id).toBe('o1')
@@ -64,7 +64,7 @@ describe('tablo kurma', () => {
     const t = tabloSatirlardan([
       ['ETÜT ÇİZELGESİ'],
       ['Öğretmen', '1. Ders\n09.00–09.40', '2. Ders\n09.50–10.30', '3. Ders\n10.40–11.20', '4. Ders\n11.30–12.10', '5. Ders\n12.20–13.00'],
-      ['Ebru Öğretmen', '', 'Durdu Mert-Güneş,Dünya ve Ay hareketleri', '', 'Serra-Yazel 6A soru çözümü', null],
+      ['Ebru Öğretmen', '', 'Kuzey Mert-Güneş,Dünya ve Ay hareketleri', '', 'Serra-Yazel 6A soru çözümü', null],
       ['Bestem Öğretmen', 'izinli', '', '', '', ''],
     ])
     expect(t.saatler?.[0]).toEqual({ bas: '09:00', bit: '09:40' })
@@ -102,7 +102,7 @@ describe('OCR gürültüsü', () => {
   it('çizgi ve süslü parantez atılır; GA/SA/TA sınıf adı olur; kısa gürültü boş', () => {
     expect(hucreCoz('Serra-Yazel GA soru çözümü').sinif).toEqual([{ grade: 6, sube: 'A' }])
     expect(hucreCoz('Eymen SA-Paragraf soru çözümü').sinif).toEqual([{ grade: 5, sube: 'A' }])
-    expect(hucreCoz('Durdu Mert-Güneş,Dünya| ve Ay hareketleri').adlar).toEqual(['Durdu Mert', 'Güneş', 'Dünya'])
+    expect(hucreCoz('Kuzey Mert-Güneş,Dünya| ve Ay hareketleri').adlar).toEqual(['Kuzey Mert', 'Güneş', 'Dünya'])
     expect(hucreCoz('rf').tur).toBe('bos')
     expect(hucreCoz('D').tur).toBe('mesgul')
   })
@@ -163,16 +163,16 @@ describe('lise Excel biçimi (alan, satır sonu, tüm sınıf)', () => {
   })
   it('öğretmen: soyad / ikinci ad, Hanım-Bey, parantezli branş; tek harf farklı yalnız aday', () => {
     const T = [
-      { id: 'e', name: 'Ece Özveren Çetin' },
-      { id: 'm', name: 'Mustafa Eren Özhan' },
-      { id: 's', name: 'Sıla Bozkurt' },
+      { id: 'e', name: 'Ece Denemeci Örnek' },
+      { id: 'm', name: 'Haydar Eren Denemeli' },
+      { id: 's', name: 'Sıla Örnek' },
     ]
-    expect(ogretmenEsle('ECEM HOCA', [{ id: 'x', name: 'Ecem özveren çetin' }]).id).toBe('x')
-    expect(ogretmenEsle('ÖZVEREN HOCA', T).id).toBe('e')
+    expect(ogretmenEsle('ECEM HOCA', [{ id: 'x', name: 'Ecem denemeci örnek' }]).id).toBe('x')
+    expect(ogretmenEsle('DENEMECİ HOCA', T).id).toBe('e')
     expect(ogretmenEsle('EREN HOCA', T).id).toBe('m')
     expect(ogretmenEsle('Sıla Hanım (İngilizce)', T).id).toBe('s')
     expect(ogretmenEsle('SİLA  HOCA', T).id).toBe('s')
-    expect(ogretmenEsle('MUSTAFE HOCA', T)).toEqual({ id: null, secenekler: ['m'] })
+    expect(ogretmenEsle('HAYDER HOCA', T)).toEqual({ id: null, secenekler: ['m'] })
     expect(ogretmenEsle('EMRE HOCA', T)).toEqual({ id: null, secenekler: [] })
   })
   it('Excel sayfası: programın tarihine uyan sayfa, yoksa en son sayfa; başlık ve satır sonu korunur', () => {

@@ -2,27 +2,27 @@ import { describe, expect, it } from 'vitest'
 import { adAnahtar, adEslestir, aktarmaMetniOku, dikkatListesi, servisListesi, servisOzeti, type ServisGun } from './servis'
 
 describe('ad eşleştirme', () => {
-  const havuz = [{ ad: 'Gökçe Beren Yücel' }, { ad: 'Ahmet Deniz Durualp' }, { ad: 'Sadık Zeki Ulus' }, { ad: 'Ali Kaya' }, { ad: 'Ali Kaya Demir' }, { ad: 'İrem Çiğdem' }]
+  const havuz = [{ ad: 'Masal Yaren Örnek' }, { ad: 'Umut Çınar Denemelp' }, { ad: 'Ali Rıfkı Denemeci' }, { ad: 'Ali Kaya' }, { ad: 'Ali Kaya Demir' }, { ad: 'İpek Çiçekçi' }]
   it('Türkçe harf ve büyük/küçük farkını yok sayar', () => {
-    expect(adAnahtar('İREM  ÇİĞDEM')).toBe('irem cigdem')
-    expect(adEslestir('irem çiğdem', havuz)).toEqual({ tur: 'tam', kayit: havuz[5] })
+    expect(adAnahtar('İPEK  ÇİÇEKÇİ')).toBe('ipek cicekci')
+    expect(adEslestir('ipek çiçekçi', havuz)).toEqual({ tur: 'tam', kayit: havuz[5] })
   })
   it('eksik orta/soyadı tek adayda kısmi eşleşir', () => {
-    expect(adEslestir('Gökçe Beren', havuz)).toEqual({ tur: 'kismi', kayit: havuz[0] })
-    expect(adEslestir('Sadık Ulus', havuz)).toEqual({ tur: 'kismi', kayit: havuz[2] })
+    expect(adEslestir('Masal Yaren', havuz)).toEqual({ tur: 'kismi', kayit: havuz[0] })
+    expect(adEslestir('Ali Denemeci', havuz)).toEqual({ tur: 'kismi', kayit: havuz[2] })
   })
   it('tam ad önce gelir; yazım hatası ve tek kelime eşleşmez', () => {
     expect(adEslestir('Ali Kaya', havuz).kayit).toBe(havuz[3])
-    expect(adEslestir('Ahmet Deniz Duralp', havuz)).toEqual({ tur: 'yok', kayit: null })
+    expect(adEslestir('Umut Çınar Denemlp', havuz)).toEqual({ tur: 'yok', kayit: null })
     expect(adEslestir('Ali', havuz).kayit).toBeNull()
   })
 })
 
 describe('içe aktarma metni', () => {
   it('başlık, rehber satırı, öğrenci ve durak (| ya da sekme)', () => {
-    const r = aktarmaMetniOku('Öğrenci önce\n# 6 TOKİ\nRehber: İrem Çiğdem; Simten Kamış\nDoruk Gedik | Dallıca\nMert Sarıöz\tTOKİ 2. etap\n\n#Esentepe\nServis rehberi: Ali Kaya\nEfe\nEce Su Kaya')
+    const r = aktarmaMetniOku('Öğrenci önce\n# 6 MERKEZ\nRehber: İpek Çiçekçi; Derya Örnek\nÇınar Örnektaş | Çarşı\nEcrin Denemeli\tMerkez 2. etap\n\n#Esentepe\nServis rehberi: Ali Kaya\nEfe\nEce Su Kaya')
     expect(r).toEqual([
-      { ad: '6 TOKİ', rehberler: ['İrem Çiğdem', 'Simten Kamış'], ogrenciler: [{ ad: 'Doruk Gedik', durak: 'Dallıca' }, { ad: 'Mert Sarıöz', durak: 'TOKİ 2. etap' }] },
+      { ad: '6 MERKEZ', rehberler: ['İpek Çiçekçi', 'Derya Örnek'], ogrenciler: [{ ad: 'Çınar Örnektaş', durak: 'Çarşı' }, { ad: 'Ecrin Denemeli', durak: 'Merkez 2. etap' }] },
       { ad: 'Esentepe', rehberler: ['Ali Kaya'], ogrenciler: [{ ad: 'Efe', durak: null }, { ad: 'Ece Su Kaya', durak: null }] },
     ])
   })

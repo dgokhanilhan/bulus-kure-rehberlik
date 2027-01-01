@@ -67,7 +67,7 @@ export function matchStudent(read: { name: string; number?: string | null; class
   const sameCls = cls ? same.filter((s) => classKey(s.class_name) === cls) : same
   if (sameCls.length === 1) return { kind: 'exact', id: sameCls[0]!.id, via: 'name' }
   if (same.length === 1 && !cls) return { kind: 'exact', id: same[0]!.id, via: 'name' }
-  // Yayının listesinde boşluksuz yazılmış ad ("SELAHATTİNTUĞRAGENC" ↔ "Selahattin Tuğra Genç"): boşluklar yok sayılınca birebir
+  // Yayının listesinde boşluksuz yazılmış ad ("MUHİTTİNTUĞRULGUNGOR" ↔ "Muhittin Tuğrul Güngör"): boşluklar yok sayılınca birebir
   const bitisik = (x: string) => normName(x).replace(/ /g, '')
   const bit = (cls ? roster.filter((s) => classKey(s.class_name) === cls) : roster).filter((s) => bitisik(s.full_name) === bitisik(read.name))
   if (bit.length === 1 && bitisik(read.name).length >= 6) return { kind: 'fixed', id: bit[0]!.id, via: 'name' }
@@ -80,7 +80,7 @@ export function matchStudent(read: { name: string; number?: string | null; class
     const yakin = pool.map((s) => ({ s, d: nameDistance(read.name, s.full_name) })).sort((a, b) => a.d - b.d).filter((x) => x.d <= 2).slice(0, 2)
     return { kind: 'unknown', candidates: [baskaSube, ...yakin.map((x) => x.s.id)] }
   }
-  // İkinci ad yazılmamış: "ELİF TAŞ" ↔ "ELİF DURU TAŞ" (ilk ad ve soyad aynı, okunan adlar sırayla içinde). Sınıfta tek adaysa
+  // İkinci ad yazılmamış: "ECRİN KOÇ" ↔ "ECRİN SU KOÇ" (ilk ad ve soyad aynı, okunan adlar sırayla içinde). Sınıfta tek adaysa
   // ya da yayının ön ekli okul numarası ("10057" ↔ 57) adaylardan birini ayırıyorsa düzeltme sayılır.
   const rw = n.split(' ')
   const altKume = (full: string) => {
@@ -94,7 +94,7 @@ export function matchStudent(read: { name: string; number?: string | null; class
   if (eksikAd.length === 1) return { kind: 'fixed', id: eksikAd[0]!.id, via: 'name' }
   const noAday = eksikAd.filter((s) => noUyar(read.number, s.school_no))
   if (eksikAd.length > 1 && noAday.length === 1) return { kind: 'fixed', id: noAday[0]!.id, via: 'no' }
-  // İlk ad yazılmamış, öğrenci ikinci adıyla ("ZEKİ PEKTEZEL" ↔ "Ömer Zeki Pektezel"): soyad aynı, okunan adlar sırayla içinde;
+  // İlk ad yazılmamış, öğrenci ikinci adıyla ("RIFKI DENEMECİ" ↔ "Ali Rıfkı Denemeci"): soyad aynı, okunan adlar sırayla içinde;
   // daha belirsiz olduğu için okul numarası da tutmalı ve sınıfta tek aday olmalı
   const ikinciAd = pool.filter((s) => {
     const w = normName(s.full_name).split(' ')

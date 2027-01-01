@@ -55,24 +55,24 @@ describe('isim eşleştirme', () => {
 
 describe('yayın karnesi farkları (ikinci ad, şube, ön ekli no)', () => {
   const R = [
-    { id: 'e1', full_name: 'ELİF DURU TAŞ', class_name: '12/A · SAY', school_no: '57' },
-    { id: 'e2', full_name: 'ELİF NAZ TAŞ', class_name: '12/A · SAY', school_no: '58' },
-    { id: 'a1', full_name: 'AHSEN YUDUM GÜNAY', class_name: '12/B · EA', school_no: '65' },
-    { id: 'o1', full_name: 'OĞUZ KAAN KIRIMLI', class_name: '12/B · EA', school_no: '123' },
-    { id: 'k1', full_name: 'KAAN AKTAŞ', class_name: '12/A · SAY', school_no: '77' },
+    { id: 'e1', full_name: 'ECRİN SU KOÇ', class_name: '12/A · SAY', school_no: '57' },
+    { id: 'e2', full_name: 'ECRİN NAZ KOÇ', class_name: '12/A · SAY', school_no: '58' },
+    { id: 'a1', full_name: 'MASAL YAREN ÖRNEK', class_name: '12/B · EA', school_no: '65' },
+    { id: 'o1', full_name: 'UMUT ÇINAR DENEMELİ', class_name: '12/B · EA', school_no: '123' },
+    { id: 'k1', full_name: 'ÇINAR ÖRNEKTAŞ', class_name: '12/A · SAY', school_no: '77' },
   ]
   it('ikinci ad yazılmamış: sınıfta tek adaysa düzeltilir', () => {
-    expect(matchStudent({ name: 'AHSEN GÜNAY', class: '12/B', number: '10065' }, R)).toEqual({ kind: 'fixed', id: 'a1', via: 'name' })
+    expect(matchStudent({ name: 'MASAL ÖRNEK', class: '12/B', number: '10065' }, R)).toEqual({ kind: 'fixed', id: 'a1', via: 'name' })
   })
   it('iki aday varsa ön ekli okul numarası ayırır; numara yoksa sorulur', () => {
-    expect(matchStudent({ name: 'ELİF TAŞ', class: '12/A', number: '10057' }, R)).toEqual({ kind: 'fixed', id: 'e1', via: 'no' })
-    expect(matchStudent({ name: 'ELİF TAŞ', class: '12/A', number: null }, R).kind).toBe('unknown')
+    expect(matchStudent({ name: 'ECRİN KOÇ', class: '12/A', number: '10057' }, R)).toEqual({ kind: 'fixed', id: 'e1', via: 'no' })
+    expect(matchStudent({ name: 'ECRİN KOÇ', class: '12/A', number: null }, R).kind).toBe('unknown')
   })
   it('şube farklı ama ad soyad okulda tek: kendiliğinden eşleşmez, ilk aday olarak önerilir', () => {
-    expect(matchStudent({ name: 'OĞUZ KAAN KIRIMLI', class: '12/A', number: '10123' }, R)).toEqual({ kind: 'unknown', candidates: ['o1'] })
+    expect(matchStudent({ name: 'UMUT ÇINAR DENEMELİ', class: '12/A', number: '10123' }, R)).toEqual({ kind: 'unknown', candidates: ['o1'] })
   })
   it('soyad ya da ilk ad farklıysa ikinci ad kuralı uygulanmaz', () => {
-    expect(matchStudent({ name: 'MERT TAŞ', class: '12/A', number: null }, R).kind).toBe('unknown')
+    expect(matchStudent({ name: 'MERT KOÇ', class: '12/A', number: null }, R).kind).toBe('unknown')
   })
   it('ön ekli numara: 10057 = 57, 1057 = 57; farklı numara değil', () => {
     expect([noUyar('10057', '57'), noUyar('1057', '57'), noUyar('57', '57'), noUyar('10058', '57'), noUyar('957', '57'), noUyar(null, '57')]).toEqual([true, true, true, false, false, false])
@@ -81,17 +81,17 @@ describe('yayın karnesi farkları (ikinci ad, şube, ön ekli no)', () => {
 
 it('yayının boşluksuz yazdığı ad, boşluklar yok sayılınca birebirse düzeltilir', () => {
   const R2 = [
-    { id: 's1', full_name: 'Selahattin Tuğra Genç', class_name: '8/A', school_no: '67' },
-    { id: 's2', full_name: 'Selin Genç', class_name: '8/A', school_no: '68' },
+    { id: 's1', full_name: 'Muhittin Tuğrul Güngör', class_name: '8/A', school_no: '67' },
+    { id: 's2', full_name: 'Selin Güngör', class_name: '8/A', school_no: '68' },
   ]
-  expect(matchStudent({ name: 'SELAHATTİNTUĞRAGENC', class: '8/A', number: '67' }, R2)).toEqual({ kind: 'fixed', id: 's1', via: 'name' })
+  expect(matchStudent({ name: 'MUHİTTİNTUĞRULGUNGOR', class: '8/A', number: '67' }, R2)).toEqual({ kind: 'fixed', id: 's1', via: 'name' })
 })
 
 it('ilk ad yazılmamış (ikinci adıyla): soyad aynı ve okul no tutuyorsa düzeltilir; numara tutmazsa sorulur', () => {
   const R3 = [
-    { id: 'z', full_name: 'Ömer Zeki Pektezel', class_name: '8/A', school_no: '16' },
-    { id: 'y', full_name: 'Zeki Yılmaz', class_name: '8/A', school_no: '17' },
+    { id: 'z', full_name: 'Ali Rıfkı Denemeci', class_name: '8/A', school_no: '16' },
+    { id: 'y', full_name: 'Rıfkı Yılmaz', class_name: '8/A', school_no: '17' },
   ]
-  expect(matchStudent({ name: 'ZEKİ PEKTEZEL', class: '8/A', number: '16' }, R3)).toEqual({ kind: 'fixed', id: 'z', via: 'no' })
-  expect(matchStudent({ name: 'ZEKİ PEKTEZEL', class: '8/A', number: '99' }, R3).kind).toBe('unknown')
+  expect(matchStudent({ name: 'RIFKI DENEMECİ', class: '8/A', number: '16' }, R3)).toEqual({ kind: 'fixed', id: 'z', via: 'no' })
+  expect(matchStudent({ name: 'RIFKI DENEMECİ', class: '8/A', number: '99' }, R3).kind).toBe('unknown')
 })
