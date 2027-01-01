@@ -3,7 +3,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { fmt } from '@/lib/analiz'
 import { dilimYaz } from '@/lib/hedef'
-import { YOL_DERSLER, hazirYollar, provaPuani, yolKonumu, yolMetni, yolPayi, type Rekorlar, type YolDers, type YolNet } from '@/lib/hedefYolu'
+import { YOL_DERSLER, durakAdlari, hazirYollar, provaPuani, yolKonumu, yolMetni, yolPayi, type Rekorlar, type YolDers, type YolNet } from '@/lib/hedefYolu'
 import { KURUM } from '@/lib/kurum'
 import { trD } from '@/lib/format'
 import { ortYuzdelik, yuzdeYaz, type YuzdelikSatir } from '@/lib/yuzdelik'
@@ -12,6 +12,10 @@ export interface Durak {
   ad: string
   taban: number | null
   yuzdelik: number | null
+}
+export const durakYap = (l: { kurum: string; program: string | null; taban_puan: number | null; yuzdelik: number | null }[]): Durak[] => {
+  const adlar = durakAdlari(l)
+  return l.map((o, i) => ({ ad: adlar[i]!, taban: o.taban_puan, yuzdelik: o.yuzdelik }))
 }
 type Kim = 'ogrenci' | 'veli' | 'ogretmen'
 

@@ -12,9 +12,9 @@ const OGR = { email: `e2e-7ogr-${stamp}@ornek.com`, pass: 'Yedihedef123!', id: '
 const VELI = { email: `e2e-7veli-${stamp}@ornek.com`, pass: 'Yedihedef123!', id: '' }
 const sil = { s: '', c: '', e: [] as string[] }
 const OKUL = [
-  ['E2E Yol İmam Hatip Lisesi', 310.97, 31.59],
+  ['E2E Yol Madencilik Mesleki ve Teknik Anadolu Lisesi', 310.97, 31.59],
   ['E2E Yol Lisesi', 373.29, 15.24],
-  ['E2E Yol Anadolu Lisesi', 396.88, 10.63],
+  ['E2E Yol Şerife Bacı Kız Anadolu İmam Hatip Lisesi', 396.88, 10.63],
   ['E2E Yol Fen Lisesi', 432.95, 5.05],
 ] as const
 
@@ -64,7 +64,7 @@ test.describe.serial('7. sınıf LGS provası', () => {
     await deneme('2026-11-14', 365, 8, 12, 18.1, 20.3)
     await deneme('2026-12-05', 388.2, 12, 13, 16, 18.8)
     await deneme('2026-12-25', 361.3, 7, 14, 15.1, null)
-    const p = await svc.from('hedef_programlar').insert(OKUL.map(([kurum, taban_puan, yuzdelik], i) => ({ school_id: SCHOOL, sinav: 'LGS', yil: YIL, kod: `E2E-YOL-${i}`, kurum, il: 'Bartın', ilce: 'Merkez', birim: 'Anadolu Lisesi', taban_puan, yuzdelik })))
+    const p = await svc.from('hedef_programlar').insert(OKUL.map(([kurum, taban_puan, yuzdelik], i) => ({ school_id: SCHOOL, sinav: 'LGS', yil: YIL, kod: `E2E-YOL-${i}`, kurum, il: 'Bartın', ilce: 'Merkez', birim: 'Anadolu Lisesi', program: 'FEN BİLİMLERİ ALANI (FEN LİS.) / İngilizce', taban_puan, yuzdelik })))
     if (p.error) throw p.error
   })
   test.afterAll(async () => {
@@ -93,8 +93,8 @@ test.describe.serial('7. sınıf LGS provası', () => {
 
     const ekle = page.getByTestId('aile-hedefler')
     await ekle.getByTestId('okul-ekle-ac').click()
-    for (const o of ['E2E Yol İmam Hatip Lisesi', 'E2E Yol Anadolu Lisesi', 'E2E Yol Fen Lisesi']) {
-      await ekle.getByRole('button', { name: `${o} hedeflere ekle` }).click()
+    for (const o of ['E2E Yol Madencilik Mesleki ve Teknik Anadolu Lisesi', 'E2E Yol Şerife Bacı Kız Anadolu İmam Hatip Lisesi', 'E2E Yol Fen Lisesi']) {
+      await ekle.getByRole('button', { name: `${o} · FEN BİLİMLERİ ALANI (FEN LİS.) / İngilizce hedeflere ekle` }).click()
       await expect(ekle.getByTestId('aile-hedef').filter({ hasText: o })).toBeVisible()
     }
     await expect(yol.getByTestId('hy-ornek')).toHaveCount(0)
@@ -137,6 +137,9 @@ test.describe.serial('7. sınıf LGS provası', () => {
     await tasma(page)
     // Öğrencinin etiketi dar ekranda da kartın içinde kalır
     await expect.poll(async () => (await yol.getByTestId('hy-ben').boundingBox())!.x - (await yol.locator('.hy-yol').boundingBox())!.x).toBeGreaterThan(0)
+    // Okul adları dar ekranda birbirine binmez
+    const k = (await yol.locator('.hy-okul').evaluateAll((l) => l.map((x) => x.getBoundingClientRect()).map((r) => [r.top, r.bottom] as const))).sort((a, b) => a[0] - b[0])
+    for (let i = 1; i < k.length; i++) expect(k[i]![0]).toBeGreaterThanOrEqual(k[i - 1]![1])
     await shot(page, 'hedef7-tel-yuzdelik')
     await page.getByRole('button', { name: 'Puana göre' }).click()
     await tasma(page)

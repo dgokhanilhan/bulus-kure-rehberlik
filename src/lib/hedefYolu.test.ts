@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NET_PUAN } from './hedefSim'
-import { hazirYollar, hedefDenemesi, hedefSinavi, hedefSinifi, lgsYili, ornekDuraklar, provaPuani, rekorlar, yolKonumu, yolMetni, yolNetleri, yolPayi } from './hedefYolu'
+import { durakAdlari, hazirYollar, hedefDenemesi, hedefSinavi, hedefSinifi, lgsYili, ornekDuraklar, provaPuani, rekorlar, yolKonumu, yolMetni, yolNetleri, yolPayi } from './hedefYolu'
 
 const S = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, net]) => [k, { net }]))
 
@@ -53,6 +53,11 @@ describe('7. sınıf hedef yolu', () => {
     expect(ornekDuraklar(o, 120).map((x) => x.taban_puan)).toEqual([180, 289, 310, 373])
     expect(ornekDuraklar(o, 499).map((x) => x.taban_puan)).toEqual([397, 433, 494])
     expect(ornekDuraklar([], 400)).toEqual([])
+  })
+  it('durak adı: yalnız okul; aynı okulun iki alanı varsa alanla', () => {
+    const o = (kurum: string, program: string | null) => ({ kurum, program })
+    expect(durakAdlari([o('A Lisesi', 'İngilizce'), o('B Lisesi', null)])).toEqual(['A Lisesi', 'B Lisesi'])
+    expect(durakAdlari([o('A Lisesi', 'İngilizce'), o('A Lisesi', 'Almanca')])).toEqual(['A Lisesi · İngilizce', 'A Lisesi · Almanca'])
   })
   it('kendi rekorları; yükselen ders en az 4 denemeyle, düşüş gösterilmez', () => {
     const r = [330, 350, 388, 371].map((score, i) => ({ score, subjects: S({ MAT: [8, 12, 9, 9][i]!, FEN: [10, 12, 13, 13][i]! }) }))

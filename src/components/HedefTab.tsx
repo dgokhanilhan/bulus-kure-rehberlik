@@ -9,7 +9,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { useAyar } from '@/lib/ayarlar'
 import { fmt } from '@/lib/analiz'
 import { HedefSimulator } from './HedefSimulator'
-import { HedefYolu } from './HedefYolu'
+import { HedefYolu, durakYap } from './HedefYolu'
 import { hedefDenemesi, hedefSinavi, ornekDuraklar, yolNetleri } from '@/lib/hedefYolu'
 import { sonLgsNetleri } from '@/lib/hedefSim'
 import { DURUM_TR, PUAN_TURLERI, TUR_TR, dilimYaz, durum, durumYuzde, oneriler, onerilerYuzde, referansPuan, type Durum, type HedefProgram, type PuanTuru, type Sinav } from '@/lib/hedef'
@@ -305,7 +305,7 @@ export default function HedefTab({ sid, grade, sinif }: { sid: string; grade: nu
           kim="ogretmen"
           puan={puan}
           netler={yolNetleri((puanlar.data ?? []).filter(hedefDenemesi(7)))}
-          duraklar={(hedefler.data?.length ? hedefler.data.map((h) => h.p) : ornekDuraklar((progs.data?.list ?? []).filter((x) => x.il === KURUM.il), puan)).map((x) => ({ ad: ad(x), taban: x.taban_puan, yuzdelik: x.yuzdelik }))}
+          duraklar={durakYap(hedefler.data?.length ? hedefler.data.map((h) => h.p) : ornekDuraklar((progs.data?.list ?? []).filter((x) => x.il === KURUM.il), puan))}
           ornek={!hedefler.data?.length}
           yuzde={yz.tr.y}
           yuzdelikler={lgsYuzdelikleri(puanlar.data, grade)}
