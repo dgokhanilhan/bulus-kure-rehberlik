@@ -62,6 +62,14 @@ export function mesgulRenk(aciklama: string | null | undefined): MesgulRenk | nu
   return null
 }
 
+/**
+ * Öğrencisiz "DERSHANE" / "OKUL" kutusu: rehberin Excel şablonundaki görev kaydı (öğretmen o saatte dershanede ya da diğer
+ * kademede derstedir). Kayıt etüt olarak durur, Excel aktarımı değişmez; ekranda görev gibi gösterilir, etüt sayılmaz.
+ * Öğrenci yazılırsa normal etüttür.
+ */
+export const gorevKutusuMu = (h: { tur: string; konu?: string | null; ogrenciler?: unknown[]; etut_ogrenciler?: unknown[] }) =>
+  h.tur === 'etut' && !(h.ogrenciler ?? h.etut_ogrenciler)?.length && /^(dershane|(orta\s*)?okul)$/.test((h.konu ?? '').trim().toLocaleLowerCase('tr'))
+
 export const isCumartesi = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && isoDow(iso) === 6
 /** Verilen günden itibaren (o gün Cumartesi ise o gün dahil) n Cumartesi. */
 export function cumartesiler(from: string, n: number): string[] {
@@ -136,7 +144,7 @@ export function sorunlar(hucreler: Hucre[], ogrenciAdi: (id: string) => string, 
   }
   for (const h of hucreler) {
     if (h.tur === 'etut' && !h.konu?.trim()) out.push({ ciddi: true, text: `${h.teacher_name} · ${h.ders}. ders: etüt konusu yok.` })
-    if (h.tur === 'etut' && !h.ogrenciler.length) out.push({ ciddi: false, text: `${h.teacher_name} · ${h.ders}. ders: etütte öğrenci yok.` })
+    if (h.tur === 'etut' && !h.ogrenciler.length && !gorevKutusuMu(h)) out.push({ ciddi: false, text: `${h.teacher_name} · ${h.ders}. ders: etütte öğrenci yok.` })
   }
   return out
 }

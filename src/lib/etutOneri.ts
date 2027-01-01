@@ -8,7 +8,7 @@
 //  - Sıra: Akıllı Etüt'e göre zorlandığı dersin etüdü önce; sonra var olan etüt (sınıf arkadaşı çok olan önce); sonra yeni etüt.
 //  - Her boş saate en çok bir öneri; aynı ders iki saate önerilmez.
 //  - Deneme yoklaması hücresi (denemedeki sınıfın listesi) ve birebir etüt öneriye girmez; öğrenci eklenmez.
-import { DERSLER, type Hucre } from './etut'
+import { DERSLER, gorevKutusuMu, type Hucre } from './etut'
 import { bransUyar } from './etutGrup'
 import { DN_YOKLAMA } from './denemeYoklama'
 
@@ -98,7 +98,7 @@ export function bosSaatOnerileri(g: OneriGirdi): OneriSatir[] {
   const ogrById = new Map(g.ogretmenler.map((t) => [t.id, t]))
   const bransOf = (h: Pick<Hucre, 'teacher_id' | 'teacher_name'>) =>
     (h.teacher_id ? ogrById.get(h.teacher_id)?.branch : g.ogretmenler.find((t) => ayniAd(t.name, h.teacher_name))?.branch) ?? null
-  const etutler = g.hucreler.filter((h) => h.tur === 'etut')
+  const etutler = g.hucreler.filter((h) => h.tur === 'etut' && !gorevKutusuMu(h))
   // O gün okulda olan öğretmenler: en az bir etüdü olanlar
   const okulda = g.ogretmenler.filter((t) => etutler.some((h) => h.teacher_id === t.id || ayniAd(h.teacher_name, t.name)))
   const hucreDuzey = new Map(etutler.map((h) => [h, cogunluk(h.ogrenciler.map((id) => ogr.get(id)?.grade))]))
@@ -195,7 +195,7 @@ export function enIyiOneri(s: OneriSatir): Oneri | null {
 export function oneriUygula(hucreler: Hucre[], o: Oneri, studentId: string): Hucre[] {
   if (o.tur === 'var') {
     return hucreler.map((h) =>
-      h.ders === o.ders && h.tur === 'etut' && !oneriyeKapali(h) && ayniAd(h.teacher_name, o.teacher_name) && !h.ogrenciler.includes(studentId)
+      h.ders === o.ders && h.tur === 'etut' && !oneriyeKapali(h) && !gorevKutusuMu(h) && ayniAd(h.teacher_name, o.teacher_name) && !h.ogrenciler.includes(studentId)
         ? { ...h, ogrenciler: [...h.ogrenciler, studentId] }
         : h,
     )

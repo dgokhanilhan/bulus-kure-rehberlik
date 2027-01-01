@@ -33,6 +33,7 @@ import {
   type Kademe,
   type Saat,
   etutBolumleri,
+  gorevKutusuMu,
 } from '@/lib/etut'
 import {
   etutDegisiklikleriBildir,
@@ -537,6 +538,7 @@ function PlanView() {
           hucreler: DERSLER.map((d) => {
             const h = cellOf(r, d)
             if (!h) return null
+            if (gorevKutusuMu(h)) return { tur: 'mesgul' as const, aciklama: h.konu!.trim(), renk: null }
             return h.tur === 'mesgul'
               ? { tur: 'mesgul' as const, aciklama: mesgulMetni(h), renk: mesgulRenk(h.aciklama) }
               : {
@@ -872,7 +874,7 @@ function PlanView() {
                     return (
                       <td key={d}>
                         <button
-                          className={`et-cell ${h ? (h.tur === 'mesgul' ? `busy ${mesgulRenk(h.aciklama) ?? ''}${dh ? ' dn' : ''}` : es ? 'etut es' : yk ? 'busy gozetmen dn yk' : dh ? 'etut dn' : 'etut') : ''}`}
+                          className={`et-cell ${h ? (gorevKutusuMu(h) ? 'busy' : h.tur === 'mesgul' ? `busy ${mesgulRenk(h.aciklama) ?? ''}${dh ? ' dn' : ''}` : es ? 'etut es' : yk ? 'busy gozetmen dn yk' : dh ? 'etut dn' : 'etut') : ''}`}
                           aria-label={`${r} ${d}. ders`}
                           onClick={() => (es ? setEsSaat(d) : dnSahibi ? setDnAc(dnSahibi) : setEdit({ teacher: r, ders: d }))}
                         >
@@ -886,6 +888,8 @@ function PlanView() {
                               </span>
                               <span className="m">Yoklama · {h.ogrenciler.length} öğrenci</span>
                             </>
+                          ) : gorevKutusuMu(h) ? (
+                            <span>{h.konu}</span>
                           ) : h.tur === 'mesgul' ? (
                             <span>{mesgulMetni(h)}</span>
                           ) : (
@@ -1978,7 +1982,7 @@ function ProgramOku({ gun }: { gun: EtutGun }) {
               {DERSLER.map((d) => {
                 const h = (q.data ?? []).find((x) => x.teacher_name === r && x.ders === d)
                 return (
-                  <td key={d} className={h?.tur === 'mesgul' ? `et-busytd ${mesgulRenk(h.aciklama) ?? ''}` : ''}>
+                  <td key={d} className={h && gorevKutusuMu(h) ? 'et-busytd' : h?.tur === 'mesgul' ? `et-busytd ${mesgulRenk(h.aciklama) ?? ''}` : ''}>
                     {!h ? '—' : h.tur === 'mesgul' ? mesgulMetni(h) : `${h.konu}${h.salon ? ` · ${h.salon}` : ''}`}
                   </td>
                 )
