@@ -89,10 +89,10 @@ describe('Ders programı şablonu: satırlar ve adlar', () => {
   })
 
   it('ad biçimi ve dosya adı', () => {
-    expect(adSoyad('suzan ecek')).toBe('Suzan Ecek')
-    expect(adSoyad('irem çiğdem')).toBe('İrem Çiğdem')
+    expect(adSoyad('derya örnek')).toBe('Derya Örnek')
+    expect(adSoyad('ipek çiçekçi')).toBe('İpek Çiçekçi')
     expect(programDosyaAdi('11/A · SAY')).toBe('Ders-Programi_11-A-SAY')
-    expect(programDosyaAdi('Arzu Kaval')).toBe('Ders-Programi_Arzu-Kaval')
+    expect(programDosyaAdi('Arzu Denemeci')).toBe('Ders-Programi_Arzu-Denemeci')
   })
 })
 

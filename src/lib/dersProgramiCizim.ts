@@ -88,7 +88,7 @@ export function dersRengi(ders: string) {
   return PALET[h % PALET.length]!
 }
 
-/** "suzan ecek" → "Suzan Ecek"; Türkçe büyük harf kuralıyla (i → İ). */
+/** "derya örnek" → "Derya Örnek"; Türkçe büyük harf kuralıyla (i → İ). */
 
 const kisaSaat = (s: string) => s.slice(0, 5)
 

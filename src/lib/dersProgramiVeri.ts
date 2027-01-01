@@ -66,7 +66,7 @@ export function ogretmenGirdisi(o: Ortak & { ad: string; dersler: ProgramSatiri[
   return { okul: o.okul, tur: 'ogretmen', baslik: adSoyad(o.ad), zil: o.zil, hucreler, notlar, tarih: o.tarih, rozet: o.rozet }
 }
 
-/** Uzantısız dosya adı: "Ders-Programi_7-A", "Ders-Programi_Arzu-Kaval". */
+/** Uzantısız dosya adı: "Ders-Programi_7-A", "Ders-Programi_Arzu-Denemeci". */
 export function programDosyaAdi(baslik: string) {
   const temiz = baslik
     .replace(/[·/\\]+/g, '-')

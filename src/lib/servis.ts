@@ -143,7 +143,7 @@ export interface AdEslesme<T> {
   tur: 'tam' | 'kismi' | 'yok' | 'belirsiz'
   kayit: T | null
 }
-/** Tam ad; yoksa tek aday varsa kelime kapsaması ("Gökçe Beren" → "Gökçe Beren Yücel", "Sadık Ulus" → "Sadık Zeki Ulus") */
+/** Tam ad; yoksa tek aday varsa kelime kapsaması ("Masal Yaren" → "Masal Yaren Örnek", "Ali Denemeci" → "Ali Rıfkı Denemeci") */
 export function adEslestir<T extends { ad: string }>(ad: string, havuz: T[]): AdEslesme<T> {
   const k = adAnahtar(ad)
   if (!k) return { tur: 'yok', kayit: null }
@@ -163,9 +163,9 @@ export function adEslestir<T extends { ad: string }>(ad: string, havuz: T[]): Ad
 
 // ---------------- İçe aktarma metni ----------------
 // Biçim (Excel'den kopyalanabilir):
-//   # 6 TOKİ                       → yeni servis (güzergâh adı)
-//   Rehber: İrem Çiğdem, Simten Kamış
-//   Doruk Gedik | Dallıca Villaları  (ya da sekmeyle: Öğrenci<TAB>Durak)
+//   # 6 MERKEZ                     → yeni servis (güzergâh adı)
+//   Rehber: İpek Çiçekçi, Derya Örnek
+//   Çınar Örnektaş | Çarşı durağı  (ya da sekmeyle: Öğrenci<TAB>Durak)
 export interface AktarServis {
   ad: string
   rehberler: string[]

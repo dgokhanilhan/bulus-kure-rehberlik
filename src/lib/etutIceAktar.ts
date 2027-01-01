@@ -320,7 +320,7 @@ export const sinifIpucunaUyar = (className: string, ip: SinifIpucu[]) => {
   return ip.some((x) => c.grade === x.grade && (!x.sube || c.sube.startsWith(katla(x.sube))) && (!x.alan || c.alan === x.alan))
 }
 const sinifUyar = (s: OgrenciLite, ip: SinifIpucu[]) => !ip.length || sinifIpucunaUyar(s.class_name, ip)
-/** Ad (ör. "Elif", "Çınar Ç.", "Durdu Mert") → öğrenci. Önce sınıf ipucuyla, bulunamazsa kademede. */
+/** Ad (ör. "Elif", "Çınar Ç.", "Kuzey Mert") → öğrenci. Önce sınıf ipucuyla, bulunamazsa kademede. */
 /** İki sözcük arasında en fazla tek harf (değişme/ekleme/silme) farkı var mı */
 function fark1(a: string, b: string): boolean {
   if (a === b) return true
@@ -334,7 +334,7 @@ export function ogrenciEsle(ad: string, ipucu: SinifIpucu[], ogrenciler: Ogrenci
   const ilk = katla(p[0] ?? '')
   const ikinci = p[1] ? katla(p[1].replace(/\./g, '')) : ''
   const bas = p[1]?.endsWith('.') || (p[1]?.length ?? 0) === 1
-  // Kademeler: 'ilk' = ilk ad; 'ad' = ikinci / üçüncü ad ("Ayaz" → Batın Ayaz Dal; yalnız sınıf ipucu varken, sınıf içinde);
+  // Kademeler: 'ilk' = ilk ad; 'ad' = ikinci / üçüncü ad ("Ayaz" → Umut Ayaz Örnek; yalnız sınıf ipucu varken, sınıf içinde);
   // 'yakin' = tek harf farklı (OCR / yazım hatası; hiçbir zaman kendiliğinden seçilmez)
   type Kademe = 'ilk' | 'ad' | 'yakin'
   const uy = (s: OgrenciLite, k: Kademe) => {
@@ -359,7 +359,7 @@ export function ogrenciEsle(ad: string, ipucu: SinifIpucu[], ogrenciler: Ogrenci
   return { durum: 'yok' }
 }
 
-/** Öğretmen satır adı: "ECEM HOCA", "Ecem Öğretmen", "Ecem Hanım", "Ecem Ö. (Tarih)", "ÖZVEREN HOCA" → öğretmen.
+/** Öğretmen satır adı: "ECEM HOCA", "Ecem Öğretmen", "Ecem Hanım", "Ecem D. (Tarih)", "DENEMECİ HOCA" → öğretmen.
  *  Sıra: tam ad → ilk ad → başka bir ad / soyad → tek harf farklı (yalnız aday olarak sorulur). Kademede olan önce. */
 export function ogretmenEsle(ad: string, ogretmenler: { id: string; name: string }[], kademede?: Set<string>): { id: string | null; secenekler: string[] } {
   const temiz = katla(
@@ -388,7 +388,7 @@ export function ogretmenEsle(ad: string, ogretmenler: { id: string; name: string
     if (dar.length) aday = dar
   }
   if (aday.length) return sec(aday)
-  // Başka bir ad ya da soyad ("EREN HOCA" → Mustafa Eren Özhan, "ÖZVEREN HOCA" → Ecem Özveren Çetin)
+  // Başka bir ad ya da soyad ("EREN HOCA" → Haydar Eren Örnek, "DENEMECİ HOCA" → Ecem Denemeci Örnek)
   aday = ogretmenler.filter((t) => ws(t).slice(1).includes(ilk!))
   if (aday.length) return sec(aday)
   // Tek harf farklı (yazım hatası): yalnız aday olarak gösterilir
