@@ -105,6 +105,10 @@ export function ornekDuraklar<T extends { kurum: string; taban_puan: number | nu
   return i < 0 ? s.slice(-3) : s.slice(Math.max(0, i - 1), i + 4)
 }
 
+/** Yolda yalnız okul adı yazar; aynı okulun birden çok alanı hedefse ayırt etmek için alan adı da eklenir. */
+export const durakAdlari = <T extends { kurum: string; program: string | null }>(l: T[]): string[] =>
+  l.map((o) => (o.program && l.filter((x) => x.kurum === o.kurum).length > 1 ? `${o.kurum} · ${o.program}` : o.kurum))
+
 export interface Rekorlar {
   puan: number | null
   mat: number | null

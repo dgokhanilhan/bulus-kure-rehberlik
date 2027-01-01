@@ -16,7 +16,7 @@ import { KURUM } from '@/lib/kurum'
 import { ortYuzdelik, siraYaz, yuzdeYaz } from '@/lib/yuzdelik'
 import { sonLgsNetleri } from '@/lib/hedefSim'
 import { HedefSimulator } from './HedefSimulator'
-import { HedefYolu } from './HedefYolu'
+import { HedefYolu, durakYap } from './HedefYolu'
 import { hedefDenemesi, hedefSinavi, ornekDuraklar, rekorlar, yolNetleri } from '@/lib/hedefYolu'
 
 const EKLEYEN_TR: Record<string, string> = { ogretmen: 'Öğretmen ekledi', veli: 'Veli ekledi', ogrenci: 'Öğrenci ekledi' }
@@ -339,7 +339,7 @@ export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: 
               kim={veli ? 'veli' : 'ogrenci'}
               puan={lgsRef.puan}
               netler={yolNetleri(provaDenemeleri)}
-              duraklar={(list.length ? list : ornekDuraklar(ornekler.data ?? [], lgsRef.puan)).map((h) => ({ ad: ad(sinav, h), taban: h.taban_puan, yuzdelik: h.yuzdelik }))}
+              duraklar={durakYap(list.length ? list : ornekDuraklar(ornekler.data ?? [], lgsRef.puan))}
               ornek={!list.length}
               yuzde={yz.tr.y}
               yuzdelikler={lgsYuzdelikleri(puanlar.data, grade)}
