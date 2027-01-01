@@ -55,6 +55,7 @@ import { ConfirmDelete } from '@/components/ConfirmDelete'
 import { useNavigate } from 'react-router-dom'
 import { DevamsizlikTab } from '@/components/Devamsizlik'
 import HedefTab from '@/components/HedefTab'
+import { hedefSinifi } from '@/lib/hedefYolu'
 import { EtutTab } from '@/components/EtutTab'
 import { GunlukKontrolSekme } from '@/components/GunlukKontrolKart'
 import { useExamContext } from '@/lib/sinavBaglami'
@@ -318,7 +319,7 @@ export default function OgrenciPage() {
       {(() => {
         const gorunur = (id: Tab) =>
           (id !== 'devamsizlik' || mods.yoklama) &&
-          (id !== 'hedef' || [8, 11, 12].includes(sGrade ?? 0)) &&
+          (id !== 'hedef' || hedefSinifi(sGrade)) &&
           (id !== 'etut' || mods.etut) &&
           (id !== 'haftalik' || F) &&
           (id !== 'kvkk' || role === 'admin')

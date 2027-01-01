@@ -42,6 +42,7 @@ import { useOpenReport } from '@/components/RaporAc'
 import { YuzdelikKart } from '@/components/Yuzdelik'
 import { GenelDenemeler } from '@/components/GenelDenemeler'
 import { AileHedefler, HedefimOzetKart } from '@/components/AileHedefler'
+import { hedefSinifi, lgsYili } from '@/lib/hedefYolu'
 import { useEtutOgrenci } from '@/lib/etutData'
 import { useAyar } from '@/lib/ayarlar'
 import { ProgramIndir, bugunUzun } from '@/components/ProgramIndir'
@@ -307,7 +308,7 @@ export function OzetPage() {
         </div>
       ) : null}
       {/* Hedefler (0060, 0095): ayrıntı Hedefim sayfasında; burada yalnız kısa özet ve bağlantı */}
-      {mods.lgs && [8, 11, 12].includes(s.grade ?? 0) && <HedefimOzetKart sid={s.id} grade={s.grade} veli={veli} />}
+      {mods.lgs && hedefSinifi(s.grade) && <HedefimOzetKart sid={s.id} grade={s.grade} veli={veli} />}
       {cur >= 0 && dsq.data && (
         <ExamModal
           ds={dsq.data}
@@ -328,7 +329,11 @@ export function HedefimPage() {
   const mods = useModules()
   if (!s) return <Wait loading={loading} sorgular={[students]} />
   const first = s.full_name.split(' ')[0]!
-  const uygun = mods.lgs && [8, 11, 12].includes(s.grade ?? 0)
+  const uygun = mods.lgs && hedefSinifi(s.grade)
+  const prova = uygun && s.grade === 7
+  const [yil, ay] = todayISO().split('-').map(Number) as [number, number]
+  const lgs = lgsYili(todayISO())
+  const kalanAy = (lgs - yil) * 12 + 6 - ay
   return (
     <>
       <div className="head a">
@@ -336,14 +341,19 @@ export function HedefimPage() {
           <span className="m" style={{ fontWeight: 500 }}>
             {first} · {s.class_name}
           </span>
-          <h1 className="hd">{veli ? `${gen(first)} hedefleri` : 'Hedefim'}</h1>
+          <h1 className="hd">{prova ? (veli ? `${first} bu yıl LGS'ye girseydi` : "Bu yıl LGS'ye girseydin") : veli ? `${gen(first)} hedefleri` : 'Hedefim'}</h1>
+          {prova && (
+            <span className="m">
+              Bu bir prova. {veli ? 'Asıl sınav' : 'Senin sınavın'} {lgs} Haziran'da, {veli ? '' : 'önünde '}{kalanAy} ay var.
+            </span>
+          )}
         </div>
       </div>
       <ChildPicker list={list} s={s} choose={choose} />
       {uygun ? (
         <AileHedefler key={s.id} sid={s.id} grade={s.grade} sinif={s.class_name} veli={veli} />
       ) : (
-        <div className="empty a">Hedef okul ve bölüm seçimi 8., 11. ve 12. sınıflar içindir.</div>
+        <div className="empty a">Hedef okul ve bölüm seçimi 7., 8., 11. ve 12. sınıflar içindir.</div>
       )}
     </>
   )

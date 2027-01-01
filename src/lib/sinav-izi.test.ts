@@ -20,7 +20,7 @@ describe('sınav izi (LGS / YKS uygunluğu)', () => {
     expect(navItems('veli', { ...MODULE_DEFAULTS, duyuru: false }).map((n) => n.id)).not.toContain('duyurular')
     expect(navItems('veli', { ...MODULE_DEFAULTS, mesaj: false }).map((n) => n.id)).not.toContain('iletisim')
   })
-  it("menü: Hedefim Ödevler'in hemen altında (telefonda alt çubuk değişmez); hedef sınıfı (8, 11, 12) yoksa ya da LGS modülü kapalıysa yok; öğretmende yok", () => {
+  it("menü: Hedefim Ödevler'in hemen altında (telefonda alt çubuk değişmez); hedef sınıfı (7, 8, 11, 12) yoksa ya da LGS modülü kapalıysa yok; öğretmende yok", () => {
     const ids = (fam: { lgs: boolean; hedef?: boolean }, mods = MODULE_DEFAULTS) => navItems('veli', mods, fam).map((n) => n.id)
     const v = ids({ lgs: true, hedef: true })
     expect(v.indexOf('hedefim')).toBe(v.indexOf('odevler') + 1)

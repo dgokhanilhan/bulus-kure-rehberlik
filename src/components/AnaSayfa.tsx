@@ -33,6 +33,7 @@ import { usePanoNotlar } from '@/lib/panoData'
 import { useAyar } from '@/lib/ayarlar'
 import { DURUM_TR, durum, referansPuan, dilimYaz, type PuanTuru } from '@/lib/hedef'
 import { yksReferans } from '@/lib/yksRef'
+import { hedefDenemesi, hedefSinavi, hedefSinifi } from '@/lib/hedefYolu'
 import { lgsYuzdelikleri, useDenemePuanlari } from './HedefTab'
 import { ortYuzdelik, yuzdeYaz } from '@/lib/yuzdelik'
 import { addDays, isoDow, localDate, localHM, todayISO, trD, trDW } from '@/lib/format'
@@ -536,7 +537,7 @@ interface HedefSatir {
 }
 /** Hedefler (0060 aile_hedefleri): deneme puanıyla tahmini karşılaştırma; ayrıntı ve okul ekleme Hedefim sayfasında. */
 export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: boolean }) {
-  const sinav = s.grade === 8 ? 'LGS' : 'YKS'
+  const sinav = hedefSinavi(s.grade)
   const q = useQuery({
     // Anahtar Hedefim'in listesinden (aile_hedef_listesi) ayrı: iki fonksiyonun döndürdüğü alanlar farklı
     queryKey: ['aile-hedefleri-kart', s.id],
@@ -552,11 +553,11 @@ export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: bool
   })
   // Hedefler bölümüyle aynı referans: LGS denemelerinin son 3 puan ortalaması ; YKS'de her bölüm kendi puan türünün referansıyla (yksRef)
   const puanlar = useDenemePuanlari(s.id)
-  const lgsYz = sinav === 'LGS' ? ortYuzdelik(lgsYuzdelikleri(puanlar.data), 'tr').y : null
-  if (![8, 11, 12].includes(s.grade ?? 0) || q.isLoading || q.isError) return null
+  const lgsYz = sinav === 'LGS' ? ortYuzdelik(lgsYuzdelikleri(puanlar.data, s.grade), 'tr').y : null
+  if (!hedefSinifi(s.grade) || q.isLoading || q.isError) return null
   const list = (q.data ?? []).filter((h) => h.sinav === sinav).slice(0, 3)
   const lgsRef =
-    sinav === 'LGS' ? referansPuan((puanlar.data ?? []).filter((r) => r.exams.exam_type === 'LGS' || r.exams.exam_type === null).map((r) => r.score)) : null
+    sinav === 'LGS' ? referansPuan((puanlar.data ?? []).filter(hedefDenemesi(s.grade)).map((r) => r.score)) : null
   return (
     <Card id="hedefler" title="Hedefim" to="/hedefim" toLabel="Hedefim" d={d}>
       {list.length ? (
@@ -588,7 +589,7 @@ export function HedeflerKart({ s, d, veli }: { s: Student; d: number; veli: bool
           })}
           <span className="m" style={{ fontSize: 12 }}>
             {sinav === 'LGS' && lgsRef === null && !puanlar.isLoading
-              ? 'Henüz LGS deneme puanı yok; ilk deneme sonucu girilince hedefe uzaklık burada görünür.'
+              ? 'Henüz deneme puanı yok; ilk deneme sonucu girilince hedefe uzaklık burada görünür.'
               : 'Puanlar son denemelere göre tahminidir.'}
           </span>
         </>
