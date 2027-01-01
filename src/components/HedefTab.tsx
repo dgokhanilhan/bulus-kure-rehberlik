@@ -9,6 +9,8 @@ import { useAuth } from '@/auth/AuthProvider'
 import { useAyar } from '@/lib/ayarlar'
 import { fmt } from '@/lib/analiz'
 import { HedefSimulator } from './HedefSimulator'
+import { HedefYolu } from './HedefYolu'
+import { hedefDenemesi, hedefSinavi, ornekDuraklar, yolNetleri } from '@/lib/hedefYolu'
 import { sonLgsNetleri } from '@/lib/hedefSim'
 import { DURUM_TR, PUAN_TURLERI, TUR_TR, dilimYaz, durum, durumYuzde, oneriler, onerilerYuzde, referansPuan, type Durum, type HedefProgram, type PuanTuru, type Sinav } from '@/lib/hedef'
 import { ortYuzdelik, yuzdelikListesi, yuzdeYaz, type Derece } from '@/lib/yuzdelik'
@@ -27,7 +29,7 @@ export function useDenemePuanlari(sid: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('exam_results')
-        .select('score, derece, source, subjects, exams!inner(name, short_name, publisher, exam_date, exam_type, yks_part, status)')
+        .select('score, derece, source, subjects, exams!inner(name, short_name, publisher, exam_date, exam_type, yks_part, grade, status)')
         .eq('student_id', sid)
         .eq('exams.status', 'yayinda')
       if (error) throw new Error(error.message)
@@ -36,7 +38,7 @@ export function useDenemePuanlari(sid: string) {
         derece: Derece | null
         source: unknown
         subjects: unknown
-        exams: { name: string; short_name: string | null; publisher: string | null; exam_date: string; exam_type: string | null; yks_part: string | null }
+        exams: { name: string; short_name: string | null; publisher: string | null; exam_date: string; exam_type: string | null; yks_part: string | null; grade: number | null }
       }
       return ((data ?? []) as unknown as R[]).sort((a, b) => a.exams.exam_date.localeCompare(b.exams.exam_date))
     },
@@ -44,10 +46,10 @@ export function useDenemePuanlari(sid: string) {
 }
 
 type Puanlar = NonNullable<ReturnType<typeof useDenemePuanlari>['data']>
-/** Yalnız LGS denemelerinin yüzdelikleri (YKS: yksReferans). */
-export const lgsYuzdelikleri = (rs: Puanlar | undefined) =>
+/** LGS hedefiyle karşılaştırılan denemelerin yüzdelikleri (7. sınıfta kendi denemeleri; YKS: yksReferans). */
+export const lgsYuzdelikleri = (rs: Puanlar | undefined, grade: number | null | undefined) =>
   yuzdelikListesi(
-    (rs ?? []).filter((r) => r.exams.exam_type === 'LGS' || r.exams.exam_type === null).map((r) => ({ exam: r.exams, derece: r.derece })),
+    (rs ?? []).filter(hedefDenemesi(grade)).map((r) => ({ exam: r.exams, derece: r.derece })),
     50,
   )
 export type HedefOlcut = 'puan' | 'yuzde'
@@ -66,7 +68,7 @@ export function DilimFark({ f }: { f: number }) {
 }
 
 export default function HedefTab({ sid, grade, sinif }: { sid: string; grade: number | null | undefined; sinif?: string | null }) {
-  const sinav: Sinav = grade === 8 ? 'LGS' : 'YKS'
+  const sinav: Sinav = hedefSinavi(grade)
   const toast = useToast()
   const qc = useQueryClient()
   const { profile, role } = useAuth()
@@ -86,8 +88,8 @@ export default function HedefTab({ sid, grade, sinif }: { sid: string; grade: nu
   const yks = tur ? yksRef[tur] : null
   const dizi = useMemo(
     (): Nokta[] =>
-      yks ? yks.seri : (puanlar.data ?? []).filter((r) => r.exams.exam_type === 'LGS' || r.exams.exam_type === null).map((r) => ({ v: r.score, ad: r.exams.name, t: r.exams.exam_date })),
-    [puanlar.data, yks],
+      yks ? yks.seri : (puanlar.data ?? []).filter(hedefDenemesi(grade)).map((r) => ({ v: r.score, ad: r.exams.name, t: r.exams.exam_date })),
+    [puanlar.data, yks, grade],
   )
   const ref = referansPuan(dizi.map((x) => x.v))
   const elleSayi = Number(elle.replace(',', '.'))
@@ -96,9 +98,9 @@ export default function HedefTab({ sid, grade, sinif }: { sid: string; grade: nu
   // Yüzdelik: okulların LGS yüzdeliği öğrencinin Türkiye yüzdeliğiyle (son 3 deneme) karşılaştırılır; il yüzdeliği bilgi olarak durur
   const yz = useMemo(() => {
     if (yks) return { tr: yks.tr, il: yks.il }
-    const l = lgsYuzdelikleri(puanlar.data)
+    const l = lgsYuzdelikleri(puanlar.data, grade)
     return { tr: ortYuzdelik(l, 'tr'), il: ortYuzdelik(l, 'il') }
-  }, [puanlar.data, yks])
+  }, [puanlar.data, yks, grade])
   const [olcutSec, setOlcut] = useState<HedefOlcut>('puan')
   const olcut: HedefOlcut = yz.tr.y === null ? 'puan' : olcutSec
   const yuzdeyle = olcut === 'yuzde'
@@ -229,7 +231,7 @@ export default function HedefTab({ sid, grade, sinif }: { sid: string; grade: nu
         <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div>
             <div className="m" style={{ fontSize: 13 }}>
-              {sinav === 'LGS' ? 'LGS deneme puanı' : yks?.kaynak === 'AYT' ? `AYT ${TUR_TR[tur!].toLocaleLowerCase('tr')} deneme puanı` : 'TYT deneme puanı'} (son {Math.min(3, dizi.length)} deneme ortalaması)
+              {grade === 7 ? '7. sınıf deneme puanı' : sinav === 'LGS' ? 'LGS deneme puanı' : yks?.kaynak === 'AYT' ? `AYT ${TUR_TR[tur!].toLocaleLowerCase('tr')} deneme puanı` : 'TYT deneme puanı'} (son {Math.min(3, dizi.length)} deneme ortalaması)
             </div>
             <div className="big">{ref === null ? '—' : fmt(ref, 2)}</div>
             <div className="m" style={{ fontSize: 12 }}>
@@ -296,7 +298,21 @@ export default function HedefTab({ sid, grade, sinif }: { sid: string; grade: nu
         )}
       </section>
 
-      {sinav === 'LGS' && puan !== null && (
+      {/* 7. sınıf: öğrencinin Hedefim sayfasındaki prova */}
+      {grade === 7 && puan !== null && (
+        <HedefYolu
+          key={`y${puan}`}
+          kim="ogretmen"
+          puan={puan}
+          netler={yolNetleri((puanlar.data ?? []).filter(hedefDenemesi(7)))}
+          duraklar={(hedefler.data?.length ? hedefler.data.map((h) => h.p) : ornekDuraklar((progs.data?.list ?? []).filter((x) => x.il === KURUM.il), puan)).map((x) => ({ ad: ad(x), taban: x.taban_puan, yuzdelik: x.yuzdelik }))}
+          ornek={!hedefler.data?.length}
+          yuzde={yz.tr.y}
+          yuzdelikler={lgsYuzdelikleri(puanlar.data, grade)}
+          olcut={olcut}
+        />
+      )}
+      {grade !== 7 && sinav === 'LGS' && puan !== null && (
         <HedefSimulator
           key={puan}
           kim="ogretmen"

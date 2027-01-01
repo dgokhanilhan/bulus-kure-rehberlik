@@ -147,7 +147,7 @@ function withGallery(list: NavItem[]): NavItem[] {
  * fam.lgs: veli/öğrenci için LGS'ye uygun (8. sınıf) çocuk var mı. Yoksa ya da LGS modülü kapalıysa sayfa "Özet" adını alır
  * ve LGS bölümü gösterilmez; görevler, görüşmeler, raporlar, öğretmen notları ve etütler herkes için kalır.
  */
-/** fam.hedef: hedef seçimi olan (8., 11., 12. sınıf) çocuk var mı; verilmezse fam.lgs. */
+/** fam.hedef: hedef seçimi olan (7., 8., 11., 12. sınıf) çocuk var mı; verilmezse fam.lgs. */
 export function navItems(r: Role, mods: Modules = MODULE_DEFAULTS, fam: { lgs: boolean; hedef?: boolean } = { lgs: true }): NavItem[] {
   const base = navFor(r)
   if (r === 'brans' || r === 'rehber') base.splice(base.findIndex(n => n.id === 'takvim') + 1, 0, { id: 'nobet-takip', label: 'Nöbet Takip', icon: 'cal' })

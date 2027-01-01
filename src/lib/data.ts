@@ -9,6 +9,7 @@ import { examTrack, MODULE_DEFAULTS, type Modules } from './roles'
 import { useAuth } from '@/auth/AuthProvider'
 import { withCatalogItems, type ItemRow } from './genelVeriSeti'
 import { calendarInScope } from './calendarScope'
+import { hedefSinifi } from './hedefYolu'
 import { gizliKonuSil } from './pdfTopics'
 import { tazele } from './tazele'
 import { katalogKazanimlari } from './baslik'
@@ -72,8 +73,8 @@ export function useFamilyTracks(enabled = true) {
     loading: students.isLoading,
     lgs: students.isLoading || list.some((s) => examTrack(s.grade) === 'lgs'),
     yks: list.some((s) => examTrack(s.grade) === 'yks'),
-    /** Hedef okul / bölüm seçimi (Hedefim): 8., 11., 12. sınıf */
-    hedef: students.isLoading || list.some((s) => [8, 11, 12].includes(s.grade ?? 0)),
+    /** Hedef okul / bölüm seçimi (Hedefim): 7., 8., 11., 12. sınıf */
+    hedef: students.isLoading || list.some((s) => hedefSinifi(s.grade)),
   }
 }
 

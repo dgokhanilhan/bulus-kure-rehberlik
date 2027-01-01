@@ -16,6 +16,8 @@ import { KURUM } from '@/lib/kurum'
 import { ortYuzdelik, siraYaz, yuzdeYaz } from '@/lib/yuzdelik'
 import { sonLgsNetleri } from '@/lib/hedefSim'
 import { HedefSimulator } from './HedefSimulator'
+import { HedefYolu } from './HedefYolu'
+import { hedefDenemesi, hedefSinavi, ornekDuraklar, rekorlar, yolNetleri } from '@/lib/hedefYolu'
 
 const EKLEYEN_TR: Record<string, string> = { ogretmen: 'Öğretmen ekledi', veli: 'Veli ekledi', ogrenci: 'Öğrenci ekledi' }
 const AILE_SINIR = 5
@@ -56,7 +58,7 @@ function Fark({ f }: { f: number }) {
 }
 
 export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: number | null | undefined; sinif?: string | null; veli: boolean }) {
-  const sinav = grade === 8 ? 'LGS' : 'YKS'
+  const sinav = hedefSinavi(grade)
   const qc = useQueryClient()
   const hedefler = useQuery({
     queryKey: ['aile-hedefleri', sid],
@@ -74,12 +76,12 @@ export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: 
   const yks = useMemo(() => Object.fromEntries(PUAN_TURLERI.map((t) => [t, yksReferans(puanlar.data ?? [], t)])) as Record<PuanTuru, ReturnType<typeof yksReferans>>, [puanlar.data])
   // LGS → LGS denemelerinin puanı; YKS → hedefin puan türünün referansı (AYT alan puanı, yoksa TYT)
   const ref = useMemo(() => {
-    const lgs = (puanlar.data ?? []).filter((r) => r.exams.exam_type === 'LGS' || r.exams.exam_type === null).map((r) => r.score)
+    const lgs = (puanlar.data ?? []).filter(hedefDenemesi(grade)).map((r) => r.score)
     return (t: 'LGS' | PuanTuru) => {
       const p = t === 'LGS' ? lgs : yks[t].seri.map((x) => x.v)
       return { puan: referansPuan(p), adet: Math.min(3, p.filter((x) => typeof x === 'number').length) }
     }
-  }, [puanlar.data, yks])
+  }, [puanlar.data, yks, grade])
 
   const list = (hedefler.data ?? []).filter((h) => h.sinav === sinav)
   const aileSayi = list.filter((h) => h.ekleyen !== 'ogretmen').length
@@ -89,9 +91,9 @@ export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: 
 
   const yz = useMemo(() => {
     if (sinav === 'YKS') return { tr: yks[tur].tr, il: yks[tur].il }
-    const l = lgsYuzdelikleri(puanlar.data)
+    const l = lgsYuzdelikleri(puanlar.data, grade)
     return { tr: ortYuzdelik(l, 'tr'), il: ortYuzdelik(l, 'il') }
-  }, [puanlar.data, sinav, yks, tur])
+  }, [puanlar.data, grade, sinav, yks, tur])
   const [olcutSec, setOlcut] = useState<HedefOlcut>('puan')
   const yzRef = olcutSec === 'yuzde' ? yz.tr.y : null
   const yuzdeyle = yzRef !== null
@@ -114,10 +116,10 @@ export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: 
   const lgsSeri = useMemo(
     () =>
       (puanlar.data ?? [])
-        .filter((r) => r.exams.exam_type === 'LGS' || r.exams.exam_type === null)
+        .filter(hedefDenemesi(grade))
         .map((r) => r.score)
         .filter((x): x is number => typeof x === 'number'),
-    [puanlar.data],
+    [puanlar.data, grade],
   )
   const onceki = lgsSeri.length >= 4 ? referansPuan(lgsSeri.slice(0, -3)) : null
   const degisim = lgsRef.puan !== null && onceki !== null ? lgsRef.puan - onceki : null
@@ -130,6 +132,20 @@ export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: 
   const ulasilmayan = farklar.filter((f) => f < 0)
   const enYakin = ulasilmayan.length ? Math.max(...ulasilmayan) : null
   const birim = sinav === 'LGS' ? 'okul' : 'bölüm'
+
+  // 7. sınıf provası (HedefYolu): hedef yoksa kurumun ilindeki okullar örnek durak olur
+  const prova = grade === 7
+  const provaDenemeleri = useMemo(() => (prova ? (puanlar.data ?? []).filter(hedefDenemesi(7)) : []), [puanlar.data, prova])
+  const ornekler = useQuery({
+    queryKey: ['aile-hedef-secenek', sid, 'LGS', null, KURUM.il, ''],
+    enabled: prova && hedefler.isSuccess && !list.length && lgsRef.puan !== null,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('aile_hedef_secenekleri', { p_student: sid, p_sinav: 'LGS', p_il: KURUM.il, p_ara: null, p_tur: null })
+      if (error) throw new Error(error.message)
+      return ((data ?? []) as Secenek[]).map((s) => ({ ...s, taban_puan: sayi(s.taban_puan), yuzdelik: sayi(s.yuzdelik) }))
+    },
+  })
+  const olcutSeg = yz.tr.y !== null && <Seg label="Karşılaştırma ölçütü" value={olcutSec} onChange={setOlcut} options={OLCUTLER} style={{ justifySelf: 'start' }} />
 
   const yuzdeOzet = (
     <div className="yz-iki" data-testid="hedefim-yuzdelik">
@@ -231,7 +247,7 @@ export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: 
               <li key={h.id} className="hdm-hedef" data-testid="aile-hedef">
                 <div className="hdm-ust">
                   <b>{ad(sinav, h)}</b>
-                  {dr && <span className={`chip hdm-d ${dr}`}>{DURUM_TR[dr]}</span>}
+                  {dr && !(prova && dr === 'zorlayici') && <span className={`chip hdm-d ${dr}`}>{DURUM_TR[dr]}</span>}
                 </div>
                 <div className="m hdm-alt">
                   <span>{alt(sinav, h)}</span>
@@ -312,6 +328,31 @@ export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: 
       )}
     </section>
   )
+  if (prova)
+    return (
+      <div className="hdm" data-testid="hedefim">
+        {lgsRef.puan !== null && hedefler.isSuccess ? (
+          <>
+            {olcutSeg}
+            <HedefYolu
+              key={lgsRef.puan}
+              kim={veli ? 'veli' : 'ogrenci'}
+              puan={lgsRef.puan}
+              netler={yolNetleri(provaDenemeleri)}
+              duraklar={(list.length ? list : ornekDuraklar(ornekler.data ?? [], lgsRef.puan)).map((h) => ({ ad: ad(sinav, h), taban: h.taban_puan, yuzdelik: h.yuzdelik }))}
+              ornek={!list.length}
+              yuzde={yz.tr.y}
+              yuzdelikler={lgsYuzdelikleri(puanlar.data, grade)}
+              olcut={yuzdeyle ? 'yuzde' : 'puan'}
+              rekor={rekorlar(provaDenemeleri)}
+            />
+          </>
+        ) : (
+          puanlar.isSuccess && lgsRef.puan === null && <p className="empty">Bu yıl puanlı deneme sonucu girilince prova burada açılır.</p>
+        )}
+        {kart}
+      </div>
+    )
   return (
     <div className="hdm" data-testid="hedefim">
       {sinav === 'YKS' && (
@@ -326,7 +367,7 @@ export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: 
           </select>
         </label>
       )}
-      {yz.tr.y !== null && <Seg label="Karşılaştırma ölçütü" value={olcutSec} onChange={setOlcut} options={OLCUTLER} style={{ justifySelf: 'start' }} />}
+      {olcutSeg}
       {yuzdeyle ? yuzdeOzet : ozet}
       {kart}
       {sinav === 'LGS' && lgsRef.puan !== null && simHedefler.length > 0 && (
@@ -352,7 +393,7 @@ export function AileHedefler({ sid, grade, sinif, veli }: { sid: string; grade: 
 
 /** LGS özeti / Özet: Hedefim sayfasına kısa bağlantı (hedef sayısı). */
 export function HedefimOzetKart({ sid, grade, veli }: { sid: string; grade: number | null | undefined; veli: boolean }) {
-  const sinav = grade === 8 ? 'LGS' : 'YKS'
+  const sinav = hedefSinavi(grade)
   const hedefler = useQuery({
     queryKey: ['aile-hedefleri', sid],
     queryFn: async () => {
@@ -374,7 +415,7 @@ export function HedefimOzetKart({ sid, grade, veli }: { sid: string; grade: numb
           {hedefler.isLoading
             ? 'Yükleniyor…'
             : n
-              ? `${n} hedef ${birim} · ${sinav === 'LGS' ? 'puan karşılaştırması ve simülatör' : 'puan ve yüzdelik karşılaştırması'}`
+              ? `${n} hedef ${birim} · ${grade === 7 ? 'LGS provası' : sinav === 'LGS' ? 'puan karşılaştırması ve simülatör' : 'puan ve yüzdelik karşılaştırması'}`
               : veli
                 ? `Henüz hedef ${birim} yok · ${birim} ekleyebilirsiniz`
                 : `Henüz hedef ${birim} yok · ${birim} ekleyebilirsin`}
