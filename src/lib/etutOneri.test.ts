@@ -90,6 +90,14 @@ describe('etüt önerileri', () => {
     for (const x of sonuc.hucreler) expect(x.ogrenciler.length).toBeLessThanOrEqual(2)
   })
 
+  it('DERSHANE / OKUL kutusuna öğrenci önerilmez ve eklenmez', () => {
+    const g = temel([H(1, 'tm', [], 'DERSHANE'), H(2, 'tf', [], 'OKUL'), H(3, 'tt', ['b'])])
+    const a = bosSaatOnerileri(g).find((x) => x.ogrenci.id === 'a')!
+    expect(a.oneriler.map((o) => o.teacher_id)).toEqual(['tt'])
+    const o = { ...a.oneriler[0]!, ders: 1, teacher_id: 'tm', teacher_name: 'Ayşe Kaya' }
+    expect(oneriUygula(g.hucreler, o, 'a')).toEqual(g.hucreler)
+    expect(oneriUygula(g.hucreler, { ...o, tur: 'ac' }, 'a')).toEqual(g.hucreler)
+  })
   it('deneme yoklaması ve birebir etüt önerilmez; toplu eklemede de öğrenci eklenmez', () => {
     const yoklama: Hucre = { ...H(2, 'ti', ['a']), konu: '8/A', aciklama: 'Deneme yoklaması (10:00–12:50)' }
     const birebir = H(3, 'tf', ['b'], 'Birebir · Fen Bilimleri: Kuvvet')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { VARSAYILAN_SAATLER, baslangicSaatleri, cumartesiler, isCumartesi, ogrenciOzeti, saatHatasi, sorunlar, yerlesimOner, type Hucre } from './etut'
+import { VARSAYILAN_SAATLER, baslangicSaatleri, cumartesiler, gorevKutusuMu, isCumartesi, ogrenciOzeti, saatHatasi, sorunlar, yerlesimOner, type Hucre } from './etut'
 
 const H = (x: Partial<Hucre> & Pick<Hucre, 'ders' | 'teacher_name'>): Hucre => ({ teacher_id: null, tur: 'etut', konu: 'Konu', ogrenciler: [], ...x })
 
@@ -43,6 +43,25 @@ describe('Cumartesi etütleri', () => {
     expect(s.filter((x) => x.ciddi).map((x) => x.text)).toEqual(['ayşe  2. derste iki kez yazılmış.', 'Ayşe · 2. ders: etüt konusu yok.'])
     expect(s.filter((x) => x.tur === 'cakisma').map((x) => x.text)).toEqual(['Elif 1. derste iki etüde yazılmış (Ayşe ve Bora).'])
     expect(s.find((x) => !x.ciddi && !x.tur)!.text).toMatch(/Cem · 3\. ders: etütte öğrenci yok/)
+  })
+  it('öğrencisiz DERSHANE / OKUL görev sayılır, uyarı vermez; öğrencisi unutulan etüt uyarır, öğrenci çakışması kalır', () => {
+    for (const konu of ['DERSHANE', 'dershane', ' Okul ', 'ORTAOKUL']) expect(gorevKutusuMu(H({ ders: 1, teacher_name: 'A', konu }))).toBe(true)
+    expect(gorevKutusuMu({ tur: 'etut', konu: 'DERSHANE', etut_ogrenciler: [] })).toBe(true)
+    expect(gorevKutusuMu({ tur: 'etut', konu: 'DERSHANE', etut_ogrenciler: [{}] })).toBe(false)
+    expect(gorevKutusuMu(H({ ders: 1, teacher_name: 'A', konu: 'OKUL', ogrenciler: ['s1'] }))).toBe(false)
+    expect(gorevKutusuMu(H({ ders: 1, teacher_name: 'A', konu: 'Okul sınavı tekrarı' }))).toBe(false)
+    expect(gorevKutusuMu(H({ ders: 1, teacher_name: 'A', tur: 'mesgul', konu: 'OKUL' }))).toBe(false)
+    const s = sorunlar(
+      [
+        H({ ders: 1, teacher_name: 'Ayşe', konu: 'DERSHANE' }),
+        H({ ders: 2, teacher_name: 'Ayşe', konu: 'OKUL' }),
+        H({ ders: 3, teacher_name: 'Ayşe', konu: 'Yazılı Çalışması' }),
+        H({ ders: 4, teacher_name: 'Ayşe', ogrenciler: ['s1'] }),
+        H({ ders: 4, teacher_name: 'Bora', ogrenciler: ['s1'] }),
+      ],
+      () => 'Elif',
+    )
+    expect(s.map((x) => x.text)).toEqual(['Elif 4. derste iki etüde yazılmış (Ayşe ve Bora).', 'Ayşe · 3. ders: etütte öğrenci yok.'])
   })
   it('grubun tamamı aynı derste birden çok öğretmende: tek bilgi satırı, öğrenci öğrenci uyarı yok; gruptan olmayan çakışma uyarı', () => {
     const G = [{ ad: "8'ler 1. Grup", ogrenciler: ['s1', 's2'] }]

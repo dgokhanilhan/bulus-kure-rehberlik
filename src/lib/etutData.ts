@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
 import { pages } from './sayfali'
-import { isCumartesi, type Hucre, type Kademe, type Saat } from './etut'
+import { gorevKutusuMu, isCumartesi, type Hucre, type Kademe, type Saat } from './etut'
 import type { EtutGrubu } from './etutGruplari'
 import type { EsAyar } from './etutSinifi'
 import type { EtutDeneme } from './denemeYoklama'
@@ -161,7 +161,7 @@ export function useEtutBenim(teacherId: string | null | undefined) {
         .eq('tur', 'etut')
       return ok<(EtutHucreRow & { etut_gunler: EtutGun | null })[]>(
         await (ids.length ? q.or(`teacher_id.eq.${teacherId!},id.in.(${ids.join(',')})`) : q.eq('teacher_id', teacherId!)),
-      ).filter((h) => h.etut_gunler?.durum === 'yayinda')
+      ).filter((h) => h.etut_gunler?.durum === 'yayinda' && !gorevKutusuMu(h))
     },
   })
 }

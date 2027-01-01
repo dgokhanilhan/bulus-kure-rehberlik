@@ -11,7 +11,7 @@ import { useAssignments, useCourses, usePeople } from '@/lib/data'
 import { useAyar } from '@/lib/ayarlar'
 import { isTeacherP } from '@/lib/roles'
 import { todayISO, trDW } from '@/lib/format'
-import { DERSLER, KADEME_TR, VARSAYILAN_SAATLER, baslangicSaatleri, cumartesiler, type Kademe, type Saat } from '@/lib/etut'
+import { DERSLER, KADEME_TR, VARSAYILAN_SAATLER, baslangicSaatleri, cumartesiler, gorevKutusuMu, type Kademe, type Saat } from '@/lib/etut'
 import { etutGrupEkle, useEtutGunler, useEtutHucreler, useEtutRefresh } from '@/lib/etutData'
 import { bransUyar, grupKonu, grupOgrencileri, type KonuKaynak } from '@/lib/etutGrup'
 
@@ -91,7 +91,8 @@ export function GrupEtut(p: {
     const benim = hs.find((h) => h.teacher_id === ogretmen || h.teacher_name.toLocaleLowerCase('tr') === tName.toLocaleLowerCase('tr'))
     const sec = new Set(ogrenciler)
     const cakisan = hs.filter((h) => h !== benim).flatMap((h) => h.etut_ogrenciler.filter((o) => sec.has(o.student_id)).map((o) => o.student_id))
-    return { mesgul: benim?.tur === 'mesgul' ? (benim.aciklama || 'Meşgul') : null, etut: benim?.tur === 'etut' ? benim : null, cakisan: new Set(cakisan) }
+    const gorev = !!benim && gorevKutusuMu(benim)
+    return { mesgul: gorev ? benim!.konu!.trim() : benim?.tur === 'mesgul' ? (benim.aciklama || 'Meşgul') : null, etut: benim?.tur === 'etut' && !gorev ? benim : null, cakisan: new Set(cakisan) }
   }
   const secDurum = ders ? dersDurum(ders) : null
 
