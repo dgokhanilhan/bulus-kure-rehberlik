@@ -33,6 +33,7 @@ import type { Student } from '@/lib/types'
 import { LimitBars, useAttendanceLimits, useAttendanceWatchlist, LEVEL_INK, gun } from '@/components/Devamsizlik'
 import { Seg } from '@/components/Indicator'
 import { Icon } from '@/components/Icon'
+import { OgretmenGorusmeleri } from '@/components/GorusmeIstegiOkul'
 import { BransTakipKart } from '@/components/BransTakipKart'
 import { HaftalikProgramWidget } from '@/components/HaftalikProgramWidget'
 import { examTrack } from '@/lib/roles'
@@ -203,6 +204,7 @@ export default function PanelPage() {
             </GrupCtx.Provider>
           )}
           {role === 'ogretmen' && <OgretmenUst />}
+          {role === 'ogretmen' && <OgretmenGorusmeleri />}
           {kartlar.length ? (
             gruplar.map(([g, cs]) => (
               <section key={g} className="as-grup" aria-label={GRUP_TR[g]} data-grup={g}>

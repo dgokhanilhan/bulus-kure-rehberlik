@@ -28,6 +28,7 @@ import { GaleriAyarlari } from './YonetimGaleri'
 import { AnaSayfaDuzeni, TopluAktarim } from './YonetimAktarim'
 import { InviteChip, InviteParentModal, InviteTeacherModal } from './YonetimDavet'
 import { VeliDavet } from './YonetimVeliDavet'
+import { RehberSinifAyari } from '@/components/GorusmeIstegiOkul'
 import { RolesSection, AccountRolesAdmin } from './YonetimRoller'
 import { GirisBilgileri } from './YonetimGiris'
 import { DenemeMerkezi } from './DenemeMerkezi'
@@ -421,6 +422,7 @@ export default function YonetimPage() {
               {tab === 'kapali' && <Kapali {...data.data!} />}
               {tab === 'veri_sagligi' && <VeriSagligi classes={classes.data!} {...data.data!} />}
               {tab === 'bursluluk' && <BurslulukAdmin />}
+              {tab === 'siniflar' && <RehberSinifAyari rehberler={data.data!.profiles.filter((p) => p.status === 'approved' && p.branch === 'Rehberlik')} />}
               {tab === 'galeri' && <GaleriAyarlari />}
               {tab === 'anasayfa' && <AnaSayfaDuzeni />}
               {tab === 'aktarim' && <TopluAktarim />}

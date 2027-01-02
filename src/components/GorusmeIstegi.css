@@ -1,0 +1,14 @@
+/* Görüşme isteği (0146): dokunarak seçilen kutular. Seçili durum renk + kalın yazı + ✓ ile. */
+.gi-sec{display:flex;flex-wrap:wrap;gap:8px}
+.gi-sec button,.gi-kisi{min-height:44px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--ink);padding:0 14px;font:inherit;cursor:pointer}
+.gi-sec button[aria-pressed="true"],.gi-kisi[aria-pressed="true"]{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary);background:var(--primary-soft);color:var(--primary);font-weight:600}
+.gi-kisi{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px;text-align:left}
+.gi-kisi>span:nth-child(2){flex:1;min-width:0}
+.gi-kisi b{display:block;color:var(--ink)}
+.gi-kisiler{display:grid;gap:8px}
+.gi-baslik{font-size:14px;font-weight:600;margin:0}
+.gi-alan{display:grid;gap:8px;min-width:0;border:0;padding:0;margin:0}
+.gi-istek{display:grid;gap:10px;padding:14px 16px;border-top:1px solid var(--line)}
+.gi-istek p{margin:0}
+.gi-uyari{color:var(--signal-ink,var(--signal));font-size:13px;font-weight:600;margin:0}
+.gi-sinif{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}

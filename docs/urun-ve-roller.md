@@ -55,6 +55,7 @@ Kayıt → `status='pending'`, adminlere bildirim. Admin onayda veli/öğrenci i
   - **Haftalık tekrar:** görev bitince ya da süresi dolunca 7 gün sonrası için yeni kopya açılır, öğrenciye bildirim.
   - Öğrenci tamamlayınca görevi veren öğretmene (ve veli görüyorsa veliye) bildirim.
 - **Görüşme:** kiminle (veli/öğrenci/ikisi), gün (geçmiş olamaz), saat, konu/ayrıntı. Oluşturma, değiştirme, iptal → ilgili veli ve öğrenci hesaplarına bildirim. Veli/öğrenci yanıtı → oluşturana bildirim.
+- **Görüşme isteği:** veli Görüşmeler sayfasında öğretmeni, konuyu, uygun gün ve saat aralığını seçer. İstek öğrencinin sınıfına bakan rehber öğretmene gider (Yönetim → Sınıflar; seçilmemişse bütün rehberliğe). Rehber öğretmenin boş saatini seçip planlar; bildirim o zaman öğretmene ve veliye gider. Velinin notunu yalnız rehberlik görür; öğretmen isteği değil, yalnız planlanan görüşmeyi görür.
 - **Etüt:** yalnız **Cumartesi**, 09.00–13.00 arası **1 saatlik** dilimler (09–10, 10–11, 11–12, 12–13). Aynı şube + gün + saat çakışamaz. Konular: en zor konulardan seçilir, "+ Konu ekle" ile serbest konu. Planlanınca şubedeki öğrencilere ve velilerine bildirim.
 - **Notlar:** görünürlük `ogretmen` (tüm öğretmenler), `rehber` (yalnız rehberlik + yönetim), `veli` (veli de görür, bildirim gider). Branş öğretmeni yalnız `ogretmen` seçebilir.
 - **Veli raporu:** `docs/veli-raporu-kurallari.md`. Mentör ve rehber yorumu elle düzenlenir, PDF'e aynen gider. Gönder → veli ve/veya öğrenci; alıcının Raporlar sayfasında ve bildiriminde görünür. PDF indirilebilir.
