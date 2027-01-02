@@ -127,6 +127,9 @@ test.describe.serial('7. sınıf LGS provası', () => {
     const yz = yol.getByTestId('hy-yuzdelik')
     await expect(yz).toContainText('İlk %16,4')
     await expect(yz).toContainText('Bartın')
+    // Her kutu kendi denemelerini yazar; il yüzdeliği olmayan deneme il kutusunda sayılmaz
+    await expect(yz.locator('.yz-tr')).toContainText('14 Kasım, 5 Aralık, 25 Aralık ortalaması')
+    await expect(yz.locator('.yz-il')).toContainText('14 Kasım, 5 Aralık ortalaması')
     await expect(yz.getByRole('row').nth(1)).toContainText('—')
     await expect(yol.getByTestId('hy-ben')).toContainText('%16,4')
     await expect(yol.getByRole('button', { name: /bir net ekle/ })).toHaveCount(0)

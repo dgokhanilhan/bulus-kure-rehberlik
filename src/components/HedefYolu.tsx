@@ -152,18 +152,19 @@ export function HedefYolu(p: {
               <h2 className="sec" id="hy-yz-baslik">
                 {sen ? 'Yüzdelik dilimin' : 'Yüzdelik dilimi'}
               </h2>
-              <span className="m">son {trOrt.liste.length} deneme</span>
             </div>
             <div className="yz-iki">
               {(
                 [
-                  ['Türkiye', trOrt.y, 'yz-tr'],
-                  [KURUM.il, ilOrt.y, 'yz-il'],
+                  ['Türkiye', trOrt, 'yz-tr'],
+                  [KURUM.il, ilOrt, 'yz-il'],
                 ] as const
-              ).map(([a, y, k]) => (
+              ).map(([a, o, k]) => (
                 <div key={k} className={`yz-kutu ${k}`}>
                   <span>{a}</span>
-                  <b className="num">{y === null ? '—' : `İlk %${yuzdeYaz(y)}`}</b>
+                  <b className="num">{o.y === null ? '—' : `İlk %${yuzdeYaz(o.y)}`}</b>
+                  {/* İki kutu farklı denemelerden gelebilir: il yüzdeliği her belgede yok */}
+                  <em>{o.liste.length ? `${o.liste.map((x) => trD(x.tarih)).join(', ')} ${o.liste.length > 1 ? 'ortalaması' : 'denemesi'}` : 'Belgelerde yazmıyor'}</em>
                 </div>
               ))}
             </div>

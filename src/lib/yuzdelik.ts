@@ -63,7 +63,7 @@ export function ortYuzdelik(l: YuzdelikSatir[], alan: 'tr' | 'il', son = 3) {
   const v = l.filter((x) => x.d[alan]).slice(-son)
   return {
     y: v.length ? v.reduce((a, x) => a + x.d[alan]!.y, 0) / v.length : null,
-    liste: v.map((x) => ({ ad: x.ad, y: x.d[alan]!.y })),
+    liste: v.map((x) => ({ ad: x.ad, tarih: x.tarih, y: x.d[alan]!.y })),
   }
 }
 
