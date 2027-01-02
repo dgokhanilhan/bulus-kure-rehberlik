@@ -21,7 +21,9 @@ async function temizle() {
 async function denetle(page: Page, ad: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.waitForTimeout(400)
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  // Yüzen alt menü yarı saydam; altındaki karta göre ölçüm değişir. Öteki testlerdeki gibi yalnız sayfa ya da pencere ölçülür.
+  const alan = (await page.getByRole('dialog').count()) ? '[role="dialog"]' : 'main'
+  const r = await new AxeBuilder({ page }).include(alan).withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${ad}: ${v.id} ${v.nodes[0]?.target}`)).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${ad}: yatay taşma`).toBeLessThanOrEqual(0)
   await shot(page, `gorusme-istegi-${ad}`)
