@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { denemeKisaAd, fmt, gorevEtkisi, indexResults, studentExams, totalNet } from '@/lib/analiz'
+import { GorusmeIsteBolumu } from '@/components/GorusmeIstegiVeli'
 import { Cozemedim, YanlisDefteri } from '@/components/OgrenciDestek'
 import { SUBJECT_SHORT } from '@/components/Tasks'
 import {
@@ -378,7 +379,7 @@ export function GorevlerPage() {
 }
 
 export function GorusmelerPage() {
-  const { s, list, loading, choose, students } = useMyStudent()
+  const { s, list, loading, choose, veli, students } = useMyStudent()
   const meetings = useMeetings(s?.id)
   if (!s) return <Wait loading={loading} sorgular={[students]} />
   const gs = (meetings.data ?? []).slice().sort((a, b) => b.starts_at.localeCompare(a.starts_at))
@@ -386,6 +387,7 @@ export function GorusmelerPage() {
     <>
       <h1 className="hd a">Görüşmeler</h1>
       <ChildPicker list={list} s={s} choose={choose} />
+      {veli && <GorusmeIsteBolumu key={s.id} s={s} />}
       {meetings.isError ? <VeriDurumu sorgular={[meetings]} /> : meetings.isLoading ? null : <MeetingList meetings={gs} studentName={() => s.full_name} canRespond />}
     </>
   )

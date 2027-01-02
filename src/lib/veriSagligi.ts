@@ -90,6 +90,7 @@ export const TABLO_TR: Record<string, string> = {
   veli_ozet: 'haftalık özet',
   veli_toplanti_formlari: 'veli toplantısı formu',
   brans_toplanti_formlari: 'branş toplantısı formu',
+  gorusme_istegi: 'görüşme isteği',
   gorusme_karar: 'görüşme kararı',
   yoklama_bildirim: 'yoklama bildirimi',
   kvkk_talep: 'KVKK başvurusu',

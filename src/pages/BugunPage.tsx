@@ -7,6 +7,7 @@ import { initials, localDate, localHM, todayISO, todayLong, trD, trDayShort } fr
 import { Icon } from '@/components/Icon'
 import { Dropdown } from '@/components/Indicator'
 import { BuHafta, GununAkisi, Yapilacaklar } from '@/components/BugunKartlar'
+import { GorusmeIstekleriKarti } from '@/components/GorusmeIstegiOkul'
 import { MeetingModal, WITH_SHORT } from '@/components/Meetings'
 import { LEVEL_COLOR, LEVEL_INK, gun, useAttendanceWatchlist } from '@/components/Devamsizlik'
 import { useModules } from '@/lib/data'
@@ -319,6 +320,7 @@ export default function BugunPage() {
           Deneme yükle
         </Link>
       </div>
+      <GorusmeIstekleriKarti />
       <GununAkisi />
       <div className="cols">
         <section className="stack">

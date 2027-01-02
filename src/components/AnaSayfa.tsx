@@ -751,7 +751,7 @@ export function GorusmeRaporKart({ s, d }: { s: Student; d: number }) {
       {g.slice(0, 2).map((m) => (
         <div key={m.id} className="as-li">
           <div className="t">
-            <b>Rehberlik görüşmesi</b>
+            <b>{m.teacher_id ? 'Öğretmen görüşmesi' : 'Rehberlik görüşmesi'}</b>
             <span className="m">
               {trDW(localDate(m.starts_at))} · {localHM(m.starts_at)}
             </span>
